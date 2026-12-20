@@ -31,6 +31,13 @@
     </div>
   </div>
 
+  <!-- Shown while the Google Sheet answers -->
+  <div class="card loading" id="loading" role="status" aria-live="polite" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loadingText">Loading your lessons…</p>
+    <p class="loading-hint">This can take a few seconds.</p>
+  </div>
+
   <!-- Sign in -->
   <div class="card sign-in" id="signIn" hidden>
     <h2>Sign in to see your lessons</h2>
@@ -54,6 +61,11 @@
     <div class="unit-tabs" id="unitTabs"></div>
     <div class="feedback-msg bad show learn-error" id="learnError" hidden></div>
     <main id="content"></main>
+  </div>
+
+  <div class="saving" id="saving" role="status" aria-live="polite" hidden>
+    <span class="spinner small" aria-hidden="true"></span>
+    <span id="savingText">Saving…</span>
   </div>
 
   <div class="footer">© 2026 I Simpson</div>

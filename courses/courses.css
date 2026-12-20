@@ -360,3 +360,39 @@
 
 /* Notes and practice pages in the viewer */
 .viewer-frame.tall { aspect-ratio: auto; height: min(80vh, 900px); background: var(--bg); }
+
+/* Loading and saving indicators on the student page */
+.loading { max-width: 460px; margin: 1rem auto 0; text-align: center; padding: 2.25rem 1.75rem; }
+.loading p { color: var(--text); font-size: 0.95rem; }
+.loading .loading-hint { color: var(--muted); font-size: 0.78rem; margin-top: 0.3rem; }
+.spinner {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  border: 3px solid var(--purple-border);
+  border-top-color: var(--purple-light);
+  animation: spin 0.9s linear infinite;
+}
+.spinner.small { width: 16px; height: 16px; margin: 0; border-width: 2px; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.5s; } }
+
+.saving {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0.65rem 1.1rem;
+  border-radius: 999px;
+  background: var(--surface2);
+  border: 1px solid var(--purple-light);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.45);
+  font-size: 0.85rem;
+}
+.saving[hidden] { display: none !important; }
+#content.busy { opacity: 0.6; pointer-events: none; transition: opacity 0.2s; }

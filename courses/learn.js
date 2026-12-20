@@ -128,6 +128,7 @@
       window.google.accounts.id.initialize({
         client_id: config.clientId,
         callback: response => {
+          showLoading('Signing you in…');
           localStorage.setItem(TOKEN_KEY, response.credential);
           demo = false;
           load();
@@ -154,14 +155,41 @@
 
   /* ── Showing lessons ── */
 
+  /* ── Loading messages: the Google Sheet can take a few seconds to answer ── */
+
+  const loadingBox = document.getElementById('loading');
+  const savingBox = document.getElementById('saving');
+
+  function showLoading(text) {
+    signInBox.hidden = true;
+    learnBox.hidden = true;
+    document.getElementById('loadingText').textContent = text;
+    loadingBox.hidden = false;
+  }
+
+  // Shows the "Saving…" pill. Checking an answer or finishing a step also dims the lessons,
+  // so they can't be pressed again until the sheet has answered.
+  let busyCount = 0;
+  let dimCount = 0;
+  function setBusy(on, text, dim) {
+    busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+    if (dim) dimCount = Math.max(0, dimCount + (on ? 1 : -1));
+    if (on && text) document.getElementById('savingText').textContent = text;
+    savingBox.hidden = busyCount === 0;
+    content.classList.toggle('busy', dimCount > 0);
+  }
+
   async function load(message) {
     if (!demo && !getToken()) { showSignIn(message); return; }
+    showLoading(demo ? 'Loading the demo…' : 'Loading your lessons from the course sheet…');
     try {
       const result = await api({ action: 'course' });
       show(result);
     } catch (err) {
       localStorage.removeItem(TOKEN_KEY);
       showSignIn(err.message);
+    } finally {
+      loadingBox.hidden = true;
     }
   }
 
@@ -264,7 +292,15 @@
 
   /* ── Tracking: opened items, watched videos, check questions ── */
 
+  const SAVING_TEXT = {
+    event: 'Saving…',
+    answer: 'Checking your answer…',
+    complete: 'Saving your progress and unlocking the next step…'
+  };
+
   async function send(body) {
+    const dim = body.action !== 'event';
+    setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
       const result = await api(body);
       units = result.units;
@@ -278,6 +314,8 @@
         showError(err.message);
       }
       return null;
+    } finally {
+      setBusy(false, null, dim);
     }
   }
 
