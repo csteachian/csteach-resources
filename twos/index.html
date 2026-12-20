@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Two's Complement Practice</title>
+<link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="twos.css">
+</head>
+<body>
+
+<div class="bg"></div>
+
+<div class="wrap" id="page">
+  <nav class="nav">
+    <a class="back-link" href="../">← Back to menu</a>
+    <span class="nav-title">Higher Computing Science</span>
+  </nav>
+
+  <h1>Two's Complement</h1>
+  <p class="subtitle">Convert negative decimal values using the three-step two's complement method.</p>
+
+  <div class="score-bar">
+    <div>
+      <div class="score-label">Score</div>
+      <div class="score-value" id="scoreDisplay">0</div>
+    </div>
+    <div class="q-counter">
+      Question
+      <span id="qCounter">– / –</span>
+    </div>
+  </div>
+
+  <div class="card" id="questionCard">
+    <div class="decimal-label">Negative decimal value</div>
+    <div class="decimal-value" id="decimalDisplay">—</div>
+
+    <div class="step">
+      <div class="step-label"><span class="step-num">1</span> Binary for the positive value</div>
+      <div class="bit-row" id="row1"></div>
+    </div>
+
+    <div class="step">
+      <div class="step-label"><span class="step-num">2</span> Flip all bits</div>
+      <div class="bit-row" id="row2"></div>
+    </div>
+
+    <div class="step">
+      <div class="step-label"><span class="step-num">3</span> Add 1 to the result</div>
+      <div class="bit-row" id="row3"></div>
+    </div>
+
+    <div class="feedback-msg" id="feedbackMsg"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnCheck">Check answer</button>
+      <button class="btn btn-success" id="btnNext">Next question →</button>
+    </div>
+  </div>
+
+  <div class="final" id="finalScreen">
+    <div class="final-score" id="finalScore"></div>
+    <div class="final-label" id="finalLabel"></div>
+    <div class="final-congrats" id="finalCongrats"></div>
+    <button class="btn btn-primary" id="btnRestart">Try again</button>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="twos.js"></script>
+</body>
+</html>

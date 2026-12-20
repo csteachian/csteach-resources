@@ -1,0 +1,61 @@
+{
+  "_help": "Each question needs a negative 'decimal' (-1 to -128 for 8 bits). 'positive', 'flipped' and 'answer' are the expected rows as bit strings; leave them out and they are worked out automatically.",
+  "bits": 8,
+  "shuffle": false,
+  "questions": [
+    {
+      "decimal": -45,
+      "positive": "00101101",
+      "flipped": "11010010",
+      "answer": "11010011"
+    },
+    {
+      "decimal": -34,
+      "positive": "00100010",
+      "flipped": "11011101",
+      "answer": "11011110"
+    },
+    {
+      "decimal": -77,
+      "positive": "01001101",
+      "flipped": "10110010",
+      "answer": "10110011"
+    },
+    {
+      "decimal": -96,
+      "positive": "01100000",
+      "flipped": "10011111",
+      "answer": "10100000"
+    },
+    {
+      "decimal": -107,
+      "positive": "01101011",
+      "flipped": "10010100",
+      "answer": "10010101"
+    },
+    {
+      "decimal": -54,
+      "positive": "00110110",
+      "flipped": "11001001",
+      "answer": "11001010"
+    },
+    {
+      "decimal": -116,
+      "positive": "01110100",
+      "flipped": "10001011",
+      "answer": "10001100"
+    },
+    {
+      "decimal": -14,
+      "positive": "00001110",
+      "flipped": "11110001",
+      "answer": "11110010"
+    },
+    {
+      "decimal": -37,
+      "positive": "00100101",
+      "flipped": "11011010",
+      "answer": "11011011"
+    }
+  ]
+}

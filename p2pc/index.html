@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pseudocode to Python Converter</title>
+<link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="stylesheet" href="p2pc.css">
+</head>
+<body>
+
+<div class="header" id="page">
+  <div class="back">
+    <a href="../">← Back to menu</a>
+  </div>
+  <h1>Pseudocode to Python Converter</h1>
+
+  <div class="score-display" id="scoreDisplay">Score: 0 | Attempts: 0 | Skipped: 0</div>
+
+  <div class="points-info" id="pointsInfo"></div>
+
+  <!-- Level buttons are built from questions.json -->
+  <div class="difficulty-selector" id="difficultySelector"></div>
+</div>
+
+<div class="container">
+  <div class="problem-section">
+    <h2>Pseudocode:</h2>
+    <div class="topic">
+      <span id="topicText">Topic: …</span>
+      <span class="difficulty-tag" id="difficultyTag"></span>
+    </div>
+    <div class="pseudocode" id="pseudocode"></div>
+  </div>
+
+  <div class="answer-section">
+    <h2>Your Python Solution:</h2>
+    <form id="answerForm">
+      <textarea class="code-input" id="userCode" placeholder="Enter your Python code here..." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="buttons">
+        <button type="submit" class="submit-button">Check Solution</button>
+        <button type="button" class="skip-button" id="btnSkip">Skip Problem</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="buttons">
+  <button class="reset-button" id="btnReset">Start Over</button>
+</div>
+
+<!-- Feedback Modal -->
+<div id="feedbackModal" class="modal">
+  <div class="modal-content">
+    <span class="close" id="btnClose">&times;</span>
+    <h2 class="modal-title" id="modalTitle">Let's review your solution</h2>
+
+    <div class="comparison-container">
+      <div class="user-code" id="userCodeView">
+        <h3 class="section-title">Your Code:</h3>
+      </div>
+      <div class="correct-code" id="correctCodeView">
+        <h3 class="section-title">Correct Solution:</h3>
+      </div>
+    </div>
+
+    <div class="feedback" id="feedbackList">
+      <h3>Feedback:</h3>
+    </div>
+
+    <div class="modal-buttons">
+      <button id="nextBtn" class="next-button">Next Problem</button>
+      <button id="tryAgainBtn" class="try-again-button">Try Again</button>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="p2pc.js"></script>
+</body>
+</html>

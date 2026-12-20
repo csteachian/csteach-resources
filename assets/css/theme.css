@@ -1,0 +1,240 @@
+/* Shared CSTeach theme: colours, background, navigation, score bar,
+   bit inputs, buttons, feedback and final-score screen.
+   Used by the menu, Two's Complement and Floating Point pages. */
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --purple: #6c3fc5;
+  --purple-light: #8b5cf6;
+  --purple-pale: rgba(139,92,246,0.15);
+  --purple-border: rgba(139,92,246,0.35);
+  --bg: #0d0a2e;
+  --surface: #13103d;
+  --surface2: #1a1650;
+  --text: #e8e9f0;
+  --muted: rgba(255,255,255,0.5);
+  --green: #4ade80;
+  --red: #f87171;
+  --amber: #fbbf24;
+  --teal: #34d399;
+}
+
+html, body { min-height: 100vh; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* ── Background ── */
+.bg {
+  position: fixed;
+  inset: 0;
+  background: url('../images/csteachbackground.jpg') center/cover no-repeat;
+  opacity: 0.2;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.wrap {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+/* ── Nav ── */
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2.5rem;
+}
+
+.back-link {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.2s;
+}
+.back-link:hover { color: #fff; }
+
+.nav-title {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+/* ── Page header ── */
+h1 {
+  font-family: 'Fraunces', serif;
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 0.4rem;
+}
+
+.subtitle {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 2rem;
+}
+
+/* ── Score bar ── */
+.score-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--purple-border);
+  border-radius: 12px;
+  padding: 0.85rem 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.score-label { font-size: 0.75rem; color: var(--muted); margin-bottom: 2px; }
+.score-value { font-family: 'DM Mono', monospace; font-size: 1.4rem; color: #c4b5fd; }
+.q-counter { font-size: 0.75rem; color: var(--muted); text-align: right; }
+.q-counter span { display: block; font-family: 'DM Mono', monospace; font-size: 1.1rem; color: var(--text); }
+
+/* ── Question card ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--purple-border);
+  border-radius: 16px;
+  padding: 1.75rem;
+  margin-bottom: 1.5rem;
+}
+
+/* ── Bits ── */
+.bit-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bit-input {
+  font-family: 'DM Mono', monospace;
+  font-size: 1rem;
+  font-weight: 500;
+  width: 36px;
+  height: 36px;
+  text-align: center;
+  background: var(--surface2);
+  border: 1px solid var(--purple-border);
+  border-radius: 6px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+  -moz-appearance: textfield;
+}
+
+.bit-input:focus {
+  border-color: var(--purple-light);
+  background: #1e1a5a;
+}
+
+.bit-input.correct {
+  background: rgba(74, 222, 128, 0.15);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.bit-input.incorrect {
+  background: rgba(248, 113, 113, 0.15);
+  border-color: var(--red);
+  color: var(--red);
+}
+
+/* ── Buttons ── */
+.btn-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.btn {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.65rem 1.5rem;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.15s, opacity 0.15s;
+  letter-spacing: 0.02em;
+}
+
+.btn:active { transform: scale(0.97); }
+
+.btn-primary { background: var(--purple); color: #fff; }
+.btn-primary:hover { background: var(--purple-light); }
+
+.btn-secondary {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--purple-border);
+}
+.btn-secondary:hover { color: #fff; border-color: var(--purple-light); }
+
+.btn-success {
+  background: rgba(74,222,128,0.15);
+  color: var(--green);
+  border: 1px solid rgba(74,222,128,0.3);
+}
+
+#btnCheck { display: block; }
+#btnNext  { display: none; }
+
+/* ── Feedback message ── */
+.feedback-msg {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  display: none;
+}
+.feedback-msg.show { display: block; }
+.feedback-msg.ok  { background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.3); color: var(--green); }
+.feedback-msg.bad { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--red); }
+
+/* ── Final screen ── */
+.final {
+  text-align: center;
+  padding: 3rem 1rem;
+  display: none;
+}
+.final.show { display: block; }
+.final-score {
+  font-family: 'Fraunces', serif;
+  font-size: 4rem;
+  font-weight: 600;
+  color: var(--amber);
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+.final-label { font-size: 0.9rem; color: var(--muted); margin-bottom: 2rem; }
+.final-congrats { color: var(--green); font-size: 1.1rem; margin-bottom: 2rem; }
+
+/* ── Load error ── */
+.load-error {
+  background: rgba(248,113,113,0.1);
+  border: 1px solid rgba(248,113,113,0.3);
+  color: var(--red);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  margin-bottom: 1.5rem;
+}
+.load-error code { font-family: 'DM Mono', monospace; }

@@ -1,0 +1,64 @@
+{
+  "_help": "Each question needs a 'binary' value as a string (e.g. \"-110.101\"). 'sign', 'mantissa' and 'exponent' are the expected bits; leave them out and they are worked out automatically. 'video' is an optional YouTube video id for the worked solution.",
+  "mantissaBits": 15,
+  "exponentBits": 8,
+  "shuffle": false,
+  "questions": [
+    {
+      "binary": "110.101",
+      "sign": "0",
+      "mantissa": "110101000000000",
+      "exponent": "00000011",
+      "video": "sz4BEvJbUfQ"
+    },
+    {
+      "binary": "-0.00011011001",
+      "sign": "1",
+      "mantissa": "110110010000000",
+      "exponent": "11111101",
+      "video": "aoXV9HE3gAM"
+    },
+    {
+      "binary": "1010001011.111",
+      "sign": "0",
+      "mantissa": "101000101111100",
+      "exponent": "00001010",
+      "video": "hmhtVX5nhqY"
+    },
+    {
+      "binary": "-1111010.11",
+      "sign": "1",
+      "mantissa": "111101011000000",
+      "exponent": "00000111",
+      "video": "Ulf2_ND8oeY"
+    },
+    {
+      "binary": "0.00000100110011",
+      "sign": "0",
+      "mantissa": "100110011000000",
+      "exponent": "11111011",
+      "video": "SePugYnzCPw"
+    },
+    {
+      "binary": "-0.100001",
+      "sign": "1",
+      "mantissa": "100001000000000",
+      "exponent": "00000000",
+      "video": "92Ikk-qmmIs"
+    },
+    {
+      "binary": "1.01",
+      "sign": "0",
+      "mantissa": "101000000000000",
+      "exponent": "00000001",
+      "video": "ZN4tpx-5n1w"
+    },
+    {
+      "binary": "0.011101001",
+      "sign": "0",
+      "mantissa": "111010010000000",
+      "exponent": "11111111",
+      "video": "hYO-8i7oLXg"
+    }
+  ]
+}
