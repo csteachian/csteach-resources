@@ -71,12 +71,22 @@ The demo shows one of each.
    Edit the steps and order as you like.
 3. **Give students access.** In **Access**, add a row per student, for example
    `amy@school.org | higher | cs, sdd | Set B`.
-4. **Make a Google sign-in client ID.** In <https://console.cloud.google.com>:
-   create a project, set up the *OAuth consent screen* (app name, your email), then
-   *APIs & Services → Credentials → Create credentials → OAuth client ID*,
-   type *Web application*, with *Authorised JavaScript origins* set to
-   `https://csteachian.github.io`. Copy the client ID, then in the sheet choose
-   *CSTeach → Set Google client ID…* and paste it.
+4. **Make a Google sign-in client ID.** Google calls this part the *Google Auth Platform*.
+   1. Go to <https://console.cloud.google.com/auth/overview>. If it asks you to, create a
+      project first (any name, e.g. *CSTeach*).
+   2. Press **Get started** and fill in the short form:
+      *App information*: app name (e.g. *CSTeach lessons*) and your email as the support email.
+      *Audience*: choose **External** (students sign in with their own school accounts).
+      *Contact information*: your email. Tick to agree to the policy, then **Create**.
+   3. In the left menu choose **Clients**, then **Create client**. Set *Application type* to
+      **Web application**, give it a name, and under **Authorised JavaScript origins** press
+      *Add URI* and enter `https://csteachian.github.io` (no slash or path at the end).
+      Press **Create**.
+   4. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`). You don't need the
+      client secret. In the sheet choose *CSTeach → Set Google client ID…* and paste it.
+
+   You can leave the app in *Testing*: Sign in with Google only asks for name and email,
+   and Google doesn't apply the test-user limit or a warning screen for that.
 5. **Publish the script.** In Apps Script choose *Deploy → New deployment → Web app*,
    with *Execute as: Me* and *Who has access: Anyone*. Copy the web app URL.
    ("Anyone" lets the site reach it; the script itself only answers students whose
