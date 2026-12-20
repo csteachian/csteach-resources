@@ -51,14 +51,24 @@
     return result;
   }
 
+  // Examples of extras given to one student (by email) or a group, as they would be in the Lessons sheet.
+  const DEMO_EXTRAS = [
+    { course: 'higher', unit: 'cs', step: 3, type: 'video', kind: 'support', students: 'demo.student@example.org',
+      title: 'Another floating point worked example', link: 'https://www.youtube.com/watch?v=SePugYnzCPw' },
+    { course: 'higher', unit: 'cs', step: 2, type: 'task', kind: 'extension', students: 'demo group',
+      title: 'What is the range of 16-bit two\'s complement? Write −1000 as a 16-bit number.', link: '' },
+    { course: 'higher', unit: 'cs', step: 3, type: 'practice', kind: 'extension', students: 'demo group',
+      title: 'Floating point practice: get 5 in a row right', link: new URL('../floatingpoint/', location.href).href }
+  ];
+
   let demoRows = null;
   function demoApi(body) {
     const email = 'demo.student@example.org';
     if (!demoRows) demoRows = lessonRows(course, new URL('../', location.href).href);
     const progress = JSON.parse(localStorage.getItem(DEMO_KEY) || '[]');
     const data = {
-      access: [{ email, course: courseId, units: 'all' }],
-      lessons: demoRows,
+      access: [{ email, course: courseId, units: 'all', groups: 'demo group' }],
+      lessons: demoRows.concat(DEMO_EXTRAS),
       progress
     };
     if (body.action === 'complete') {
@@ -163,7 +173,8 @@
     const link = row.link || '';
     const slides = link.match(/presentation\/d\/([\w-]+)/);
     const youtube = link.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
-    if (row.type === 'slides' && slides) item.slides = slides[1];
+    if (row.type === 'task') item.url = link;
+    else if (row.type === 'slides' && slides) item.slides = slides[1];
     else if (row.type === 'video' && youtube) item.youtube = youtube[1];
     else item.url = link;
     if (item.type === 'video' && !item.youtube) item.type = 'link';
@@ -206,9 +217,21 @@
       const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'locked' ? '🔒' : String(step.step));
       const body = el('div', 'step-body');
       body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : '')));
-      const grid = el('div', 'items');
-      step.items.forEach(row => grid.appendChild(step.state === 'locked' ? lockedTile(row) : itemTile(itemFromRow(row), courseId)));
-      body.appendChild(grid);
+      const tileFor = row => step.state === 'locked' ? lockedTile(row) : itemTile(itemFromRow(row), courseId);
+      [
+        ['core', null],
+        ['support', '🤝 Extra support for you'],
+        ['extension', '🚀 Extension: try this if you want a challenge']
+      ].forEach(([kind, label]) => {
+        const rows = step.items.filter(row => (row.kind || 'core') === kind);
+        if (!rows.length) return;
+        const group = el('div', `kind kind-${kind}`);
+        if (label) group.appendChild(el('div', 'kind-label', label));
+        const grid = el('div', 'items');
+        rows.forEach(row => grid.appendChild(tileFor(row)));
+        group.appendChild(grid);
+        body.appendChild(group);
+      });
 
       if (step.state === 'open') {
         const btn = el('button', 'btn btn-primary finish-btn', "I've finished this step ✓");

@@ -9,7 +9,7 @@ const [file, site = 'https://csteachian.github.io/csteach-resources/'] = process
 if (!file) { console.error('Usage: node apps-script/lessons-csv.js <course.json> [site url]'); process.exit(1); }
 
 const course = JSON.parse(fs.readFileSync(file, 'utf8'));
-const cols = ['course', 'unit', 'step', 'section', 'type', 'title', 'link'];
+const cols = ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students'];
 const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
 const lines = [cols.join(',')].concat(lessonRows(course, site).map(r => cols.map(c => cell(r[c])).join(',')));
 process.stdout.write(lines.join('\n') + '\n');

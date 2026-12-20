@@ -2,8 +2,10 @@
  * CSTeach course access and progress, run from a Google Sheet.
  *
  * The sheet has three tabs (Extensions → Apps Script → run setupSheets once to create them):
- *   Access    email | course | units          which units each student may open
- *   Lessons   course | unit | step | section | type | title | link
+ *   Access    email | course | units | groups         which units each student may open
+ *   Lessons   course | unit | step | section | type | title | link | kind | students
+ *             kind is blank for the main lessons, or "support" / "extension" for extras;
+ *             students is blank for everyone, or emails and/or group names (comma-separated)
  *   Progress  email | course | unit | step | completed   one row per finished step
  *
  * Steps in a unit unlock in order: step 1 is always open, and step N opens once
@@ -15,8 +17,8 @@
  */
 
 const SHEETS = {
-  Access:   ['email', 'course', 'units'],
-  Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link'],
+  Access:   ['email', 'course', 'units', 'groups'],
+  Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students'],
   Progress: ['email', 'course', 'unit', 'step', 'completed']
 };
 
@@ -30,7 +32,7 @@ function onOpen() {
     .addToUi();
 }
 
-/** Creates any missing tabs with their header rows. Safe to run more than once. */
+/** Creates any missing tabs and header columns. Safe to run more than once. */
 function setupSheets() {
   const book = SpreadsheetApp.getActive();
   Object.keys(SHEETS).forEach(name => {
@@ -38,9 +40,15 @@ function setupSheets() {
     if (!sheet) sheet = book.insertSheet(name);
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(SHEETS[name]);
-      sheet.setFrozenRows(1);
-      sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
+    } else {
+      // Add any columns that a newer version of this script expects.
+      const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+      SHEETS[name].filter(col => !head.includes(col)).forEach(col => {
+        sheet.getRange(1, sheet.getLastColumn() + 1).setValue(col);
+      });
     }
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, sheet.getLastColumn()).setFontWeight('bold');
   });
 }
 

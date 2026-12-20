@@ -303,3 +303,18 @@
 .item.locked:hover { transform: none; box-shadow: none; border-color: rgba(139,92,246,0.22); background: rgba(19,16,61,0.8); }
 .item.locked .item-icon { border-color: rgba(255,255,255,0.2); color: var(--muted); }
 .item.locked .item-type { color: var(--muted); }
+
+/* Tasks with no link, and support / extension extras inside a step */
+.item.no-link { cursor: default; }
+.item.no-link:hover { transform: none; box-shadow: none; }
+.t-task { color: #fb923c; }
+.item-icon.t-task { background: rgba(251,146,60,0.12); }
+
+.kind + .kind { margin-top: 0.9rem; }
+.kind-label { font-size: 0.72rem; font-weight: 500; margin-bottom: 0.5rem; }
+.kind-support,
+.kind-extension { border-radius: 12px; padding: 0.7rem 0.8rem 0.8rem; }
+.kind-support { background: rgba(52,211,153,0.06); border: 1px dashed rgba(52,211,153,0.4); }
+.kind-support .kind-label { color: var(--teal); }
+.kind-extension { background: rgba(251,191,36,0.06); border: 1px dashed rgba(251,191,36,0.4); }
+.kind-extension .kind-label { color: var(--amber); }

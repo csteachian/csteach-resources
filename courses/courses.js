@@ -9,6 +9,7 @@ const TYPES = {
   quiz:     { label: 'Quiz',     plural: 'Quizzes',  icon: '❓' },
   practice: { label: 'Practice', plural: 'Practice', icon: '🧠' },
   sheet:    { label: 'Sheet',    plural: 'Sheets',   icon: '📊' },
+  task:     { label: 'Task',     plural: 'Tasks',    icon: '✏️' },
   link:     { label: 'Website',  plural: 'Websites', icon: '🔗' }
 };
 
@@ -50,8 +51,8 @@ function itemTarget(item, courseId) {
 function itemTile(item, courseId) {
   const type = TYPES[item.type] ? item.type : 'link';
   const target = itemTarget(item, courseId);
-  const tile = el('a', 'item');
-  tile.href = target.href;
+  const tile = el(target.href ? 'a' : 'div', 'item' + (target.href ? '' : ' no-link'));
+  if (target.href) tile.href = target.href;
   if (target.external || target.embed) { tile.target = '_blank'; tile.rel = 'noopener'; }
   if (target.embed) {
     tile.addEventListener('click', e => {

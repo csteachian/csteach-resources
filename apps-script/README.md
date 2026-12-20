@@ -16,13 +16,32 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 
 | Sheet | Columns | What it does |
 | --- | --- | --- |
-| **Access** | `email`, `course`, `units` | One row per student and course. `units` is a list of unit ids, e.g. `cs, sdd`, or `all`. |
-| **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link` | The lessons, in order. Rows with the same `step` number unlock together. |
+| **Access** | `email`, `course`, `units`, `groups` | One row per student and course. `units` is a list of unit ids, e.g. `cs, sdd`, or `all`. `groups` is optional, e.g. `Set B, needs support`. |
+| **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). |
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
-`type` is one of `slides`, `video`, `notes`, `quiz`, `practice`, `sheet` or `link`;
-slides and YouTube links open in the viewer on the page.
+`type` is one of `slides`, `video`, `notes`, `quiz`, `practice`, `sheet`, `task` or `link`;
+slides and YouTube links open in the viewer on the page. A `task` can have no link: its
+title is the instruction, e.g. *Write −1000 as a 16-bit two's complement number*.
+
+### Extra support and extension tasks for particular students
+
+Add a row to **Lessons** with the same `unit` and `step` as the lesson it goes with, and fill in:
+
+- `kind`: `support` or `extension`. Blank means a normal lesson for everyone.
+- `students`: who sees it. One or more email addresses and/or group names from the
+  Access `groups` column, separated by commas. Blank means everyone.
+
+Extras appear inside that step under *Extra support for you* or *Extension*, only for those
+students, and unlock with the step. They are optional: students can finish the step without them.
+
+| course | unit | step | type | title | link | kind | students |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| higher | cs | 3 | video | Another floating point worked example | https://www.youtube.com/watch?v=... | support | amy@school.org |
+| higher | cs | 2 | task | What is the range of 16-bit two's complement? | | extension | Set B |
+
+The demo shows one of each.
 
 ## Setting it up (about 20 minutes, once)
 
@@ -37,7 +56,7 @@ slides and YouTube links open in the viewer on the page.
    This is every Higher lesson from the course page, with each slide deck starting a new step.
    Edit the steps and order as you like.
 3. **Give students access.** In **Access**, add a row per student, for example
-   `amy@school.org | higher | cs, sdd`.
+   `amy@school.org | higher | cs, sdd | Set B`.
 4. **Make a Google sign-in client ID.** In <https://console.cloud.google.com>:
    create a project, set up the *OAuth consent screen* (app name, your email), then
    *APIs & Services → Credentials → Create credentials → OAuth client ID*,
@@ -56,7 +75,8 @@ slides and YouTube links open in the viewer on the page.
 
    Neither value is secret, so it is fine for them to be in the public repository.
 
-When you change `Code.gs` or `Rules` later, use *Deploy → Manage deployments → Edit →
+When you change `Code.gs` or `Rules` later, run *CSTeach → Set up sheets* again (it adds
+any new columns without touching your data), then use *Deploy → Manage deployments → Edit →
 New version* so the same URL keeps working.
 
 ## What is and isn't locked

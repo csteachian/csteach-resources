@@ -5,7 +5,8 @@ const { allowedUnits, courseView, canComplete, lessonRows } = require(path.join(
 
 const data = {
   access: [
-    { email: 'Amy@school.org', course: 'higher', units: 'cs, sdd' },
+    { email: 'Amy@school.org', course: 'higher', units: 'cs, sdd', groups: 'Set B' },
+    { email: 'ben@school.org', course: 'higher', units: 'cs' },
     { email: 'teacher@school.org', course: 'higher', units: 'all' }
   ],
   lessons: [
@@ -13,6 +14,9 @@ const data = {
     { course: 'higher', unit: 'cs', step: 1, section: '', type: 'quiz', title: 'Binary quiz', link: 'https://b' },
     { course: 'higher', unit: 'cs', step: 2, section: '', type: 'slides', title: 'Two\'s complement', link: 'https://c' },
     { course: 'higher', unit: 'cs', step: 3, section: '', type: 'slides', title: 'Floating point', link: 'https://d' },
+    { course: 'higher', unit: 'cs', step: 2, section: '', type: 'video', title: 'Extra video', link: 'https://v', kind: 'Support', students: 'amy@school.org' },
+    { course: 'higher', unit: 'cs', step: 2, section: '', type: 'task', title: 'Group extension', link: '', kind: 'extension', students: 'set b, someone@school.org' },
+    { course: 'higher', unit: 'cs', step: 3, section: '', type: 'slides', title: 'Ben only', link: 'https://x', kind: 'extension', students: 'ben@school.org' },
     { course: 'higher', unit: 'dbdd', step: 1, section: '', type: 'slides', title: 'SQL', link: 'https://e' }
   ],
   progress: [{ email: 'amy@school.org', course: 'higher', unit: 'cs', step: 1 }]
@@ -27,6 +31,16 @@ assert.deepStrictEqual(amy[0].steps.map(s => s.state), ['done', 'open', 'locked'
 assert.strictEqual(amy[0].steps[0].items.length, 2, 'items in one step are grouped');
 assert.strictEqual(amy[0].steps[2].items[0].link, undefined, 'locked steps have no link');
 assert.strictEqual(amy[0].steps[1].items[0].link, 'https://c', 'open step has its link');
+
+// Support and extension extras
+const amyStep2 = amy[0].steps[1].items;
+assert.deepStrictEqual(amyStep2.map(i => i.kind), ['core', 'support', 'extension'], 'extras for Amy (by email and by group)');
+assert.strictEqual(amy[0].steps[2].items.length, 1, "Amy does not see Ben's extension");
+assert.strictEqual(amy[0].steps[2].items[0].kind, 'core');
+const ben = courseView('ben@school.org', 'higher', data);
+assert.deepStrictEqual(ben[0].steps[1].items.map(i => i.title), ["Two's complement"], 'Ben sees no extras for step 2');
+assert.deepStrictEqual(ben[0].steps[2].items.map(i => i.kind), ['core', 'extension']);
+assert.strictEqual(ben[0].steps[2].items[1].link, undefined, 'locked extras have no link either');
 
 assert.deepStrictEqual(courseView('teacher@school.org', 'higher', data).map(u => u.unit), ['cs', 'dbdd'], '"all" gives every unit');
 assert.deepStrictEqual(courseView('nobody@school.org', 'higher', data), []);

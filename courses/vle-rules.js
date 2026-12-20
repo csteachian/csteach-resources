@@ -16,6 +16,34 @@ function allowedUnits(email, course, access) {
   return units;
 }
 
+/** Group names this student is in for a course, from the "groups" column of Access. */
+function studentGroups(email, course, access) {
+  const groups = [];
+  access.forEach(row => {
+    if (norm(row.email) !== norm(email) || norm(row.course) !== norm(course)) return;
+    String(row.groups || '').split(',').map(norm).filter(Boolean).forEach(g => groups.push(g));
+  });
+  return groups;
+}
+
+/**
+ * Whether a Lessons row is for this student. A blank "students" cell means everyone;
+ * otherwise it is a comma-separated list of email addresses and/or group names.
+ */
+function isForStudent(row, email, groups) {
+  const list = String(row.students || '').split(',').map(norm).filter(Boolean);
+  if (!list.length) return true;
+  return list.some(who => who === norm(email) || groups.includes(who));
+}
+
+/** "support" and "extension" rows are optional extras; anything else is the main lesson. */
+function kindOf(row) {
+  const kind = norm(row.kind);
+  if (kind.startsWith('support')) return 'support';
+  if (kind.startsWith('ext')) return 'extension';
+  return 'core';
+}
+
 function completedSteps(email, course, unit, progress) {
   const done = new Set();
   progress.forEach(row => {
@@ -29,23 +57,28 @@ function completedSteps(email, course, unit, progress) {
 /**
  * What one student sees in one course: for each unit they can open, its steps in order,
  * each marked done, open (the next one to do) or locked. Locked steps have no links.
+ * Each item has a kind: core, support or extension. Support and extension rows appear
+ * in the step with the same number, only for the students they are given to, and
+ * never stop a student finishing the step.
  */
 function courseView(email, course, data) {
   const allowed = allowedUnits(email, course, data.access);
   if (!allowed.length) return [];
+  const groups = studentGroups(email, course, data.access);
 
   const byUnit = new Map();
   data.lessons.forEach(row => {
     if (norm(row.course) !== norm(course)) return;
     const unit = norm(row.unit);
     if (!allowed.includes('*') && !allowed.includes(unit)) return;
+    if (!isForStudent(row, email, groups)) return;
     if (!byUnit.has(unit)) byUnit.set(unit, new Map());
     const steps = byUnit.get(unit);
     const step = Number(row.step) || 1;
     if (!steps.has(step)) steps.set(step, { step: step, section: '', items: [] });
     const entry = steps.get(step);
     if (row.section && !entry.section) entry.section = String(row.section);
-    entry.items.push({ type: norm(row.type) || 'link', title: String(row.title || ''), link: String(row.link || '') });
+    entry.items.push({ kind: kindOf(row), type: norm(row.type) || 'link', title: String(row.title || ''), link: String(row.link || '') });
   });
 
   return Array.from(byUnit.entries()).map(([unit, stepMap]) => {
@@ -56,7 +89,7 @@ function courseView(email, course, data) {
       if (done.has(s.step)) state = 'done';
       else if (open) { state = 'open'; open = false; }
       else state = 'locked';
-      const items = s.items.map(item => state === 'locked' ? { type: item.type, title: item.title } : item);
+      const items = s.items.map(item => state === 'locked' ? { kind: item.kind, type: item.type, title: item.title } : item);
       return { step: s.step, section: s.section, state: state, items: items };
     });
     return { unit: unit, steps: steps };
@@ -91,7 +124,7 @@ function lessonRows(course, siteUrl) {
         if (item.type === 'video') link = `https://www.youtube.com/watch?v=${item.youtube}`;
         if (item.type === 'notes') link = `${site}courses/notes.html?c=${course.id}&n=${item.notes}`;
         if (item.type === 'practice' && !/^https?:/.test(link)) link = site + link;
-        rows.push({ course: course.id, unit: unit.id, step: step, section: section.title, type: item.type, title: item.title, link: link });
+        rows.push({ course: course.id, unit: unit.id, step: step, section: section.title, type: item.type, title: item.title, link: link, kind: '', students: '' });
       });
     });
   });
