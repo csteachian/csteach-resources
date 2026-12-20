@@ -9,6 +9,7 @@
  *   Progress  email | course | unit | step | completed   one row per finished step
  *   Checks    course | unit | step | question | answer | students
  *             optional exit-ticket questions; "|" separates accepted answers
+ *   Badges    email | course | unit | earned   written by the script when a student finishes a unit
  *   Activity  email | course | unit | step | item | event | detail | time
  *             written by the script: opened, watched (90% of a video), answered, attempt (wrong answer)
  *
@@ -27,7 +28,8 @@ const SHEETS = {
   Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students'],
   Progress: ['email', 'course', 'unit', 'step', 'completed'],
   Checks:   ['course', 'unit', 'step', 'question', 'answer', 'students'],
-  Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time']
+  Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time'],
+  Badges:   ['email', 'course', 'unit', 'earned']
 };
 
 /* ── Sheet menu and setup ── */
@@ -101,14 +103,20 @@ function doPost(e) {
       if (!result.ok) return json({ ok: false, error: result.error });
       const book = SpreadsheetApp.getActive();
       const now = new Date();
+      // Check every tab exists before writing anything, so a step is never half saved.
+      Object.keys(result.add).forEach(name => {
+        if (result.add[name].length && !book.getSheetByName(name)) {
+          throw new Error(`The "${name}" sheet is missing. Ask your teacher to run CSTeach → Set up sheets.`);
+        }
+      });
       Object.keys(result.add).forEach(name => {
         result.add[name].forEach(row => {
           const columns = SHEETS[name];
-          book.getSheetByName(name).appendRow(columns.map(col => col === 'completed' || col === 'time' ? now : row[col]));
-          data[name.toLowerCase()].push(row);
+          book.getSheetByName(name).appendRow(columns.map(col => ['completed', 'time', 'earned'].includes(col) ? now : row[col]));
+          if (data[name.toLowerCase()]) data[name.toLowerCase()].push(row);
         });
       });
-      return json({ ok: true, email: email, correct: result.correct, units: courseView(email, course, data) });
+      return json({ ok: true, email: email, correct: result.correct, badge: result.badge, units: courseView(email, course, data) });
     } finally {
       lock.releaseLock();
     }

@@ -101,7 +101,7 @@
     data.progress.push(...result.add.Progress);
     data.activity.push(...result.add.Activity);
     localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity }));
-    return { ok: true, email, correct: result.correct, units: courseView(email, courseId, data) };
+    return { ok: true, email, correct: result.correct, badge: result.badge, units: courseView(email, courseId, data) };
   }
 
   /* ── Sign in ── */
@@ -193,8 +193,10 @@
     }
   }
 
+  let studentEmail = '';
   function show(result) {
     units = result.units;
+    studentEmail = result.email || '';
     signInBox.hidden = true;
     learnBox.hidden = false;
     who.textContent = demo ? 'Demo student (progress saved in this browser only)' : `Signed in as ${result.email}`;
@@ -213,6 +215,7 @@
       tab.href = '#' + u.unit;
       tab.dataset.unit = u.unit;
       tab.append(el('span', null, info.emoji || ''), el('span', null, info.title));
+      if (u.badge) tab.appendChild(el('span', 'tab-badge', '🏅'));
       tabs.appendChild(tab);
     });
     render();
@@ -241,7 +244,73 @@
     return tile;
   }
 
+  /* ── Badges ── */
+
+  function badgeFor(u) {
+    const info = unitInfo(u.unit);
+    const i = course.units.findIndex(x => x.id === u.unit);
+    return {
+      emoji: info.emoji || '🏅',
+      title: info.title,
+      course: course.title,
+      who: demo ? 'Demo student' : studentEmail,
+      date: u.badge && u.badge.earned,
+      colour: BADGE_COLOURS[(i < 0 ? 0 : i) % BADGE_COLOURS.length]
+    };
+  }
+
+  function renderShelf() {
+    const shelf = document.getElementById('badgeShelf');
+    shelf.innerHTML = '';
+    const earned = units.filter(u => u.badge).length;
+    shelf.appendChild(el('div', 'section-label', `My badges · ${earned} of ${units.length}`));
+    const row = el('div', 'badge-row');
+    units.forEach(u => {
+      const b = badgeFor(u);
+      const done = u.steps.filter(st => st.state === 'done').length;
+      const tile = el('button', 'badge-tile' + (u.badge ? ' earned' : ''));
+      tile.type = 'button';
+      tile.style.setProperty('--badge', b.colour);
+      tile.appendChild(el('span', 'badge-medal', b.emoji));
+      tile.appendChild(el('span', 'badge-name', b.title));
+      tile.appendChild(el('span', 'badge-sub', u.badge ? 'Earned 🏅' : `${done} of ${u.steps.length} step${u.steps.length === 1 ? '' : 's'}`));
+      tile.title = u.badge ? `See your ${b.title} badge` : `Finish every step in ${b.title} to earn this badge`;
+      tile.addEventListener('click', () => {
+        if (u.badge) showBadge(u, false);
+        else location.hash = '#' + u.unit;
+      });
+      row.appendChild(tile);
+    });
+    shelf.appendChild(row);
+  }
+
+  let shownBadge = null;
+  function showBadge(u, celebrate) {
+    shownBadge = badgeFor(u);
+    document.getElementById('badgeHeading').textContent = celebrate ? 'Unit complete! 🎉' : `${shownBadge.title} badge`;
+    document.getElementById('badgeText').textContent = celebrate
+      ? `You have finished every step in ${shownBadge.title} and earned its badge.`
+      : `Earned ${new Date(shownBadge.date || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
+    const img = document.getElementById('badgeImg');
+    img.src = badgeDataUrl(shownBadge);
+    img.alt = `${shownBadge.title} badge for ${shownBadge.course}`;
+    const confetti = document.getElementById('confetti');
+    if (celebrate) throwConfetti(confetti); else confetti.innerHTML = '';
+    document.getElementById('badgeModal').classList.add('show');
+    document.getElementById('badgeDownload').focus();
+  }
+
+  function closeBadge() {
+    document.getElementById('badgeModal').classList.remove('show');
+    document.getElementById('confetti').innerHTML = '';
+  }
+  document.getElementById('badgeClose').addEventListener('click', closeBadge);
+  document.getElementById('badgeModal').addEventListener('click', e => { if (e.target.id === 'badgeModal') closeBadge(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBadge(); });
+  document.getElementById('badgeDownload').addEventListener('click', () => { if (shownBadge) downloadBadge(shownBadge); });
+
   function render() {
+    renderShelf();
     const current = units.find(u => '#' + u.unit === location.hash) || units[0];
     tabs.querySelectorAll('.unit-tab').forEach(t => t.classList.toggle('active', t.dataset.unit === current.unit));
     const info = unitInfo(current.unit);
@@ -461,6 +530,11 @@
       btn.disabled = true;
       btn.textContent = 'Saving…';
       const result = await send({ action: 'complete', unit, step: step.step });
+      if (result && result.badge) {
+        const finished = units.find(u => u.unit === result.badge);
+        if (finished) showBadge(finished, true);
+        show(result); // refresh the unit tabs so they show the new badge
+      }
       if (!result) { btn.disabled = false; btn.textContent = "I've finished this step ✓"; }
     });
     box.appendChild(btn);
