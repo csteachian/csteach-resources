@@ -1,0 +1,32 @@
+{
+  "_note": "The course hub (courses/index.html) is built from this file. A course with \"data\" opens in this site; otherwise \"url\" links to its existing page.",
+  "groups": [
+    {
+      "title": "National Qualifications",
+      "courses": [
+        { "id": "higher", "title": "Higher", "emoji": "🎓", "level": "higher", "data": "data/higher.json" },
+        { "id": "n5", "title": "National 5", "emoji": "📗", "level": "n5", "url": "https://n5cs.csteach.uk" },
+        { "id": "ah", "title": "Advanced Higher", "emoji": "🚀", "level": "ah", "url": "https://ahcs.csteach.uk" },
+        { "id": "n4", "title": "National 4", "emoji": "📘", "level": "n5", "url": "https://n4cs.csteach.uk" },
+        { "id": "hnc", "title": "HNC Computing", "emoji": "🏛️", "url": "https://hnc.csteach.uk" },
+        { "id": "hnd", "title": "HND Computing", "emoji": "🏢", "url": "https://hnd.csteach.uk" }
+      ]
+    },
+    {
+      "title": "National Progression Awards",
+      "courses": [
+        { "id": "cyber", "title": "Cyber Security", "emoji": "🛡️", "url": "https://cyber.csteach.uk" },
+        { "id": "digi", "title": "Digital Passport", "emoji": "🛂", "url": "https://digi.csteach.uk" },
+        { "id": "data", "title": "Data Science", "emoji": "📊", "url": "https://data.csteach.uk" },
+        { "id": "faict", "title": "FA ICT Software", "emoji": "💻", "url": "https://faict.csteach.uk" },
+        { "id": "esports", "title": "Esports", "emoji": "🎮", "url": "https://esports.csteach.uk" }
+      ]
+    },
+    {
+      "title": "Broad General Education",
+      "courses": [
+        { "id": "bge", "title": "BGE Computing Science", "emoji": "🧩", "level": "bge", "url": "https://bge.csteach.uk" }
+      ]
+    }
+  ]
+}

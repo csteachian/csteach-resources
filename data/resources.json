@@ -7,6 +7,12 @@
   ],
   "resources": [
     {
+      "title": "Course Notes & Slides",
+      "emoji": "📚",
+      "url": "courses/",
+      "levels": ["bge", "n5", "higher", "ah"]
+    },
+    {
       "title": "Pseudocode → Python",
       "emoji": "🐍",
       "url": "p2pc/",

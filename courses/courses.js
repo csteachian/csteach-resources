@@ -1,0 +1,293 @@
+// Course pages: the hub (index.html), a course (course.html?c=higher)
+// and a notes page (notes.html?c=higher&n=twos-complement).
+// All content comes from the JSON files in courses/data/.
+
+const TYPES = {
+  notes:    { label: 'Notes',    plural: 'Notes',    icon: '📄' },
+  slides:   { label: 'Slides',   plural: 'Slides',   icon: '🖼️' },
+  video:    { label: 'Video',    plural: 'Videos',   icon: '▶️' },
+  quiz:     { label: 'Quiz',     plural: 'Quizzes',  icon: '❓' },
+  practice: { label: 'Practice', plural: 'Practice', icon: '🧠' },
+  sheet:    { label: 'Sheet',    plural: 'Sheets',   icon: '📊' },
+  link:     { label: 'Website',  plural: 'Websites', icon: '🔗' }
+};
+
+const params = new URLSearchParams(location.search);
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function isAbsolute(url) { return /^https?:\/\//.test(url); }
+
+/** Where an item goes, and whether it opens in the built-in viewer. */
+function itemTarget(item, courseId) {
+  switch (item.type) {
+    case 'notes':
+      return { href: `notes.html?c=${encodeURIComponent(courseId)}&n=${encodeURIComponent(item.notes)}` };
+    case 'slides':
+      return {
+        href: `https://docs.google.com/presentation/d/${item.slides}/present`,
+        embed: `https://docs.google.com/presentation/d/${item.slides}/embed?start=false&loop=false`
+      };
+    case 'video':
+      return {
+        href: `https://www.youtube.com/watch?v=${item.youtube}`,
+        embed: `https://www.youtube-nocookie.com/embed/${item.youtube}?rel=0`
+      };
+    case 'practice':
+      // Practice pages in this repository are given relative to the site root.
+      return isAbsolute(item.url) ? { href: item.url, external: true } : { href: '../' + item.url };
+    default:
+      return { href: item.url, external: true };
+  }
+}
+
+function itemTile(item, courseId) {
+  const type = TYPES[item.type] ? item.type : 'link';
+  const target = itemTarget(item, courseId);
+  const tile = el('a', 'item');
+  tile.href = target.href;
+  if (target.external || target.embed) { tile.target = '_blank'; tile.rel = 'noopener'; }
+  if (target.embed) {
+    tile.addEventListener('click', e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // let the browser open a new tab
+      e.preventDefault();
+      openViewer(item.title, target.embed, target.href);
+    });
+  }
+  const icon = el('span', `item-icon t-${type}`, TYPES[type].icon);
+  const text = el('span', 'item-text');
+  text.append(el('span', 'item-title', item.title), el('span', `item-type t-${type}`, TYPES[type].label));
+  tile.append(icon, text);
+  return tile;
+}
+
+/* ── Viewer for slides and videos ── */
+function openViewer(title, embedUrl, openUrl) {
+  document.getElementById('viewerTitle').textContent = title;
+  document.getElementById('viewerOpen').href = openUrl;
+  const frame = document.getElementById('viewerFrame');
+  frame.innerHTML = '';
+  const iframe = document.createElement('iframe');
+  iframe.src = embedUrl;
+  iframe.title = title;
+  iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+  iframe.allowFullscreen = true;
+  frame.appendChild(iframe);
+  document.getElementById('viewer').classList.add('show');
+  document.getElementById('viewerClose').focus();
+}
+
+function closeViewer() {
+  document.getElementById('viewer').classList.remove('show');
+  document.getElementById('viewerFrame').innerHTML = ''; // stops a playing video
+}
+
+function setupViewer() {
+  const viewer = document.getElementById('viewer');
+  if (!viewer) return;
+  document.getElementById('viewerClose').addEventListener('click', closeViewer);
+  viewer.addEventListener('click', e => { if (e.target === viewer) closeViewer(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeViewer(); });
+}
+
+/* ── Hub: courses/index.html ── */
+async function initHub() {
+  const page = document.getElementById('page');
+  const list = document.getElementById('hub');
+  let data;
+  try { data = await loadJSON('data/courses.json'); }
+  catch (err) { showLoadError(page, 'courses/data/courses.json', err); return; }
+
+  data.groups.forEach(group => {
+    const section = el('div', 'hub-group');
+    section.appendChild(el('div', 'section-label', group.title));
+    const grid = el('div', 'icon-grid');
+    group.courses.forEach(course => {
+      const card = el('a', 'icon-card' + (course.data ? '' : ' soon'));
+      if (course.data) {
+        card.href = `course.html?c=${encodeURIComponent(course.id)}`;
+      } else {
+        card.href = course.url;
+        card.target = '_blank';
+        card.rel = 'noopener';
+      }
+      const circle = el('div', 'icon-circle');
+      circle.appendChild(el('span', 'icon-emoji', course.emoji || '📘'));
+      card.append(circle, el('span', 'icon-label', course.title));
+      card.appendChild(el('span', 'icon-sub', course.data ? 'Open course' : 'Current site ↗'));
+      grid.appendChild(card);
+    });
+    section.appendChild(grid);
+    list.appendChild(section);
+  });
+}
+
+/* ── Course: courses/course.html?c=higher ── */
+async function initCourse() {
+  const page = document.getElementById('page');
+  const courseId = params.get('c') || 'higher';
+  let hub, course;
+  try {
+    hub = await loadJSON('data/courses.json');
+    const entry = hub.groups.flatMap(g => g.courses).find(c => c.id === courseId && c.data);
+    if (!entry) throw new Error(`there is no course called "${courseId}"`);
+    course = await loadJSON(entry.data);
+  } catch (err) { showLoadError(page, `courses/data`, err); return; }
+
+  document.title = `${course.title} · CSTeach`;
+  document.getElementById('courseTitle').textContent = course.title;
+  document.getElementById('courseCode').textContent = course.code ? `Course ${course.code}` : '';
+
+  const tabs = document.getElementById('unitTabs');
+  const filters = document.getElementById('typeFilters');
+  const search = document.getElementById('search');
+  const content = document.getElementById('content');
+  let type = 'all';
+
+  course.units.forEach(unit => {
+    const tab = el('a', 'filter-btn unit-tab');
+    tab.href = '#' + unit.id;
+    tab.dataset.unit = unit.id;
+    tab.append(el('span', null, unit.emoji || ''), el('span', null, unit.title));
+    tabs.appendChild(tab);
+  });
+
+  const currentUnit = () => course.units.find(u => '#' + u.id === location.hash) || course.units[0];
+
+  function render() {
+    const unit = currentUnit();
+    const query = search.value.trim().toLowerCase();
+    tabs.querySelectorAll('.unit-tab').forEach(t => t.classList.toggle('active', !query && t.dataset.unit === unit.id));
+
+    // Sections to show: the current unit, or every unit when searching.
+    const sources = query
+      ? course.units.flatMap(u => u.sections.map(s => ({ unit: u, section: s })))
+      : unit.sections.map(s => ({ unit, section: s }));
+
+    const matches = item => !query
+      || item.title.toLowerCase().includes(query)
+      || (TYPES[item.type] && TYPES[item.type].label.toLowerCase().includes(query));
+
+    // Type filter chips, with counts for what is on screen.
+    const counts = {};
+    let total = 0;
+    sources.forEach(({ section }) => section.items.filter(matches).forEach(item => {
+      counts[item.type] = (counts[item.type] || 0) + 1;
+      total++;
+    }));
+    if (type !== 'all' && !counts[type]) type = 'all';
+    filters.innerHTML = '';
+    const chip = (id, label, count) => {
+      const b = el('button', 'type-chip' + (type === id ? ' active' : ''));
+      b.type = 'button';
+      if (id !== 'all') b.appendChild(el('span', `t-${id}`, '● '));
+      b.append(label);
+      b.appendChild(el('span', 'count', String(count)));
+      b.addEventListener('click', () => { type = id; render(); });
+      filters.appendChild(b);
+    };
+    chip('all', 'All', total);
+    Object.keys(TYPES).forEach(id => { if (counts[id]) chip(id, TYPES[id].plural, counts[id]); });
+
+    // Unit heading
+    content.innerHTML = '';
+    const head = el('div', 'unit-head');
+    if (query) {
+      head.append(el('h2', null, `Search: “${search.value.trim()}”`), el('p', null, `${total} resource${total === 1 ? '' : 's'} across the whole course`));
+    } else {
+      head.append(el('h2', null, `${unit.emoji || ''} ${unit.title}`.trim()), el('p', null, unit.intro || ''));
+    }
+    content.appendChild(head);
+
+    const filtering = Boolean(query) || type !== 'all';
+    let shown = 0;
+    sources.forEach(({ unit: u, section }) => {
+      const items = section.items.filter(i => matches(i) && (type === 'all' || i.type === type));
+      if (filtering && !items.length) return;
+
+      const block = el('section', 'topic');
+      block.appendChild(el('div', 'section-label', query ? `${u.title} · ${section.title}` : section.title));
+
+      if (!filtering && section.objectives && section.objectives.length) {
+        const list = el('ul', 'objectives');
+        list.appendChild(el('div', 'objectives-title', 'I can…'));
+        section.objectives.forEach(o => list.appendChild(el('li', null, o)));
+        block.appendChild(list);
+      }
+
+      if (items.length) {
+        const grid = el('div', 'items');
+        items.forEach(item => grid.appendChild(itemTile(item, course.id)));
+        block.appendChild(grid);
+      } else {
+        block.appendChild(el('p', 'no-items', 'Resources for this topic are coming soon.'));
+      }
+      content.appendChild(block);
+      shown += items.length;
+    });
+    if (filtering && !shown) content.appendChild(el('p', 'no-items', 'Nothing matches. Try another word or type.'));
+  }
+
+  window.addEventListener('hashchange', () => { search.value = ''; render(); window.scrollTo({ top: 0 }); });
+  search.addEventListener('input', render);
+  render();
+}
+
+/* ── Notes: courses/notes.html?c=higher&n=twos-complement ── */
+async function initNotes() {
+  const page = document.getElementById('page');
+  const courseId = params.get('c') || 'higher';
+  const slug = (params.get('n') || '').replace(/[^a-z0-9-]/gi, '');
+  const body = document.getElementById('notesBody');
+  let course;
+  try {
+    const hub = await loadJSON('data/courses.json');
+    const entry = hub.groups.flatMap(g => g.courses).find(c => c.id === courseId && c.data);
+    if (!entry) throw new Error(`there is no course called "${courseId}"`);
+    course = await loadJSON(entry.data);
+  } catch (err) { showLoadError(page, 'courses/data', err); return; }
+
+  // Find the unit and section that list these notes, for the title and related resources.
+  let found = null;
+  course.units.forEach(unit => unit.sections.forEach(section => section.items.forEach(item => {
+    if (item.type === 'notes' && item.notes === slug && !found) found = { unit, section, item };
+  })));
+
+  const back = document.getElementById('backLink');
+  back.href = `course.html?c=${encodeURIComponent(course.id)}` + (found ? '#' + found.unit.id : '');
+  back.textContent = `← ${found ? found.unit.title : course.title}`;
+  document.getElementById('navTitle').textContent = course.title;
+  const title = found ? found.item.title : 'Notes';
+  document.getElementById('notesTitle').textContent = title;
+  document.getElementById('notesSub').textContent = found ? `${found.unit.title} · ${found.section.title}` : '';
+  document.title = `${title} · ${course.title}`;
+
+  const path = `notes/${course.id}/${slug}.html`;
+  try {
+    const response = await fetch(path, { cache: 'no-cache' });
+    if (!response.ok || !slug) throw new Error(`Could not load ${path} (HTTP ${response.status})`);
+    body.innerHTML = await response.text(); // notes are HTML files written by the teacher in this repository
+  } catch (err) {
+    body.textContent = 'Sorry, these notes could not be loaded.';
+    console.error(err);
+  }
+
+  if (found) {
+    const others = found.section.items.filter(i => i !== found.item);
+    if (others.length) {
+      const related = document.getElementById('related');
+      related.appendChild(el('div', 'section-label', `More on ${found.section.title}`));
+      const grid = el('div', 'items');
+      others.forEach(item => grid.appendChild(itemTile(item, course.id)));
+      related.appendChild(grid);
+    }
+  }
+}
+
+setupViewer();
+({ hub: initHub, course: initCourse, notes: initNotes })[document.body.dataset.page]();

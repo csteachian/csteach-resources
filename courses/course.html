@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Course · CSTeach</title>
+<link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="../assets/css/menu.css">
+<link rel="stylesheet" href="courses.css">
+</head>
+<body data-page="course">
+
+<div class="bg"></div>
+
+<div class="wrap course" id="page">
+  <nav class="nav">
+    <a class="back-link" href="./">← All courses</a>
+    <a class="back-link" href="../">Practice resources →</a>
+  </nav>
+
+  <div class="header">
+    <img class="logo" src="../assets/images/new_csteach_logo.png" alt="csteach.uk">
+    <div class="header-text">
+      <p class="eyebrow" id="courseCode"></p>
+      <h1 id="courseTitle">Loading…</h1>
+      <p>Notes, slides, videos, quizzes and practice</p>
+    </div>
+  </div>
+
+  <!-- Unit tabs, filters and resources are built from data/<course>.json -->
+  <div class="unit-tabs" id="unitTabs"></div>
+
+  <div class="toolbar">
+    <div class="type-filters" id="typeFilters"></div>
+    <input class="search" id="search" type="search" placeholder="Search this course…" aria-label="Search this course">
+  </div>
+
+  <main id="content"></main>
+
+  <div class="footer">© 2026 I Simpson</div>
+
+  <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+    <div class="viewer-box">
+      <div class="viewer-bar">
+        <span class="viewer-title" id="viewerTitle"></span>
+        <a class="btn btn-secondary" id="viewerOpen" target="_blank" rel="noopener">Open in new tab ↗</a>
+        <button class="btn btn-primary" id="viewerClose" type="button">Close ✕</button>
+      </div>
+      <div class="viewer-frame" id="viewerFrame"></div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="courses.js"></script>
+</body>
+</html>
