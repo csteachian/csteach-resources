@@ -238,3 +238,9 @@ h1 {
   margin-bottom: 1.5rem;
 }
 .load-error code { font-family: 'DM Mono', monospace; }
+
+/* ── Inside the lessons pop-up (?embed): hide the page's own navigation ── */
+.embedded .nav,
+.embedded .footer,
+.embedded .related { display: none; }
+.embedded .wrap { padding-top: 1.25rem; }

@@ -11,6 +11,19 @@
   const page = document.getElementById('page');
   const courseId = params.get('c') || 'higher';
   const TOKEN_KEY = 'csteach-id-token';
+
+  // The Google sign-in token is kept in localStorage so other tabs and pages on this site
+  // stay signed in. Google tokens last about an hour; an expired one is thrown away.
+  function getToken() {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return null;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (payload.exp * 1000 > Date.now() + 60000) return token;
+    } catch (err) { /* not a valid token */ }
+    localStorage.removeItem(TOKEN_KEY);
+    return null;
+  }
   const DEMO_KEY = `csteach-demo-progress-${courseId}`;
 
   const signInBox = document.getElementById('signIn');
@@ -42,9 +55,11 @@
 
   async function api(body) {
     if (demo) return demoApi(body);
-    const token = sessionStorage.getItem(TOKEN_KEY);
+    const token = getToken();
+    if (!token) throw new Error('Your sign-in has expired. Please sign in again.');
     const response = await fetch(config.scriptUrl, {
       method: 'POST',
+      keepalive: true, // still delivered if the student opens a link straight away
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // a "simple" request, so no CORS preflight
       body: JSON.stringify(Object.assign({ token, course: courseId }, body))
     });
@@ -113,7 +128,8 @@
       window.google.accounts.id.initialize({
         client_id: config.clientId,
         callback: response => {
-          sessionStorage.setItem(TOKEN_KEY, response.credential);
+          showLoading('Signing you in…');
+          localStorage.setItem(TOKEN_KEY, response.credential);
           demo = false;
           load();
         },
@@ -127,7 +143,7 @@
 
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
   document.getElementById('signOut').addEventListener('click', () => {
-    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
     if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
     demo = false;
     showSignIn('You have signed out.');
@@ -139,14 +155,41 @@
 
   /* ── Showing lessons ── */
 
+  /* ── Loading messages: the Google Sheet can take a few seconds to answer ── */
+
+  const loadingBox = document.getElementById('loading');
+  const savingBox = document.getElementById('saving');
+
+  function showLoading(text) {
+    signInBox.hidden = true;
+    learnBox.hidden = true;
+    document.getElementById('loadingText').textContent = text;
+    loadingBox.hidden = false;
+  }
+
+  // Shows the "Saving…" pill. Checking an answer or finishing a step also dims the lessons,
+  // so they can't be pressed again until the sheet has answered.
+  let busyCount = 0;
+  let dimCount = 0;
+  function setBusy(on, text, dim) {
+    busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+    if (dim) dimCount = Math.max(0, dimCount + (on ? 1 : -1));
+    if (on && text) document.getElementById('savingText').textContent = text;
+    savingBox.hidden = busyCount === 0;
+    content.classList.toggle('busy', dimCount > 0);
+  }
+
   async function load(message) {
-    if (!demo && !sessionStorage.getItem(TOKEN_KEY)) { showSignIn(message); return; }
+    if (!demo && !getToken()) { showSignIn(message); return; }
+    showLoading(demo ? 'Loading the demo…' : 'Loading your lessons from the course sheet…');
     try {
       const result = await api({ action: 'course' });
       show(result);
     } catch (err) {
-      sessionStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(TOKEN_KEY);
       showSignIn(err.message);
+    } finally {
+      loadingBox.hidden = true;
     }
   }
 
@@ -249,15 +292,30 @@
 
   /* ── Tracking: opened items, watched videos, check questions ── */
 
+  const SAVING_TEXT = {
+    event: 'Saving…',
+    answer: 'Checking your answer…',
+    complete: 'Saving your progress and unlocking the next step…'
+  };
+
   async function send(body) {
+    const dim = body.action !== 'event';
+    setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
       const result = await api(body);
       units = result.units;
       render();
       return result;
     } catch (err) {
-      showError(err.message);
+      if (!demo && /sign in/i.test(err.message)) {
+        localStorage.removeItem(TOKEN_KEY);
+        showSignIn(err.message);
+      } else {
+        showError(err.message);
+      }
       return null;
+    } finally {
+      setBusy(false, null, dim);
     }
   }
 
@@ -318,6 +376,7 @@
     const progressLabel = document.getElementById('viewerProgress');
     progressLabel.textContent = row.watched ? '✓ Watched' : 'Loading…';
     const frame = document.getElementById('viewerFrame');
+    frame.classList.remove('tall');
     frame.innerHTML = '<div id="ytPlayer"></div>';
     document.getElementById('viewer').classList.add('show');
     document.getElementById('viewerClose').focus();

@@ -1,5 +1,11 @@
 // Shared helpers for CSTeach resources.
 
+// Pages opened inside the lessons pop-up get ?embed in their address:
+// mark them so the CSS can hide their own navigation.
+if (new URLSearchParams(location.search).has('embed')) {
+  document.documentElement.classList.add('embedded');
+}
+
 /**
  * Load a JSON file relative to the current page.
  * Browsers block fetch() for pages opened straight from disk (file://),

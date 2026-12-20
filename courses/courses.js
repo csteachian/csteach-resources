@@ -24,12 +24,22 @@ function el(tag, className, text) {
 
 function isAbsolute(url) { return /^https?:\/\//.test(url); }
 
+/** For a page on this same site, the address to show it inside the pop-up viewer. */
+function sameSiteEmbed(href) {
+  const url = new URL(href, location.href);
+  if (url.origin !== location.origin) return null;
+  url.searchParams.set('embed', '1');
+  return url.href;
+}
+
 /** Where an item goes, and whether it opens in the built-in viewer. */
 function itemTarget(item, courseId) {
   switch (item.type) {
-    case 'notes':
-      if (item.url) return { href: item.url };
-      return { href: `notes.html?c=${encodeURIComponent(courseId)}&n=${encodeURIComponent(item.notes)}` };
+    case 'notes': {
+      const href = item.url || `notes.html?c=${encodeURIComponent(courseId)}&n=${encodeURIComponent(item.notes)}`;
+      const embed = sameSiteEmbed(href);
+      return embed ? { href, embed } : { href, external: true };
+    }
     case 'slides':
       return {
         href: `https://docs.google.com/presentation/d/${item.slides}/present`,
@@ -40,9 +50,12 @@ function itemTarget(item, courseId) {
         href: `https://www.youtube.com/watch?v=${item.youtube}`,
         embed: `https://www.youtube-nocookie.com/embed/${item.youtube}?rel=0`
       };
-    case 'practice':
+    case 'practice': {
       // Practice pages in this repository are given relative to the site root.
-      return isAbsolute(item.url) ? { href: item.url, external: true } : { href: '../' + item.url };
+      const href = isAbsolute(item.url) ? item.url : '../' + item.url;
+      const embed = sameSiteEmbed(href);
+      return embed ? { href, embed } : { href, external: true };
+    }
     default:
       return { href: item.url, external: true };
   }
@@ -84,6 +97,8 @@ function openViewer(title, embedUrl, openUrl) {
   document.getElementById('viewerOpen').href = openUrl;
   const frame = document.getElementById('viewerFrame');
   frame.innerHTML = '';
+  // Notes and practice pages are taller than slides and videos.
+  frame.classList.toggle('tall', !/docs\.google\.com|youtube/.test(embedUrl));
   const iframe = document.createElement('iframe');
   iframe.src = embedUrl;
   iframe.title = title;
