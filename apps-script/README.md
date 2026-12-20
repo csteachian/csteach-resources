@@ -20,6 +20,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). |
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
+| **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
@@ -38,6 +39,14 @@ The **I've finished this step** button stays greyed out, and the script refuses 
 Answers are checked by the script and never sent to the browser. Case, spaces and a full stop at the
 end are ignored. Google Slides can't report which slides were viewed and Edpuzzle scores can't be read
 from outside Edpuzzle, so for those "opened" is the check.
+
+### Badges
+
+When a student finishes the last step of a unit they earn that unit's badge: a pop-up congratulates
+them, the badge appears on the **My badges** shelf at the top of their lessons page, and a row is added
+to the **Badges** tab. Students can download each badge as a picture. Unearned badges show how many
+steps are done. A badge is worked out from **Progress**, so deleting a step's row there takes the
+badge away again (the old **Badges** row stays as a record).
 
 ### Extra support and extension tasks for particular students
 
@@ -99,7 +108,8 @@ The demo shows one of each.
 
    Neither value is secret, so it is fine for them to be in the public repository.
 
-When you change `Code.gs` or `Rules` later, run *CSTeach → Set up sheets* again (it adds
+When you change `Code.gs` or `Rules` later (for example after this site gets a new feature such as badges),
+copy both files in again, run *CSTeach → Set up sheets* again (it adds
 any new columns without touching your data), then use *Deploy → Manage deployments → Edit →
 New version* so the same URL keeps working.
 

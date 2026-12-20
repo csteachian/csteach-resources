@@ -54,6 +54,17 @@ function completedSteps(email, course, unit, progress) {
   return done;
 }
 
+/** When the student finished their most recent step in a unit (ISO date), or ''. */
+function badgeDate(email, course, unit, progress) {
+  let latest = 0;
+  progress.forEach(row => {
+    if (norm(row.email) !== norm(email) || norm(row.course) !== norm(course) || norm(row.unit) !== norm(unit)) return;
+    const time = new Date(row.completed).getTime();
+    if (time > latest) latest = time;
+  });
+  return latest ? new Date(latest).toISOString() : '';
+}
+
 /**
  * What one student sees in one course: for each unit they can open, its steps in order,
  * each marked done, open (the next one to do) or locked. Locked steps have no links.
@@ -124,7 +135,9 @@ function courseView(email, course, data) {
       };
       return { step: s.step, section: s.section, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer };
     });
-    return { unit: unit, steps: steps };
+    // A unit's badge is earned once every step in it is done. Its date is when the last step was finished.
+    const complete = steps.length > 0 && steps.every(st => st.state === 'done');
+    return { unit: unit, steps: steps, badge: complete ? { earned: badgeDate(email, course, unit, data.progress) } : null };
   });
 }
 
@@ -194,11 +207,12 @@ function canComplete(email, course, unit, step, data) {
  *   { action: 'event', unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer', unit, step, question, answer }
  *   { action: 'complete', unit, step }
- * Returns { ok, error?, correct?, add: { Progress: [rows], Activity: [rows] } }.
+ * Returns { ok, error?, correct?, badge?, add: { Progress: [rows], Activity: [rows], Badges: [rows] } }.
+ * badge is the unit id when finishing this step earned the unit's badge.
  * Rows are objects keyed by column name; the caller adds the time.
  */
 function handleRequest(email, course, request, data) {
-  const add = { Progress: [], Activity: [] };
+  const add = { Progress: [], Activity: [], Badges: [] };
   const unit = norm(request.unit);
   const step = Number(request.step);
   const activityRow = (item, event, detail) => ({ email: email, course: course, unit: unit, step: step, item: item, event: event, detail: detail || '' });
@@ -233,7 +247,16 @@ function handleRequest(email, course, request, data) {
   if (request.action === 'complete') {
     const check = canComplete(email, course, unit, step, data);
     if (!check.ok) return { ok: false, error: check.error, add: add };
-    if (!check.already) add.Progress.push({ email: email, course: course, unit: unit, step: step });
+    if (check.already) return { ok: true, add: add };
+    const now = new Date().toISOString();
+    add.Progress.push({ email: email, course: course, unit: unit, step: step, completed: now });
+    // Was this the last step of the unit? Then the student has earned the unit's badge.
+    const view = courseView(email, course, data).find(u => u.unit === unit);
+    const left = view.steps.filter(st => st.state !== 'done' && st.step !== step).length;
+    if (left === 0) {
+      add.Badges.push({ email: email, course: course, unit: unit, earned: now });
+      return { ok: true, badge: unit, add: add };
+    }
     return { ok: true, add: add };
   }
 

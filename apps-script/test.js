@@ -76,6 +76,29 @@ assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 2, data).ok, tr
 assert.strictEqual(run({ action: 'complete', unit: 'cs', step: 2 }).add.Progress.length, 1);
 assert.strictEqual(courseView('amy@school.org', 'higher', data)[0].steps[2].state, 'open');
 
+// Badges: finishing the last step of a unit earns its badge.
+const bdata = {
+  access: [{ email: 'b@s.org', course: 'higher', units: 'cs' }],
+  lessons: [
+    { course: 'higher', unit: 'cs', step: 1, type: 'task', title: 'One', link: '' },
+    { course: 'higher', unit: 'cs', step: 2, type: 'task', title: 'Two', link: '' }
+  ],
+  progress: [], activity: [], checks: []
+};
+const bstep = st => {
+  const r = handleRequest('b@s.org', 'higher', { action: 'complete', unit: 'cs', step: st }, bdata);
+  bdata.progress.push(...r.add.Progress);
+  return r;
+};
+let br = bstep(1);
+assert.strictEqual(br.badge, undefined); assert.strictEqual(br.add.Badges.length, 0);
+assert.strictEqual(courseView('b@s.org', 'higher', bdata)[0].badge, null);
+br = bstep(2);
+assert.strictEqual(br.badge, 'cs'); assert.strictEqual(br.add.Badges.length, 1);
+const badge = courseView('b@s.org', 'higher', bdata)[0].badge;
+assert.ok(badge && badge.earned, 'badge has a date');
+assert.strictEqual(bstep(2).add.Badges.length, 0, 'finishing again does not award it twice');
+
 // A YouTube video must be watched, not just opened.
 const vdata = {
   access: [{ email: 'v@s.org', course: 'higher', units: 'cs' }],
