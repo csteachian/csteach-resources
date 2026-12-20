@@ -48,17 +48,27 @@ function itemTarget(item, courseId) {
   }
 }
 
-function itemTile(item, courseId) {
+/**
+ * A clickable tile for one resource. Options (used by the student page):
+ *   onOpen(item)            called whenever the tile is opened
+ *   onEmbed(item, target)   replaces the built-in viewer for slides and videos
+ */
+function itemTile(item, courseId, opts = {}) {
   const type = TYPES[item.type] ? item.type : 'link';
   const target = itemTarget(item, courseId);
   const tile = el(target.href ? 'a' : 'div', 'item' + (target.href ? '' : ' no-link'));
   if (target.href) tile.href = target.href;
   if (target.external || target.embed) { tile.target = '_blank'; tile.rel = 'noopener'; }
+  if (target.href && opts.onOpen) {
+    tile.addEventListener('click', () => opts.onOpen(item));
+    tile.addEventListener('auxclick', e => { if (e.button === 1) opts.onOpen(item); }); // middle-click to a new tab
+  }
   if (target.embed) {
     tile.addEventListener('click', e => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // let the browser open a new tab
       e.preventDefault();
-      openViewer(item.title, target.embed, target.href);
+      if (opts.onEmbed) opts.onEmbed(item, target);
+      else openViewer(item.title, target.embed, target.href);
     });
   }
   const icon = el('span', `item-icon t-${type}`, TYPES[type].icon);
@@ -86,6 +96,7 @@ function openViewer(title, embedUrl, openUrl) {
 
 function closeViewer() {
   document.getElementById('viewer').classList.remove('show');
+  document.dispatchEvent(new Event('viewerclosed'));
   document.getElementById('viewerFrame').innerHTML = ''; // stops a playing video
 }
 

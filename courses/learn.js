@@ -2,6 +2,8 @@
 // Students sign in with Google. The Apps Script attached to the teacher's Google Sheet
 // sends back only the units they are assigned, with each unit's steps marked done,
 // open or locked. Links for locked steps never reach the browser.
+// A step can only be finished once its main items are opened, its YouTube videos are
+// 90% watched (counted in seconds actually played) and its check questions are answered.
 // Add ?demo to the address (or press "Try the demo") to try it with no sheet; the demo
 // keeps progress in this browser only.
 
@@ -61,25 +63,30 @@
       title: 'Floating point practice: get 5 in a row right', link: new URL('../floatingpoint/', location.href).href }
   ];
 
+  // Example exit-ticket questions, as they would be in the Checks sheet.
+  const DEMO_CHECKS = [
+    { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits (not two\'s complement)?', answer: '255' },
+    { course: 'higher', unit: 'cs', step: 2, question: 'Write −5 as an 8-bit two\'s complement number.', answer: '11111011' }
+  ];
+
   let demoRows = null;
   function demoApi(body) {
     const email = 'demo.student@example.org';
     if (!demoRows) demoRows = lessonRows(course, new URL('../', location.href).href);
-    const progress = JSON.parse(localStorage.getItem(DEMO_KEY) || '[]');
+    const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}');
     const data = {
       access: [{ email, course: courseId, units: 'all', groups: 'demo group' }],
       lessons: demoRows.concat(DEMO_EXTRAS),
-      progress
+      checks: DEMO_CHECKS,
+      progress: Array.isArray(saved.progress) ? saved.progress : [],
+      activity: Array.isArray(saved.activity) ? saved.activity : []
     };
-    if (body.action === 'complete') {
-      const check = canComplete(email, courseId, body.unit, body.step, data);
-      if (!check.ok) throw new Error(check.error);
-      if (!check.already) {
-        progress.push({ email, course: courseId, unit: body.unit, step: body.step });
-        localStorage.setItem(DEMO_KEY, JSON.stringify(progress));
-      }
-    }
-    return { ok: true, email, units: courseView(email, courseId, data) };
+    const result = handleRequest(email, courseId, body, data);
+    if (!result.ok) throw new Error(result.error);
+    data.progress.push(...result.add.Progress);
+    data.activity.push(...result.add.Activity);
+    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity }));
+    return { ok: true, email, correct: result.correct, units: courseView(email, courseId, data) };
   }
 
   /* ── Sign in ── */
@@ -217,7 +224,7 @@
       const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'locked' ? '🔒' : String(step.step));
       const body = el('div', 'step-body');
       body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : '')));
-      const tileFor = row => step.state === 'locked' ? lockedTile(row) : itemTile(itemFromRow(row), courseId);
+      const tileFor = row => step.state === 'locked' ? lockedTile(row) : trackedTile(row, current.unit, step);
       [
         ['core', null],
         ['support', '🤝 Extra support for you'],
@@ -233,30 +240,173 @@
         body.appendChild(group);
       });
 
-      if (step.state === 'open') {
-        const btn = el('button', 'btn btn-primary finish-btn', "I've finished this step ✓");
-        btn.type = 'button';
-        btn.addEventListener('click', async () => {
-          btn.disabled = true;
-          btn.textContent = 'Saving…';
-          try {
-            show(await api({ action: 'complete', unit: current.unit, step: step.step }));
-          } catch (err) {
-            btn.disabled = false;
-            btn.textContent = "I've finished this step ✓";
-            alertBox(body, err.message);
-          }
-        });
-        body.appendChild(btn);
-      }
+      if (step.checks && step.checks.length) body.appendChild(checksBox(current.unit, step));
+      if (step.state === 'open') body.appendChild(finishBox(current.unit, step));
       card.append(marker, body);
       content.appendChild(card);
     });
   }
 
-  function alertBox(parent, message) {
-    const box = el('div', 'feedback-msg bad show', message);
-    parent.appendChild(box);
+  /* ── Tracking: opened items, watched videos, check questions ── */
+
+  async function send(body) {
+    try {
+      const result = await api(body);
+      units = result.units;
+      render();
+      return result;
+    } catch (err) {
+      showError(err.message);
+      return null;
+    }
+  }
+
+  function showError(message) {
+    const box = document.getElementById('learnError');
+    box.textContent = message;
+    box.hidden = false;
+    clearTimeout(showError.timer);
+    showError.timer = setTimeout(() => { box.hidden = true; }, 6000);
+  }
+
+  function trackedTile(row, unit, step) {
+    const item = itemFromRow(row);
+    const tile = itemTile(item, courseId, {
+      onOpen: () => { if (!row.opened) send({ action: 'event', unit, step: step.step, item: row.title, event: 'opened' }); },
+      onEmbed: (it, target) => {
+        if (it.type === 'video' && it.youtube) openTrackedVideo(row, unit, step, target);
+        else {
+          document.getElementById('viewerProgress').textContent = '';
+          openViewer(it.title, target.embed, target.href);
+        }
+      }
+    });
+    if (row.need) {
+      const text = tile.querySelector('.item-text');
+      let label, ok;
+      if (row.need === 'watch') { ok = row.watched; label = ok ? '✓ Watched' : 'Watch at least 90%'; }
+      else { ok = row.opened; label = ok ? '✓ Opened' : 'Not opened yet'; }
+      text.appendChild(el('span', 'item-status' + (ok ? ' ok' : ''), label));
+    }
+    return tile;
+  }
+
+  // Seconds of each video this student has actually played, kept for this browser tab.
+  const WATCH_KEY = 'csteach-watched-seconds';
+  const watchedSeconds = JSON.parse(sessionStorage.getItem(WATCH_KEY) || '{}');
+  let ytLoading = null;
+  function loadYouTube() {
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (!ytLoading) {
+      ytLoading = new Promise(resolve => {
+        window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+        const script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(script);
+      });
+    }
+    return ytLoading;
+  }
+
+  let watchTimer = null;
+  document.addEventListener('viewerclosed', () => { clearInterval(watchTimer); watchTimer = null; });
+
+  async function openTrackedVideo(row, unit, step, target) {
+    const id = itemFromRow(row).youtube;
+    document.getElementById('viewerTitle').textContent = row.title;
+    document.getElementById('viewerOpen').href = target.href;
+    const progressLabel = document.getElementById('viewerProgress');
+    progressLabel.textContent = row.watched ? '✓ Watched' : 'Loading…';
+    const frame = document.getElementById('viewerFrame');
+    frame.innerHTML = '<div id="ytPlayer"></div>';
+    document.getElementById('viewer').classList.add('show');
+    document.getElementById('viewerClose').focus();
+
+    const YT = await loadYouTube();
+    const seen = new Set(watchedSeconds[id] || []);
+    let reported = row.watched;
+    const player = new YT.Player('ytPlayer', {
+      host: 'https://www.youtube-nocookie.com',
+      videoId: id,
+      playerVars: { rel: 0 }
+    });
+    clearInterval(watchTimer);
+    watchTimer = setInterval(() => {
+      if (typeof player.getPlayerState !== 'function') return;
+      if (player.getPlayerState() === YT.PlayerState.PLAYING) seen.add(Math.floor(player.getCurrentTime()));
+      const length = Math.floor(player.getDuration() || 0);
+      if (!length) return;
+      const pct = Math.min(100, Math.round(100 * seen.size / length));
+      watchedSeconds[id] = Array.from(seen);
+      sessionStorage.setItem(WATCH_KEY, JSON.stringify(watchedSeconds));
+      if (!reported) progressLabel.textContent = `Watched ${pct}% (90% needed)`;
+      if (!reported && pct >= 90) {
+        reported = true;
+        progressLabel.textContent = '✓ Watched';
+        send({ action: 'event', unit, step: step.step, item: row.title, event: 'watched' });
+      }
+    }, 1000);
+  }
+
+  function checksBox(unit, step) {
+    const box = el('div', 'checks');
+    box.appendChild(el('div', 'kind-label', '✅ Check your understanding'));
+    step.checks.forEach(check => {
+      const row = el('form', 'check' + (check.answered ? ' answered' : ''));
+      row.appendChild(el('label', 'check-q', check.question));
+      const line = el('div', 'check-line');
+      const input = el('input', 'check-input');
+      input.type = 'text';
+      input.autocomplete = 'off';
+      input.placeholder = check.answered ? 'Answered correctly' : 'Your answer';
+      input.disabled = check.answered || step.state === 'locked';
+      const button = el('button', 'btn btn-secondary', check.answered ? '✓ Correct' : 'Check');
+      button.type = 'submit';
+      button.disabled = check.answered;
+      const feedback = el('span', 'check-feedback');
+      line.append(input, button, feedback);
+      row.appendChild(line);
+      row.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!input.value.trim()) return;
+        button.disabled = true;
+        const result = await send({ action: 'answer', unit, step: step.step, question: check.question, answer: input.value });
+        if (result && !result.correct) {
+          // render() rebuilt the page; show the message on the new copy of this question
+          const again = Array.from(content.querySelectorAll('.check-q')).find(q => q.textContent === check.question);
+          if (again) {
+            const fb = again.parentElement.querySelector('.check-feedback');
+            fb.textContent = '✗ Not quite. Have another look and try again.';
+            fb.classList.add('bad');
+          }
+        }
+      });
+      box.appendChild(row);
+    });
+    return box;
+  }
+
+  function finishBox(unit, step) {
+    const box = el('div', 'finish');
+    const todo = step.todo || { open: 0, watch: 0, answer: 0 };
+    const parts = [];
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    if (todo.open) parts.push(`open ${plural(todo.open, 'item')}`);
+    if (todo.watch) parts.push(`watch ${plural(todo.watch, 'video')}`);
+    if (todo.answer) parts.push(`answer ${plural(todo.answer, 'question')}`);
+
+    const btn = el('button', 'btn btn-primary finish-btn', "I've finished this step ✓");
+    btn.type = 'button';
+    btn.disabled = !step.ready;
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'Saving…';
+      const result = await send({ action: 'complete', unit, step: step.step });
+      if (!result) { btn.disabled = false; btn.textContent = "I've finished this step ✓"; }
+    });
+    box.appendChild(btn);
+    if (parts.length) box.appendChild(el('span', 'finish-todo', `To finish: ${parts.join(' · ')}`));
+    return box;
   }
 
   window.addEventListener('hashchange', () => { if (units.length) render(); });

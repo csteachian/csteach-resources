@@ -7,7 +7,13 @@
  *             kind is blank for the main lessons, or "support" / "extension" for extras;
  *             students is blank for everyone, or emails and/or group names (comma-separated)
  *   Progress  email | course | unit | step | completed   one row per finished step
+ *   Checks    course | unit | step | question | answer | students
+ *             optional exit-ticket questions; "|" separates accepted answers
+ *   Activity  email | course | unit | step | item | event | detail | time
+ *             written by the script: opened, watched (90% of a video), answered, attempt (wrong answer)
  *
+ * A step can only be finished once its main items have been opened, its YouTube videos
+ * watched to 90%, and its check questions answered correctly.
  * Steps in a unit unlock in order: step 1 is always open, and step N opens once
  * step N-1 has a row in Progress. Links for locked steps are never sent to the browser.
  *
@@ -19,7 +25,9 @@
 const SHEETS = {
   Access:   ['email', 'course', 'units', 'groups'],
   Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students'],
-  Progress: ['email', 'course', 'unit', 'step', 'completed']
+  Progress: ['email', 'course', 'unit', 'step', 'completed'],
+  Checks:   ['course', 'unit', 'step', 'question', 'answer', 'students'],
+  Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time']
 };
 
 /* ── Sheet menu and setup ── */
@@ -70,37 +78,40 @@ function doGet() {
 /**
  * The course site sends a text/plain POST (no CORS preflight) with JSON:
  *   { action: 'course',   token, course }
+ *   { action: 'event',    token, course, unit, step, item, event: 'opened' | 'watched' }
+ *   { action: 'answer',   token, course, unit, step, question, answer }
  *   { action: 'complete', token, course, unit, step }
+ * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
   try {
     const request = JSON.parse(e.postData.contents);
     const email = verifiedEmail(request.token);
-    const data = readSheets();
+    const course = String(request.course || '').trim().toLowerCase();
 
     if (request.action === 'course') {
-      return json({ ok: true, email: email, units: courseView(email, request.course, data) });
+      return json({ ok: true, email: email, units: courseView(email, course, readSheets()) });
     }
 
-    if (request.action === 'complete') {
-      const lock = LockService.getScriptLock();
-      lock.waitLock(10000);
-      try {
-        const fresh = readSheets();
-        const check = canComplete(email, request.course, request.unit, Number(request.step), fresh);
-        if (!check.ok) return json({ ok: false, error: check.error });
-        if (!check.already) {
-          SpreadsheetApp.getActive().getSheetByName('Progress')
-            .appendRow([email, request.course, request.unit, Number(request.step), new Date()]);
-          fresh.progress.push({ email: email, course: request.course, unit: request.unit, step: Number(request.step) });
-        }
-        return json({ ok: true, email: email, units: courseView(email, request.course, fresh) });
-      } finally {
-        lock.releaseLock();
-      }
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const data = readSheets();
+      const result = handleRequest(email, course, request, data);
+      if (!result.ok) return json({ ok: false, error: result.error });
+      const book = SpreadsheetApp.getActive();
+      const now = new Date();
+      Object.keys(result.add).forEach(name => {
+        result.add[name].forEach(row => {
+          const columns = SHEETS[name];
+          book.getSheetByName(name).appendRow(columns.map(col => col === 'completed' || col === 'time' ? now : row[col]));
+          data[name.toLowerCase()].push(row);
+        });
+      });
+      return json({ ok: true, email: email, correct: result.correct, units: courseView(email, course, data) });
+    } finally {
+      lock.releaseLock();
     }
-
-    return json({ ok: false, error: 'Unknown action.' });
   } catch (err) {
     return json({ ok: false, error: String(err.message || err) });
   }
@@ -133,8 +144,8 @@ function readSheets() {
     const head = values.shift().map(h => String(h).trim().toLowerCase());
     return values.map(row => Object.fromEntries(head.map((h, i) => [h, row[i]])));
   };
-  return { access: read('Access'), lessons: read('Lessons'), progress: read('Progress') };
+  return { access: read('Access'), lessons: read('Lessons'), progress: read('Progress'), checks: read('Checks'), activity: read('Activity') };
 }
 
-// The rules (allowedUnits, courseView, canComplete) are in Rules.gs,
+// The rules (courseView, handleRequest and helpers) are in Rules.gs,
 // a copy of courses/vle-rules.js so the demo on the site uses exactly the same rules.

@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, canComplete, lessonRows } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, canComplete, handleRequest, lessonRows } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -45,8 +45,48 @@ assert.strictEqual(ben[0].steps[2].items[1].link, undefined, 'locked extras have
 assert.deepStrictEqual(courseView('teacher@school.org', 'higher', data).map(u => u.unit), ['cs', 'dbdd'], '"all" gives every unit');
 assert.deepStrictEqual(courseView('nobody@school.org', 'higher', data), []);
 
+// Finishing a step needs its main items opened, videos watched and checks answered.
+assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 2, data).ok, false, 'slides not opened yet');
+assert.match(canComplete('amy@school.org', 'higher', 'cs', 2, data).error, /open 1 more item/);
+data.activity = [];
+data.checks = [
+  { course: 'higher', unit: 'cs', step: 2, question: 'Write -5 in 8-bit two\'s complement', answer: '11111011 | 1111 1011' }
+];
+const run = request => {
+  const r = handleRequest('amy@school.org', 'higher', request, data);
+  r.add.Activity.forEach(row => data.activity.push(row));
+  r.add.Progress.forEach(row => data.progress.push(row));
+  return r;
+};
+let step2 = () => courseView('amy@school.org', 'higher', data)[0].steps[1];
+assert.deepStrictEqual(step2().todo, { open: 1, watch: 0, answer: 1 }, 'support video is not required');
+assert.strictEqual(step2().checks[0].answer, undefined, 'answers are never sent');
+assert.strictEqual(run({ action: 'event', unit: 'cs', step: 3, item: 'Floating point', event: 'opened' }).ok, false, 'cannot log a locked step');
+assert.strictEqual(run({ action: 'event', unit: 'cs', step: 2, item: 'Nope', event: 'opened' }).ok, false);
+assert.strictEqual(run({ action: 'event', unit: 'cs', step: 2, item: "Two's complement", event: 'watched' }).ok, false, 'slides cannot be watched');
+assert.strictEqual(run({ action: 'event', unit: 'cs', step: 2, item: "Two's complement", event: 'opened' }).add.Activity.length, 1);
+assert.strictEqual(run({ action: 'event', unit: 'cs', step: 2, item: "Two's complement", event: 'opened' }).add.Activity.length, 0, 'opened is logged once');
+let r = run({ action: 'answer', unit: 'cs', step: 2, question: "Write -5 in 8-bit two's complement", answer: '11111010' });
+assert.strictEqual(r.correct, false); assert.strictEqual(data.activity[data.activity.length - 1].event, 'attempt');
+assert.strictEqual(run({ action: 'complete', unit: 'cs', step: 2 }).ok, false, 'check not answered yet');
+r = run({ action: 'answer', unit: 'cs', step: 2, question: "Write -5 in 8-bit two's complement", answer: ' 1111 1011 ' });
+assert.strictEqual(r.correct, true);
+assert.strictEqual(step2().ready, true);
 assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 2, data).ok, true);
-assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 3, data).ok, false, 'cannot skip ahead');
+assert.strictEqual(run({ action: 'complete', unit: 'cs', step: 2 }).add.Progress.length, 1);
+assert.strictEqual(courseView('amy@school.org', 'higher', data)[0].steps[2].state, 'open');
+
+// A YouTube video must be watched, not just opened.
+const vdata = {
+  access: [{ email: 'v@s.org', course: 'higher', units: 'cs' }],
+  lessons: [{ course: 'higher', unit: 'cs', step: 1, type: 'video', title: 'Vid', link: 'https://youtu.be/aoXV9HE3gAM' }],
+  progress: [], activity: [{ email: 'v@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Vid', event: 'opened' }], checks: []
+};
+assert.match(canComplete('v@s.org', 'higher', 'cs', 1, vdata).error, /watch 1 more video/);
+vdata.activity.push({ email: 'v@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Vid', event: 'watched' });
+assert.strictEqual(canComplete('v@s.org', 'higher', 'cs', 1, vdata).ok, true);
+
+assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 4, data).ok, false, 'cannot skip ahead');
 assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 1, data).already, true);
 assert.strictEqual(canComplete('amy@school.org', 'higher', 'dbdd', 1, data).ok, false, 'unit not assigned');
 

@@ -81,29 +81,163 @@ function courseView(email, course, data) {
     entry.items.push({ kind: kindOf(row), type: norm(row.type) || 'link', title: String(row.title || ''), link: String(row.link || '') });
   });
 
+  // Exit-ticket questions from the Checks sheet, by unit and step. Answers stay on the server.
+  const checksFor = new Map();
+  (data.checks || []).forEach(row => {
+    if (norm(row.course) !== norm(course) || !String(row.question || '').trim()) return;
+    if (!isForStudent(row, email, groups)) return;
+    const key = norm(row.unit) + '|' + (Number(row.step) || 1);
+    if (!checksFor.has(key)) checksFor.set(key, []);
+    checksFor.get(key).push(String(row.question).trim());
+  });
+
   return Array.from(byUnit.entries()).map(([unit, stepMap]) => {
     const done = completedSteps(email, course, unit, data.progress);
+    const log = activityFor(email, course, unit, data.activity || []);
     let open = true; // the first step not yet done is open; everything after it is locked
     const steps = Array.from(stepMap.values()).sort((a, b) => a.step - b.step).map(s => {
       let state;
       if (done.has(s.step)) state = 'done';
       else if (open) { state = 'open'; open = false; }
       else state = 'locked';
-      const items = s.items.map(item => state === 'locked' ? { kind: item.kind, type: item.type, title: item.title } : item);
-      return { step: s.step, section: s.section, state: state, items: items };
+
+      if (state === 'locked') {
+        return { step: s.step, section: s.section, state: state, items: s.items.map(item => ({ kind: item.kind, type: item.type, title: item.title })), checks: [], todo: null };
+      }
+
+      const items = s.items.map(item => {
+        const need = requirementOf(item);
+        const status = {
+          opened: log.has(`${s.step}|${item.title}|opened`),
+          watched: log.has(`${s.step}|${item.title}|watched`)
+        };
+        return Object.assign({}, item, { need: need }, status);
+      });
+      const checks = (checksFor.get(unit + '|' + s.step) || []).map(question => ({
+        question: question,
+        answered: log.has(`${s.step}|${question}|answered`)
+      }));
+      const todo = {
+        open: items.filter(i => i.need === 'open' && !i.opened).length,
+        watch: items.filter(i => i.need === 'watch' && !i.watched).length,
+        answer: checks.filter(c => !c.answered).length
+      };
+      return { step: s.step, section: s.section, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer };
     });
     return { unit: unit, steps: steps };
   });
 }
 
-/** A student can only finish the step that is currently open (or repeat one already done). */
-function canComplete(email, course, unit, step, data) {
+/** YouTube video id in a link, or ''. */
+function youtubeId(link) {
+  const match = String(link || '').match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/)|youtu\.be\/)([\w-]{11})/);
+  return match ? match[1] : '';
+}
+
+/**
+ * What a main (core) item needs before its step can be finished:
+ * "watch" for YouTube videos (90% played), "open" for anything else with a link,
+ * nothing for a task with no link. Support and extension extras are never required.
+ */
+function requirementOf(item) {
+  if (item.kind && item.kind !== 'core') return null;
+  if (!item.link) return null;
+  if (item.type === 'video' && youtubeId(item.link)) return 'watch';
+  return 'open';
+}
+
+/** Set of "step|item|event" strings this student has in the Activity sheet for one unit. */
+function activityFor(email, course, unit, activity) {
+  const seen = new Set();
+  activity.forEach(row => {
+    if (norm(row.email) === norm(email) && norm(row.course) === norm(course) && norm(row.unit) === norm(unit)) {
+      seen.add(`${Number(row.step)}|${String(row.item).trim()}|${norm(row.event)}`);
+    }
+  });
+  return seen;
+}
+
+/** Answers are compared ignoring case, spaces and a full stop at the end. "|" separates accepted answers. */
+function normAnswer(value) {
+  return String(value == null ? '' : value).toLowerCase().replace(/[\u2212\u2013]/g, '-').replace(/\s+/g, '').replace(/\.$/, '');
+}
+
+function findStep(email, course, unit, step, data) {
   const view = courseView(email, course, data).find(u => u.unit === norm(unit));
-  if (!view) return { ok: false, error: 'You do not have access to this unit.' };
-  const target = view.steps.find(s => s.step === step);
-  if (!target) return { ok: false, error: 'That step does not exist.' };
-  if (target.state === 'locked') return { ok: false, error: 'Finish the earlier steps first.' };
-  return { ok: true, already: target.state === 'done' };
+  if (!view) return { error: 'You do not have access to this unit.' };
+  const target = view.steps.find(s => s.step === Number(step));
+  if (!target) return { error: 'That step does not exist.' };
+  if (target.state === 'locked') return { error: 'Finish the earlier steps first.' };
+  return { step: target };
+}
+
+/** A student can only finish the open step, once its items are opened, videos watched and checks answered. */
+function canComplete(email, course, unit, step, data) {
+  const found = findStep(email, course, unit, step, data);
+  if (found.error) return { ok: false, error: found.error };
+  const target = found.step;
+  if (target.state === 'done') return { ok: true, already: true };
+  if (!target.ready) {
+    const parts = [];
+    if (target.todo.open) parts.push(`open ${target.todo.open} more item${target.todo.open === 1 ? '' : 's'}`);
+    if (target.todo.watch) parts.push(`watch ${target.todo.watch} more video${target.todo.watch === 1 ? '' : 's'}`);
+    if (target.todo.answer) parts.push(`answer ${target.todo.answer} more check question${target.todo.answer === 1 ? '' : 's'}`);
+    return { ok: false, error: `Before you finish this step, ${parts.join(', ')}.` };
+  }
+  return { ok: true, already: false };
+}
+
+/**
+ * Handles one request from a signed-in student and says which rows to add to the sheet.
+ * Used by Code.gs and by the demo, so both follow the same rules.
+ *   { action: 'course' }
+ *   { action: 'event', unit, step, item, event: 'opened' | 'watched' }
+ *   { action: 'answer', unit, step, question, answer }
+ *   { action: 'complete', unit, step }
+ * Returns { ok, error?, correct?, add: { Progress: [rows], Activity: [rows] } }.
+ * Rows are objects keyed by column name; the caller adds the time.
+ */
+function handleRequest(email, course, request, data) {
+  const add = { Progress: [], Activity: [] };
+  const unit = norm(request.unit);
+  const step = Number(request.step);
+  const activityRow = (item, event, detail) => ({ email: email, course: course, unit: unit, step: step, item: item, event: event, detail: detail || '' });
+
+  if (request.action === 'course') return { ok: true, add: add };
+
+  if (request.action === 'event') {
+    const found = findStep(email, course, unit, step, data);
+    if (found.error) return { ok: false, error: found.error, add: add };
+    const item = found.step.items.find(i => i.title === String(request.item));
+    const event = norm(request.event);
+    if (!item) return { ok: false, error: 'That item is not in this step.', add: add };
+    if (event !== 'opened' && event !== 'watched') return { ok: false, error: 'Unknown event.', add: add };
+    if (event === 'watched' && item.type !== 'video') return { ok: false, error: 'Only videos can be watched.', add: add };
+    if (!item[event]) add.Activity.push(activityRow(item.title, event));
+    return { ok: true, add: add };
+  }
+
+  if (request.action === 'answer') {
+    const found = findStep(email, course, unit, step, data);
+    if (found.error) return { ok: false, error: found.error, add: add };
+    const question = String(request.question || '').trim();
+    const check = found.step.checks.find(c => c.question === question);
+    if (!check) return { ok: false, error: 'That question is not in this step.', add: add };
+    const row = (data.checks || []).find(r => norm(r.course) === norm(course) && norm(r.unit) === unit && (Number(r.step) || 1) === step && String(r.question).trim() === question);
+    const accepted = String(row.answer).split('|').map(normAnswer).filter(Boolean);
+    const correct = accepted.includes(normAnswer(request.answer));
+    if (!check.answered) add.Activity.push(activityRow(question, correct ? 'answered' : 'attempt', String(request.answer || '').slice(0, 200)));
+    return { ok: true, correct: correct, add: add };
+  }
+
+  if (request.action === 'complete') {
+    const check = canComplete(email, course, unit, step, data);
+    if (!check.ok) return { ok: false, error: check.error, add: add };
+    if (!check.already) add.Progress.push({ email: email, course: course, unit: unit, step: step });
+    return { ok: true, add: add };
+  }
+
+  return { ok: false, error: 'Unknown action.', add: add };
 }
 
 /**
@@ -131,4 +265,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, lessonRows };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows };

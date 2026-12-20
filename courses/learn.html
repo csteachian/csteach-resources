@@ -27,7 +27,7 @@
     <div class="header-text">
       <p class="eyebrow">My lessons</p>
       <h1 id="courseTitle">Loading…</h1>
-      <p>Work through each step in order. The next step unlocks when you finish one.</p>
+      <p>Work through each step in order: open everything, watch the videos and answer the check questions to unlock the next step.</p>
     </div>
   </div>
 
@@ -52,6 +52,7 @@
     </div>
     <p class="demo-banner" id="demoBanner" hidden>Demo: every unit is open to you and your progress is saved only in this browser. Real students only see the units you give them in the Access sheet.</p>
     <div class="unit-tabs" id="unitTabs"></div>
+    <div class="feedback-msg bad show learn-error" id="learnError" hidden></div>
     <main id="content"></main>
   </div>
 
@@ -61,6 +62,7 @@
     <div class="viewer-box">
       <div class="viewer-bar">
         <span class="viewer-title" id="viewerTitle"></span>
+        <span class="viewer-progress" id="viewerProgress"></span>
         <a class="btn btn-secondary" id="viewerOpen" target="_blank" rel="noopener">Open in new tab ↗</a>
         <button class="btn btn-primary" id="viewerClose" type="button">Close ✕</button>
       </div>

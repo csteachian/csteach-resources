@@ -290,7 +290,7 @@
 .step-title { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.6rem; }
 .finish-btn { margin-top: 0.9rem; }
 
-.finish-btn:disabled { opacity: 0.6; cursor: wait; }
+
 .step-open .step-marker { background: var(--purple); border-color: var(--purple-light); color: #fff; box-shadow: 0 0 16px rgba(139,92,246,0.5); }
 .step-open .step-body { border-color: var(--purple-light); box-shadow: 0 0 24px rgba(139,92,246,0.15); }
 .step-open .step-title { color: #c4b5fd; }
@@ -318,3 +318,42 @@
 .kind-support .kind-label { color: var(--teal); }
 .kind-extension { background: rgba(251,191,36,0.06); border: 1px dashed rgba(251,191,36,0.4); }
 .kind-extension .kind-label { color: var(--amber); }
+
+/* Tracking: item status, check questions, finish bar */
+.item-status { display: block; font-size: 0.62rem; margin-top: 3px; color: var(--muted); }
+.item-status.ok { color: var(--green); }
+.viewer-progress { font-size: 0.75rem; color: var(--amber); white-space: nowrap; }
+.learn-error { position: sticky; top: 1rem; z-index: 5; margin-bottom: 1rem; }
+
+.checks {
+  margin-top: 0.9rem;
+  border-radius: 12px;
+  padding: 0.7rem 0.8rem 0.8rem;
+  background: rgba(96,165,250,0.06);
+  border: 1px dashed rgba(96,165,250,0.4);
+}
+.checks .kind-label { color: #93c5fd; }
+.check + .check { margin-top: 0.7rem; }
+.check-q { display: block; font-size: 0.85rem; margin-bottom: 0.4rem; }
+.check-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.check-input {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.85rem;
+  padding: 0.45rem 0.7rem;
+  min-width: 200px;
+  border-radius: 8px;
+  border: 1px solid var(--purple-border);
+  background: var(--surface2);
+  color: var(--text);
+  outline: none;
+}
+.check-input:focus { border-color: var(--purple-light); }
+.check .btn { padding: 0.45rem 0.9rem; font-size: 0.78rem; }
+.check.answered .btn { color: var(--green); border-color: rgba(74,222,128,0.4); }
+.check-feedback { font-size: 0.78rem; }
+.check-feedback.bad { color: var(--red); }
+
+.finish { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 0.9rem; }
+.finish .finish-btn { margin-top: 0; }
+.finish-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.finish-todo { font-size: 0.78rem; color: var(--amber); }

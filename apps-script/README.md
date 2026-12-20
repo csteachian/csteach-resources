@@ -19,11 +19,25 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Access** | `email`, `course`, `units`, `groups` | One row per student and course. `units` is a list of unit ids, e.g. `cs, sdd`, or `all`. `groups` is optional, e.g. `Set B, needs support`. |
 | **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). |
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
+| **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
+| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
 `type` is one of `slides`, `video`, `notes`, `quiz`, `practice`, `sheet`, `task` or `link`;
 slides and YouTube links open in the viewer on the page. A `task` can have no link: its
 title is the instruction, e.g. *Write −1000 as a 16-bit two's complement number*.
+
+### What a student must do to finish a step
+
+The **I've finished this step** button stays greyed out, and the script refuses it, until:
+
+- every main item with a link in the step has been **opened** (support and extension extras don't count);
+- every YouTube video in the step has been **watched to 90%**, counted in seconds actually played, so skipping ahead doesn't count;
+- every **check question** for the step has been answered correctly.
+
+Answers are checked by the script and never sent to the browser. Case, spaces and a full stop at the
+end are ignored. Google Slides can't report which slides were viewed and Edpuzzle scores can't be read
+from outside Edpuzzle, so for those "opened" is the check.
 
 ### Extra support and extension tasks for particular students
 
