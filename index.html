@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSTeach Resources</title>
+<link rel="icon" href="assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/theme.css">
+<link rel="stylesheet" href="assets/css/menu.css">
+</head>
+<body>
+
+<div class="bg"></div>
+
+<div class="wrap menu" id="page">
+
+  <div class="header">
+    <img class="logo" src="assets/images/new_csteach_logo.png" alt="csteach.uk">
+    <div class="header-text">
+      <h1>CSTeach Resources</h1>
+      <p>Computing Science practice for BGE, N5, Higher and Advanced Higher</p>
+    </div>
+  </div>
+
+  <!-- Filter buttons are built from data/resources.json -->
+  <div class="filter-bar" id="filterBar">
+    <button class="filter-btn active" data-filter="all">All</button>
+  </div>
+
+  <div class="section-label" id="sectionLabel">All resources</div>
+
+  <!-- Resource cards are built from data/resources.json -->
+  <div class="icon-grid" id="iconGrid"></div>
+
+  <div class="empty" id="emptyMsg">No resources found for this category yet.</div>
+
+  <div class="footer">© 2026 I Simpson</div>
+</div>
+
+<script src="assets/js/common.js"></script>
+<script src="assets/js/menu.js"></script>
+</body>
+</html>

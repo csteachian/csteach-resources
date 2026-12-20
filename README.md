@@ -1,2 +1,121 @@
-# csteach-resources
-csteach-resources
+# CSTeach Resources
+
+Computing Science practice resources for BGE, National 5, Higher and Advanced Higher.
+This is a static HTML/CSS/JavaScript version of the site that used to run at
+`isimpsonmr.pythonanywhere.com`. It needs no server-side code, so it can be hosted on GitHub Pages.
+
+## What's here
+
+| Folder | Resource | Level | Questions file |
+| --- | --- | --- | --- |
+| `p2pc/` | Pseudocode → Python converter | N5, Higher, AH | `p2pc/questions.json` |
+| `twos/` | Two's complement | Higher | `twos/questions.json` |
+| `floatingpoint/` | Floating point | Higher | `floatingpoint/questions.json` |
+
+The menu (`index.html`) also links to resources that are already on GitHub Pages
+(SQL Simulator, Human Binary Calculator, Encryption Challenges, Signal Room, Program Design).
+
+```
+index.html                 menu page
+data/resources.json        the list of resources shown on the menu
+assets/css/theme.css       shared colours and components
+assets/css/menu.css        menu styles
+assets/js/common.js        shared helpers (loading JSON, shuffling, ...)
+assets/js/menu.js          builds the menu from data/resources.json
+assets/images/             background and logo
+p2pc/  twos/  floatingpoint/   one folder per resource: index.html, CSS, JS and questions.json
+```
+
+## Running it
+
+The pages load their questions with `fetch()`, which browsers block for files opened
+straight from disk. Use a web server:
+
+- **GitHub Pages:** in the repository go to *Settings → Pages*, choose
+  *Deploy from a branch*, pick `main` and `/ (root)`. The site will appear at
+  `https://csteachian.github.io/csteach-resources/`.
+- **On your own computer:** run `python -m http.server` in this folder and open
+  <http://localhost:8000>.
+
+## Adding to the menu
+
+Add an entry to `resources` in `data/resources.json`:
+
+```json
+{
+  "title": "My New Resource",
+  "emoji": "💡",
+  "url": "my-new-resource/",
+  "levels": ["n5", "higher"],
+  "external": false
+}
+```
+
+`levels` uses the ids from the `levels` list at the top of the file (`bge`, `n5`, `higher`, `ah`).
+Set `"external": true` for links to other sites, so they open in a new tab.
+
+## Adding questions
+
+Each resource reads its own `questions.json`. Keep the file valid JSON (check with
+<https://jsonlint.com> if unsure). Keys starting with `_` are notes and are ignored.
+
+### Two's complement (`twos/questions.json`)
+
+```json
+{ "decimal": -45, "positive": "00101101", "flipped": "11010010", "answer": "11010011" }
+```
+
+Only `decimal` is required (−1 to −128 for 8 bits). If you leave out `positive`,
+`flipped` or `answer` they are worked out automatically. Set `"shuffle": true`
+to ask the questions in a random order.
+
+### Floating point (`floatingpoint/questions.json`)
+
+```json
+{ "binary": "-0.00011011001", "sign": "1", "mantissa": "110110010000000", "exponent": "11111101", "video": "aoXV9HE3gAM" }
+```
+
+Only `binary` is required; write it as a string in quotes. `sign`, `mantissa`
+(15 bits) and `exponent` (8 bits, two's complement) are worked out if left out.
+`video` is the YouTube video id of a worked solution and is optional; the
+*Video solution* button only appears when there is one.
+
+### Pseudocode → Python (`p2pc/questions.json`)
+
+```json
+{
+  "level": "N5",
+  "topic": "Running total within loop",
+  "pseudocode": [
+    "SET total TO 0",
+    "FOR counter FROM 1 TO 5",
+    "    RECEIVE number FROM KEYBOARD",
+    "    SET total TO total + number",
+    "ENDFOR",
+    "DISPLAY total"
+  ],
+  "solution": [
+    "total = 0",
+    "for counter in range(1, 6):",
+    "    number = int(input())",
+    "    total = total + number",
+    "print(total)"
+  ],
+  "hints": [
+    "Initialize a variable to 0",
+    "In Python, range(1, 6) goes from 1 to 5"
+  ]
+}
+```
+
+- `level` is one of the ids in `levels` (`N5`, `Higher`, `Advanced Higher`). The
+  `levels` list also sets the label, the points for a correct answer and the tag colour.
+- `pseudocode` and `solution` are lists with one string per line. Use `\"` for a
+  double quote inside a line.
+- Answers are checked line by line. Spaces at the start and end of each line, and
+  blank lines, are ignored; everything else must match the solution exactly.
+- `hints` is optional. Hint 1 is shown for line 1, hint 2 for line 2 and so on;
+  lines without a hint show "This line is missing from your solution".
+
+Score, attempts and skipped counts are saved in the browser (localStorage) and
+reset with *Start Over*.

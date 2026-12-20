@@ -1,0 +1,63 @@
+{
+  "levels": [
+    { "id": "bge",    "label": "BGE",    "heading": "BGE resources" },
+    { "id": "n5",     "label": "N5",     "heading": "National 5 resources" },
+    { "id": "higher", "label": "Higher", "heading": "Higher resources" },
+    { "id": "ah",     "label": "AH",     "heading": "Advanced Higher resources" }
+  ],
+  "resources": [
+    {
+      "title": "Pseudocode → Python",
+      "emoji": "🐍",
+      "url": "p2pc/",
+      "levels": ["n5", "higher", "ah"]
+    },
+    {
+      "title": "Two's Complement",
+      "emoji": "🔢",
+      "url": "twos/",
+      "levels": ["higher"]
+    },
+    {
+      "title": "Floating Point",
+      "emoji": "🎯",
+      "url": "floatingpoint/",
+      "levels": ["higher"]
+    },
+    {
+      "title": "SQL Simulator",
+      "emoji": "🗄️",
+      "url": "https://csteachian.github.io/csi-albyn/",
+      "levels": ["bge"],
+      "external": true
+    },
+    {
+      "title": "Human Binary Calculator",
+      "emoji": "🧮",
+      "url": "https://csteachian.github.io/HumanBinaryCalculator/",
+      "levels": ["bge"],
+      "external": true
+    },
+    {
+      "title": "Encryption Challenges",
+      "emoji": "🔐",
+      "url": "https://csteachian.github.io/bge-encryption/",
+      "levels": ["bge"],
+      "external": true
+    },
+    {
+      "title": "Signal Room (ASCII)",
+      "emoji": "📡",
+      "url": "https://csteachian.github.io/signal-room/",
+      "levels": ["n5"],
+      "external": true
+    },
+    {
+      "title": "Program Design (Flowcharts + Pseudocode)",
+      "emoji": "🧩",
+      "url": "https://csteachian.github.io/n5-program-design/",
+      "levels": ["n5"],
+      "external": true
+    }
+  ]
+}

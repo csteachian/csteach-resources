@@ -1,0 +1,128 @@
+/* Floating Point page. Builds on ../assets/css/theme.css */
+
+.wrap { max-width: 820px; }
+
+.binary-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+
+.binary-value {
+  font-family: 'DM Mono', monospace;
+  font-size: 2.2rem;
+  font-weight: 500;
+  color: var(--amber);
+  margin-bottom: 0.4rem;
+  line-height: 1;
+  word-break: break-all;
+}
+
+.hint {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 1.75rem;
+}
+
+/* ── Three-section bit grid ── */
+.fp-grid {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.fp-section {
+  background: var(--surface2);
+  border: 1px solid var(--purple-border);
+  border-radius: 10px;
+  padding: 0.85rem 0.75rem 0.75rem;
+}
+
+.fp-section-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+  font-weight: 500;
+}
+
+.fp-section.sign-sec  { flex: 0 0 auto; }
+.fp-section.mant-sec  { flex: 1 1 auto; }
+.fp-section.expo-sec  { flex: 0 0 auto; }
+.fp-section.sign-sec .fp-section-label { color: #f9a8d4; }
+.fp-section.mant-sec .fp-section-label { color: var(--teal); }
+.fp-section.expo-sec .fp-section-label { color: #93c5fd; }
+
+.bit-row { gap: 5px; }
+
+.bit-input {
+  width: 34px;
+  height: 34px;
+  background: var(--surface);
+}
+
+.btn-row {
+  gap: 10px;
+  margin-top: 1.25rem;
+  align-items: center;
+}
+
+.btn { padding: 0.65rem 1.4rem; letter-spacing: normal; }
+
+#btnVid { display: none; }
+
+/* ── Video modal ── */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+}
+.modal-backdrop.show { display: flex; }
+
+.modal-box {
+  background: var(--surface);
+  border: 1px solid var(--purple-border);
+  border-radius: 16px;
+  padding: 1.5rem;
+  width: min(620px, 95vw);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.modal-title {
+  font-family: 'Fraunces', serif;
+  font-size: 1rem;
+  color: #fff;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.4rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+.modal-close:hover { color: #fff; }
+
+.modal-box iframe {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 8px;
+  border: none;
+}
+
+.final-label { margin-bottom: 1rem; }
