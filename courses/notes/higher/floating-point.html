@@ -1,0 +1,34 @@
+<!-- Notes for Higher Computer Systems: Floating point.
+     This file is a fragment: it is loaded into notes.html, so it has no <html> or <head>. -->
+<h2>What floating point is for</h2>
+<p>Floating point stores <strong>real numbers</strong> (numbers with a fractional part), including very large and very small ones. The number is written in a standard form, like scientific notation but in binary:</p>
+<p class="key">number = mantissa × 2<sup>exponent</sup></p>
+<ul>
+  <li>The <strong>sign bit</strong> is 0 for positive and 1 for negative.</li>
+  <li>The <strong>mantissa</strong> holds the significant digits of the number.</li>
+  <li>The <strong>exponent</strong> says how many places the binary point moves. It is stored in two's complement, so it can be negative.</li>
+</ul>
+
+<h2>Converting a number</h2>
+<p>The practice tool on this site uses a 15-bit mantissa and an 8-bit exponent.</p>
+<h3>Example 1: 101.11</h3>
+<ol>
+  <li>Move the point so it sits just before the first 1: <code>0.10111</code>. The point moved 3 places left, so the exponent is +3.</li>
+  <li>Sign: <code>0</code> (positive)</li>
+  <li>Mantissa: the bits after the point, padded to 15 bits: <code>101110000000000</code></li>
+  <li>Exponent: 3 in 8-bit two's complement: <code>00000011</code></li>
+</ol>
+<h3>Example 2: −0.00011011001</h3>
+<ol>
+  <li>Move the point right to just before the first 1: <code>0.11011001</code>. It moved 3 places right, so the exponent is −3.</li>
+  <li>Sign: <code>1</code> (negative)</li>
+  <li>Mantissa: <code>110110010000000</code></li>
+  <li>Exponent: −3 in 8-bit two's complement: <code>11111101</code></li>
+</ol>
+
+<h2>Range and precision</h2>
+<ul>
+  <li>More bits for the <strong>mantissa</strong> gives greater <strong>precision</strong> (more accurate numbers).</li>
+  <li>More bits for the <strong>exponent</strong> gives a greater <strong>range</strong> (bigger and smaller numbers).</li>
+</ul>
+<p class="exam"><strong>Exam tip:</strong> if the total number of bits is fixed, giving more bits to one part means fewer for the other. Increasing the precision reduces the range, and the other way round.</p>

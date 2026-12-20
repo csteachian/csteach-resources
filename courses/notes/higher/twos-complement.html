@@ -1,0 +1,32 @@
+<!-- Notes for Higher Computer Systems: Two's complement.
+     This file is a fragment: it is loaded into notes.html, so it has no <html> or <head>. -->
+<h2>Why two's complement?</h2>
+<p>Computers need a way to store negative whole numbers using only 0s and 1s. Two's complement does this by giving the left-most bit (the <em>most significant bit</em>) a <strong>negative</strong> place value.</p>
+
+<table>
+  <tr><th>−128</th><th>64</th><th>32</th><th>16</th><th>8</th><th>4</th><th>2</th><th>1</th></tr>
+  <tr><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr>
+</table>
+<p>This pattern is −128 + 64 + 16 + 2 + 1 = <strong>−45</strong>.</p>
+
+<p class="key">If the left-most bit is <code>1</code> the number is negative. If it is <code>0</code> the number is positive and is read as ordinary binary.</p>
+
+<h2>Range</h2>
+<p>With <em>n</em> bits, two's complement can store whole numbers from −2<sup>n−1</sup> to 2<sup>n−1</sup> − 1.</p>
+<ul>
+  <li>8 bits: −128 to 127</li>
+  <li>16 bits: −32,768 to 32,767</li>
+</ul>
+
+<h2>Denary to two's complement</h2>
+<ol>
+  <li>Write the <strong>positive</strong> number in binary, using all the bits: 45 → <code>00101101</code></li>
+  <li><strong>Flip</strong> every bit (0 becomes 1, 1 becomes 0): <code>11010010</code></li>
+  <li><strong>Add 1</strong>: <code>11010011</code></li>
+</ol>
+
+<h2>Two's complement to denary</h2>
+<p>Write the bits under the place values, remembering the first one is negative, and add up the columns that have a 1.</p>
+<p><code>11010011</code> → −128 + 64 + 16 + 2 + 1 = −45</p>
+
+<p class="exam"><strong>Exam tip:</strong> show each step (positive binary, flipped bits, add one) so you can get marks for your working even if you slip on the final answer.</p>

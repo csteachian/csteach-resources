@@ -119,3 +119,29 @@ Only `binary` is required; write it as a string in quotes. `sign`, `mantissa`
 
 Score, attempts and skipped counts are saved in the browser (localStorage) and
 reset with *Start Over*.
+
+## Course pages (prototype)
+
+`courses/` is a prototype of the csteach.uk course sites (notes, slides, videos,
+quizzes and practice) in the same style as the practice menu. Higher is filled in
+with the lessons from `hcs.csteach.uk`; the other courses link to their current sites.
+
+```
+courses/index.html          course hub, built from courses/data/courses.json
+courses/course.html?c=higher a course: unit tabs, "I can" objectives, resources
+courses/notes.html          shows one notes page from courses/notes/<course>/<name>.html
+courses/data/higher.json    the Higher units, topics and resources
+```
+
+Each resource in a course file has a `type` and a `title`:
+
+| type | extra field | opens |
+| --- | --- | --- |
+| `notes` | `"notes": "twos-complement"` (file in `courses/notes/higher/`) | the notes page |
+| `slides` | `"slides": "<Google Slides id>"` | a viewer on the page |
+| `video` | `"youtube": "<video id>"` | a viewer on the page |
+| `quiz`, `sheet`, `link` | `"url": "https://..."` | a new tab |
+| `practice` | `"url": "twos/"` (from the site root) or a full URL | the practice page |
+
+To turn another course on, add a `courses/data/<id>.json` file like `higher.json`
+and give its entry in `courses.json` a `"data"` path.
