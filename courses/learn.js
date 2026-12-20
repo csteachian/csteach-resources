@@ -284,8 +284,20 @@
     shelf.appendChild(row);
   }
 
+  /** The student's name from their Google sign-in, if Google gave one. */
+  function studentName() {
+    const token = demo ? null : getToken();
+    if (!token) return demo ? 'Demo Student' : '';
+    try {
+      const payload = JSON.parse(decodeURIComponent(escape(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))));
+      return payload.name || '';
+    } catch (err) { return ''; }
+  }
+
   let shownBadge = null;
+  let shownUnit = null;
   function showBadge(u, celebrate) {
+    shownUnit = u;
     shownBadge = badgeFor(u);
     document.getElementById('badgeHeading').textContent = celebrate ? 'Unit complete! 🎉' : `${shownBadge.title} badge`;
     document.getElementById('badgeText').textContent = celebrate
@@ -297,7 +309,7 @@
     const confetti = document.getElementById('confetti');
     if (celebrate) throwConfetti(confetti); else confetti.innerHTML = '';
     document.getElementById('badgeModal').classList.add('show');
-    document.getElementById('badgeDownload').focus();
+    document.getElementById('certDownload').focus();
   }
 
   function closeBadge() {
@@ -308,6 +320,23 @@
   document.getElementById('badgeModal').addEventListener('click', e => { if (e.target.id === 'badgeModal') closeBadge(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBadge(); });
   document.getElementById('badgeDownload').addEventListener('click', () => { if (shownBadge) downloadBadge(shownBadge); });
+  document.getElementById('certDownload').addEventListener('click', async () => {
+    if (!shownBadge || !shownUnit) return;
+    const btn = document.getElementById('certDownload');
+    btn.disabled = true;
+    btn.textContent = 'Making your certificate…';
+    try {
+      await downloadCertificate(Object.assign({}, shownBadge, {
+        name: studentName(),
+        email: demo ? 'demo.student@example.org' : studentEmail,
+        steps: shownUnit.steps.length,
+        checks: shownUnit.steps.reduce((n, st) => n + (st.checks || []).filter(ch => ch.answered).length, 0)
+      }));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Download certificate (PDF)';
+    }
+  });
 
   function render() {
     renderShelf();
