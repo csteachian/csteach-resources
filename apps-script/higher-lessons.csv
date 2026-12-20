@@ -1,0 +1,83 @@
+course,unit,step,section,type,title,link
+higher,home,1,Getting started,slides,Lesson 101 - Introduction to Higher Course,https://docs.google.com/presentation/d/1Pz_wTjeFtGMoAfViXK5JO-Q1xG7H9MErXSkvXDWuM4k/present
+higher,home,1,Getting started,link,Course files on GitHub,https://github.com/csteachian/SQA_H_Computing
+higher,cs,1,Data Representation,slides,Lesson 1 - Binary,https://docs.google.com/presentation/d/13Iu4K_KDENibH-HRtpT5kJju4d1XSGsDp9V6RUjzEpI/present
+higher,cs,2,Data Representation,slides,Lesson 2 - Two's Complement,https://docs.google.com/presentation/d/1XA84E6X9ANT0XOYBmwGGNVIeKhboh6_MA4Z2-zRgB7w/present
+higher,cs,2,Data Representation,notes,Two's complement,https://csteachian.github.io/csteach-resources/courses/notes.html?c=higher&n=twos-complement
+higher,cs,2,Data Representation,practice,Two's complement practice,https://csteachian.github.io/csteach-resources/twos/
+higher,cs,3,Data Representation,slides,Lesson 3a - Floating Point Binary,https://docs.google.com/presentation/d/1_6vKXK-NAiwaRXzVu63_Vm7w1UYAuPPWA2DO7ZyRxyA/present
+higher,cs,4,Data Representation,slides,Lesson 108 - Floating point data representation,https://docs.google.com/presentation/d/1fY8219dBj3hPkN15z2NtD1N1A0HbJMjULjtAqByVil8/present
+higher,cs,4,Data Representation,notes,Floating point,https://csteachian.github.io/csteach-resources/courses/notes.html?c=higher&n=floating-point
+higher,cs,4,Data Representation,video,Floating point worked example,https://www.youtube.com/watch?v=aoXV9HE3gAM
+higher,cs,4,Data Representation,practice,Floating point practice,https://csteachian.github.io/csteach-resources/floatingpoint/
+higher,cs,5,Data Representation,slides,Lesson 3b - ASCII and Unicode,https://docs.google.com/presentation/d/1BSppLNDr-PD4f6TanpHnOpmerFGauoeDCrqNk6bDG1Y/present
+higher,cs,6,Data Representation,slides,Lesson 5 - Bitmap and Vector Graphics,https://docs.google.com/presentation/d/1mnMLoIrbFEtJzi5hnfZDwUoEyMpnIqiqlwp75dXCSM0/present
+higher,cs,7,Computer Structure,slides,Lesson 6 - Computer Architecture (Von Neumann / CPU),https://docs.google.com/presentation/d/14UmKwB5ylgFZYxvXD5toP4U4AApvE7SllAOdjcT940I/present
+higher,cs,8,Computer Structure,slides,Lesson 7 - Computer Architecture 2,https://docs.google.com/presentation/d/1BLjAaglt4MfVu-QwZnhrcfJMFQGYf-AYp1o8RlABGRY/present
+higher,cs,9,Computer Structure,slides,Lesson 8 - Computer Architecture 3,https://docs.google.com/presentation/d/1OJsNnmM0TwsWN94wXf-qBaqT6CHIf-14dYHQ0Moufhk/present
+higher,cs,10,Computer Structure,slides,Lesson 9 - Factors Affecting Performance,https://docs.google.com/presentation/d/1PKnc7qw8S9jTpbwc7rceVgbvQqM61PVVwY1xJgXT5z8/present
+higher,cs,11,Environmental Impact,slides,Lesson 10a - Heating Systems,https://docs.google.com/presentation/d/1mkMrVfvU5UCkCsnP8fTONYhgf3yGK_Q3oQl7ZqsaYvU/present
+higher,cs,12,Environmental Impact,slides,Lesson 10b - Traffic Control,https://docs.google.com/presentation/d/1lpMA9qPXQCuowNcwpl6NfpSKhENscJVfaVWobEtGFjY/present
+higher,cs,13,Environmental Impact,slides,Lesson 10c - Car Management Systems,https://docs.google.com/presentation/d/1vlYmrbk0ySzxcuupvnjCW8iSeTpS6MsU0_LzMJNeBso/present
+higher,cs,14,Security Risks and Precautions,slides,Lesson 113 - Computer Misuse Act,https://docs.google.com/presentation/d/13iY_BmMgwMiFz7AKH3nZNQ1zflcM3Q5EkfGMBryoKA0/present
+higher,cs,15,Security Risks and Precautions,slides,Lesson 112 - Security Risks,https://docs.google.com/presentation/d/1EeFrsyXgnt034mtp03LtUHgV2r7eETgjtTbWqHaAbho/present
+higher,cs,16,Security Risks and Precautions,slides,Lesson 114 - Security Precautions & Encryption,https://docs.google.com/presentation/d/10FTESbx9iHP9CRmWSt-i4zV51mTy04f6rIndBg2LZMs/present
+higher,sdd,1,Development Methodologies,slides,SDD 201 - Design Methodologies: Waterfall,https://docs.google.com/presentation/d/1qXhZsj8DVrZM_r1Ci1VpsL4bQpM-f655-E-0EBihX_o/present
+higher,sdd,1,Development Methodologies,quiz,Waterfall quiz,https://edpuzzle.com/quiz/691c35f36536f97ee4a59741
+higher,sdd,2,Development Methodologies,slides,SDD 202 - Design Methodologies: Agile,https://docs.google.com/presentation/d/1rXvOMZWWLyA0yktmvATUMT3aQMnHEYNiAsNh-OFFPWo/present
+higher,sdd,2,Development Methodologies,quiz,Agile quiz,https://edpuzzle.com/quiz/691c420846e439a284109c30
+higher,sdd,3,Analysis,slides,SDD 203 - Analysis: Requirements,https://docs.google.com/presentation/d/1ykKEtbh79TEhbuQaWhEJmkSSxtGwgmdl8ion9s8VDao/present
+higher,sdd,3,Analysis,quiz,Requirements quiz,https://edpuzzle.com/quiz/691c4444bccd41901943dda3
+higher,sdd,4,Design,slides,SDD 1204 - Data Types and Structures,https://docs.google.com/presentation/d/1fKkPNguxsRuXqNxw9VRtHuKhbWIznu1Ph0893Md4Bcc/present
+higher,sdd,4,Design,quiz,Data types quiz,https://edpuzzle.com/quiz/691c476ecac9033c579e646d
+higher,sdd,5,Design,slides,CS 603 - Data flow,https://docs.google.com/presentation/d/1HactdIMFOSME3enfi48_XY-Cv5km6LwQ6YonS1_2r0E/present
+higher,sdd,6,Design,slides,SDD 701 - Pseudocode: Refinements,https://docs.google.com/presentation/d/1OKVRpmPzIGBBPnEeMKk_GNrRcOQikCU-c3ZUamJWIrk/present
+higher,sdd,7,Design,slides,SDD 702 - Wireframe design for program code,https://docs.google.com/presentation/d/1DQahOLBjwZNEUZ7vaKMrIFV8j9wHYqO51dzBARkvhjM/present
+higher,sdd,8,Implementation (Data Types and Structures),slides,SDD 704 - 1D Array Recap & Parallel 1D Arrays,https://docs.google.com/presentation/d/1uB7mlU7i_y4F3CJrBhH7OOxZbS-F8DK4-nerR3rkZDk/present
+higher,sdd,9,Implementation (Data Types and Structures),slides,SDD 801 - Records and Array of Records,https://docs.google.com/presentation/d/1z_msynzrUW61WoIVRmNyMbEtvHrVZVBMvmUkwWn2HpY/present
+higher,sdd,10,Implementation (Data Types and Structures),slides,SDD 802 - Records and Data flow,https://docs.google.com/presentation/d/1qTWGtlII_m5bWH3VcTbBihDNrp2GNCWbTgXFsRV2SrM/present
+higher,sdd,10,Implementation (Data Types and Structures),quiz,Records quiz,https://edpuzzle.com/quiz/691c59af3b6a0d35d36ddecd
+higher,sdd,11,Implementation (Computational Constructs),slides,Lesson 104 - Recap on N5 SDD concepts,https://docs.google.com/presentation/d/1gH0_o_xRl-XFcn-rUWW-4GaPEm5vHCdiAF94tS8D3XI/present
+higher,sdd,12,Implementation (Computational Constructs),slides,SDD 803 - Subroutines + Parameter Passing,https://docs.google.com/presentation/d/1GXW_o7MNVfFbtS9e5OkU1YB8wbVRMZVoj6idVnZXy-w/present
+higher,sdd,13,Implementation (Computational Constructs),slides,SDD 1203 - Global and Local Variables,https://docs.google.com/presentation/d/1_s4z8lxS7DerjFIEfWKxww2ynT1O1_rSYF6_plwp-XY/present
+higher,sdd,13,Implementation (Computational Constructs),quiz,Variable scope quiz,https://edpuzzle.com/quiz/691c5bbb42829913acdea8c6
+higher,sdd,14,Implementation (Computational Constructs),slides,SDD 1201 - Pre-defined Functions,https://docs.google.com/presentation/d/1pFuoflUkk1f_6gjl4DYZAJsRYZCYeSl4OA5UakxxiXE/present
+higher,sdd,15,Implementation (Computational Constructs),slides,SDD 1101 - File Handling,https://docs.google.com/presentation/d/1hVMOVqrSwmIirgI9SxHHBaIBoPso7-zpLKJYuY4ncaM/present
+higher,sdd,15,Implementation (Computational Constructs),practice,Pseudocode to Python converter,https://csteachian.github.io/csteach-resources/p2pc/
+higher,sdd,16,Implementation (Algorithm Specification),slides,SDD 805 - Linear Search & Counting Occurrences,https://docs.google.com/presentation/d/1I1EgQuPWxzRpBSc02Zd3leuS-yHRMbHlH4Oumy9sgl8/present
+higher,sdd,17,Implementation (Algorithm Specification),slides,SDD 1001 - Finding Min + Max,https://docs.google.com/presentation/d/17VqdIIymCQ0MPy-fEAuuBihHG3brn1D0DAhWivMeR9U/present
+higher,sdd,18,Testing,slides,SDD 1206 - Testing: Types of errors,https://docs.google.com/presentation/d/1k2trNlUszDhZihywwFodEGK3rWFvTTtE6j2DySSJgWE/present
+higher,sdd,19,Testing,slides,SDD 1207 - Testing: Requirements and test plans,https://docs.google.com/presentation/d/15krL7-bt4GbymGM9Wo8T4vMgxfNyyvXRUsHT6qzisRQ/present
+higher,sdd,20,Testing,slides,SDD 1208 - Testing: Debugging,https://docs.google.com/presentation/d/1Mt0278gO12ehWVGRVxx3NOnthCZPDlbhkhZgw7yj1ko/present
+higher,sdd,21,Evaluation,slides,SDD 1301 - Evaluation,https://docs.google.com/presentation/d/1W6AzUtcdE-ZGdknPGK_Jgom3CmeqPLIsvseSLOUNKD4/present
+higher,dbdd,1,Design,slides,DBDD 1502 - Requirements & Data Dictionary,https://docs.google.com/presentation/d/1feVfF7G6eO0G5AQqW_EaN3AhMR3MDScfR40FMBibe38/present
+higher,dbdd,2,Design,slides,DBDD 1503 - ERD & EOD,https://docs.google.com/presentation/d/1k-KmaLVREynyBm9NtRFkIbLyjalmob8miuaxYYored4/present
+higher,dbdd,3,Design,slides,DBDD 1601 - Compound Keys + Query Design,https://docs.google.com/presentation/d/1-6OqfbTjb2gcX_KVl5hRzYuqdY-h8AkYflOPKaci3AY/present
+higher,dbdd,4,Implementation,slides,DBDD 1603 - Aggregate Functions,https://docs.google.com/presentation/d/1sn18bBLpbAqlbvKRmWRPoVdjGwuL1CanEDZ0x6iESuk/present
+higher,dbdd,5,Implementation,slides,DBDD 1604 - INSERT & UPDATE Statements,https://docs.google.com/presentation/d/1Bt2KAekFnHshxz_B3EP6bCa9pQtCMhedq6iMcqT5STY/present
+higher,dbdd,6,Implementation,slides,DBDD 1701 - DELETE Statement,https://docs.google.com/presentation/d/1oYK5DUVdt2WWVy9iYqUUOzewE-Dlx4ajIu3nj_bF6qw/present
+higher,dbdd,6,Implementation,practice,SQL Simulator,https://csteachian.github.io/csi-albyn/
+higher,wdd,1,Design,slides,WDD 1502 - Requirements & Website Structure,https://docs.google.com/presentation/d/1PXz296F0Zm52yaAJmvLm9O1lVCzr1taFZaS0Xs1btzY/present
+higher,wdd,2,Design,slides,WDD 1503 - User interface design,https://docs.google.com/presentation/d/199FdURfabKY0L4sPAICCdS1GYreQF-0nRAmjtT76sZA/present
+higher,wdd,3,Implementation (CSS),slides,WDD 1604 - CSS Positioning,https://docs.google.com/presentation/d/1juAxLIg3u2fBaR1r8KrZRCti5BDZIwe50qpxwGt2gnc/present
+higher,wdd,4,Implementation (CSS),slides,"WDD 1701 - CSS Nav Bar, Margins, Padding",https://docs.google.com/presentation/d/195oYRWeeMl6RSboNv-H4ySrXJM-l5bgObK_r2iI5iBQ/present
+higher,wdd,5,Implementation (HTML),slides,WDD 1601 - HTML Semantic Tags & Forms,https://docs.google.com/presentation/d/1C8ha87drCCdrFSG9QKZLensX_y1fX669qn3FP0MmPtA/present
+higher,wdd,6,Implementation (HTML),slides,WDD 1603 - HTML Forms 2: SELECT + Validation,https://docs.google.com/presentation/d/1tXB0t64ySdGd0YCXKQCVV50l4TRapLF_XMYKhsAQubo/present
+higher,wdd,7,Implementation (JavaScript),slides,WDD 1702 - JavaScript,https://docs.google.com/presentation/d/1h24gscn7wcx8H_WbTJY1n-EXZgjAYd6Eo24hqzSmfEc/present
+higher,wdd,8,Testing,slides,WDD 1801 - Usability Testing,https://docs.google.com/presentation/d/1JOLWCi229EtE4LurkucXtXaSfuWycnFdrqNZlhUUb4E/present
+higher,wdd,9,Evaluation,slides,WDD 1803 - Compatibility Testing and Evaluation,https://docs.google.com/presentation/d/1-Qs48Rccd1aixK5bKDkidSSdKFrLCaG1reQewLtswQ0/present
+higher,assignment,1,Coursework,link,SQA Higher Computing Science,https://www.sqa.org.uk/sqa/56924.html
+higher,revision,1,Video playlist for this course,video,Higher Computing Science playlist,https://www.youtube.com/watch?v=NunHcPleDfE
+higher,revision,2,Interactive practice,practice,Pseudocode to Python converter,https://csteachian.github.io/csteach-resources/p2pc/
+higher,revision,2,Interactive practice,practice,Two's complement,https://csteachian.github.io/csteach-resources/twos/
+higher,revision,2,Interactive practice,practice,Floating point,https://csteachian.github.io/csteach-resources/floatingpoint/
+higher,revision,3,Past papers,sheet,Past papers aligned to course specification,https://drive.google.com/open?id=13MGhQZRXFo1wY6fIQbRLbVWVIsqds5GgVmqg3rGvpG4
+higher,revision,4,Useful revision websites,link,GitHub files,https://github.com/stars/csteachian/lists/higher-computing-science
+higher,revision,4,Useful revision websites,link,Achieve (Hashtag Learning),https://achieve.hashtag-learning.co.uk/
+higher,revision,4,Useful revision websites,link,BBC Bitesize,https://www.bbc.co.uk/bitesize/subjects/zxmh34j
+higher,revision,4,Useful revision websites,link,SQA Computing Science,https://www.sqa.org.uk/sqa/56924.html
+higher,revision,4,Useful revision websites,link,SQA past papers,https://www.sqa.org.uk/pastpapers/findpastpaper.htm
+higher,revision,4,Useful revision websites,link,RGC Higher Computing revision,https://sites.google.com/rgc.aberdeen.sch.uk/rgc-highercomputing
+higher,revision,4,Useful revision websites,link,SQA Understanding Standards,https://www.understandingstandards.org.uk/Subjects/ComputingScience/higher
+higher,revision,4,Useful revision websites,link,Marr Computing,https://marrcomputing.co.uk/higher/index.html
+higher,revision,4,Useful revision websites,link,Anki flashcards,https://apps.ankiweb.net/

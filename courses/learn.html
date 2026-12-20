@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My lessons · CSTeach</title>
+<link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="../assets/css/menu.css">
+<link rel="stylesheet" href="courses.css">
+</head>
+<body data-page="learn">
+
+<div class="bg"></div>
+
+<div class="wrap course" id="page">
+  <nav class="nav">
+    <a class="back-link" href="./">← All courses</a>
+    <a class="back-link" id="openCourse" href="course.html">Course overview →</a>
+  </nav>
+
+  <div class="header">
+    <img class="logo" src="../assets/images/new_csteach_logo.png" alt="csteach.uk">
+    <div class="header-text">
+      <p class="eyebrow">My lessons</p>
+      <h1 id="courseTitle">Loading…</h1>
+      <p>Work through each step in order. The next step unlocks when you finish one.</p>
+    </div>
+  </div>
+
+  <!-- Sign in -->
+  <div class="card sign-in" id="signIn" hidden>
+    <h2>Sign in to see your lessons</h2>
+    <p class="subtitle">Use your school Google account.</p>
+    <div id="googleButton"></div>
+    <p class="no-items" id="notSetUp" hidden>Sign-in has not been set up for this site yet.</p>
+    <p class="sign-in-msg" id="signInMsg"></p>
+    <button class="btn btn-secondary" id="demoButton" type="button">Try the demo</button>
+  </div>
+
+  <!-- Lessons, built from what the Google Sheet sends back -->
+  <div id="learn" hidden>
+    <div class="who-bar">
+      <span id="who"></span>
+      <span>
+        <button class="btn btn-secondary" id="resetDemo" type="button" hidden>Reset demo</button>
+        <button class="btn btn-secondary" id="signOut" type="button">Sign out</button>
+      </span>
+    </div>
+    <p class="demo-banner" id="demoBanner" hidden>Demo: every unit is open to you and your progress is saved only in this browser. Real students only see the units you give them in the Access sheet.</p>
+    <div class="unit-tabs" id="unitTabs"></div>
+    <main id="content"></main>
+  </div>
+
+  <div class="footer">© 2026 I Simpson</div>
+
+  <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+    <div class="viewer-box">
+      <div class="viewer-bar">
+        <span class="viewer-title" id="viewerTitle"></span>
+        <a class="btn btn-secondary" id="viewerOpen" target="_blank" rel="noopener">Open in new tab ↗</a>
+        <button class="btn btn-primary" id="viewerClose" type="button">Close ✕</button>
+      </div>
+      <div class="viewer-frame" id="viewerFrame"></div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="vle-rules.js"></script>
+<script src="courses.js"></script>
+<script src="learn.js"></script>
+</body>
+</html>

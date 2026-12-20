@@ -27,6 +27,7 @@ function isAbsolute(url) { return /^https?:\/\//.test(url); }
 function itemTarget(item, courseId) {
   switch (item.type) {
     case 'notes':
+      if (item.url) return { href: item.url };
       return { href: `notes.html?c=${encodeURIComponent(courseId)}&n=${encodeURIComponent(item.notes)}` };
     case 'slides':
       return {
@@ -140,6 +141,7 @@ async function initCourse() {
   } catch (err) { showLoadError(page, `courses/data`, err); return; }
 
   document.title = `${course.title} · CSTeach`;
+  document.getElementById('myLessons').href = `learn.html?c=${encodeURIComponent(course.id)}`;
   document.getElementById('courseTitle').textContent = course.title;
   document.getElementById('courseCode').textContent = course.code ? `Course ${course.code}` : '';
 
@@ -290,4 +292,5 @@ async function initNotes() {
 }
 
 setupViewer();
-({ hub: initHub, course: initCourse, notes: initNotes })[document.body.dataset.page]();
+const pageInit = { hub: initHub, course: initCourse, notes: initNotes }[document.body.dataset.page];
+if (pageInit) pageInit();
