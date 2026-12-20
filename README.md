@@ -143,5 +143,11 @@ Each resource in a course file has a `type` and a `title`:
 | `quiz`, `sheet`, `link` | `"url": "https://..."` | a new tab |
 | `practice` | `"url": "twos/"` (from the site root) or a full URL | the practice page |
 
+### Student lessons that unlock in order
+
+`courses/learn.html?c=higher` lets students sign in with Google and work through their
+units one step at a time, with access and progress kept in a Google Sheet.
+Setup steps are in [`apps-script/README.md`](apps-script/README.md).
+
 To turn another course on, add a `courses/data/<id>.json` file like `higher.json`
 and give its entry in `courses.json` a `"data"` path.

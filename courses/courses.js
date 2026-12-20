@@ -9,6 +9,7 @@ const TYPES = {
   quiz:     { label: 'Quiz',     plural: 'Quizzes',  icon: '❓' },
   practice: { label: 'Practice', plural: 'Practice', icon: '🧠' },
   sheet:    { label: 'Sheet',    plural: 'Sheets',   icon: '📊' },
+  task:     { label: 'Task',     plural: 'Tasks',    icon: '✏️' },
   link:     { label: 'Website',  plural: 'Websites', icon: '🔗' }
 };
 
@@ -27,6 +28,7 @@ function isAbsolute(url) { return /^https?:\/\//.test(url); }
 function itemTarget(item, courseId) {
   switch (item.type) {
     case 'notes':
+      if (item.url) return { href: item.url };
       return { href: `notes.html?c=${encodeURIComponent(courseId)}&n=${encodeURIComponent(item.notes)}` };
     case 'slides':
       return {
@@ -46,17 +48,27 @@ function itemTarget(item, courseId) {
   }
 }
 
-function itemTile(item, courseId) {
+/**
+ * A clickable tile for one resource. Options (used by the student page):
+ *   onOpen(item)            called whenever the tile is opened
+ *   onEmbed(item, target)   replaces the built-in viewer for slides and videos
+ */
+function itemTile(item, courseId, opts = {}) {
   const type = TYPES[item.type] ? item.type : 'link';
   const target = itemTarget(item, courseId);
-  const tile = el('a', 'item');
-  tile.href = target.href;
+  const tile = el(target.href ? 'a' : 'div', 'item' + (target.href ? '' : ' no-link'));
+  if (target.href) tile.href = target.href;
   if (target.external || target.embed) { tile.target = '_blank'; tile.rel = 'noopener'; }
+  if (target.href && opts.onOpen) {
+    tile.addEventListener('click', () => opts.onOpen(item));
+    tile.addEventListener('auxclick', e => { if (e.button === 1) opts.onOpen(item); }); // middle-click to a new tab
+  }
   if (target.embed) {
     tile.addEventListener('click', e => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // let the browser open a new tab
       e.preventDefault();
-      openViewer(item.title, target.embed, target.href);
+      if (opts.onEmbed) opts.onEmbed(item, target);
+      else openViewer(item.title, target.embed, target.href);
     });
   }
   const icon = el('span', `item-icon t-${type}`, TYPES[type].icon);
@@ -84,6 +96,7 @@ function openViewer(title, embedUrl, openUrl) {
 
 function closeViewer() {
   document.getElementById('viewer').classList.remove('show');
+  document.dispatchEvent(new Event('viewerclosed'));
   document.getElementById('viewerFrame').innerHTML = ''; // stops a playing video
 }
 
@@ -140,6 +153,7 @@ async function initCourse() {
   } catch (err) { showLoadError(page, `courses/data`, err); return; }
 
   document.title = `${course.title} · CSTeach`;
+  document.getElementById('myLessons').href = `learn.html?c=${encodeURIComponent(course.id)}`;
   document.getElementById('courseTitle').textContent = course.title;
   document.getElementById('courseCode').textContent = course.code ? `Course ${course.code}` : '';
 
@@ -290,4 +304,5 @@ async function initNotes() {
 }
 
 setupViewer();
-({ hub: initHub, course: initCourse, notes: initNotes })[document.body.dataset.page]();
+const pageInit = { hub: initHub, course: initCourse, notes: initNotes }[document.body.dataset.page];
+if (pageInit) pageInit();
