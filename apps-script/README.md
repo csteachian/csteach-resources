@@ -44,7 +44,7 @@ from outside Edpuzzle, so for those "opened" is the check.
 
 When a student finishes the last step of a unit they earn that unit's badge: a pop-up congratulates
 them, the badge appears on the **My badges** shelf at the top of their lessons page, and a row is added
-to the **Badges** tab. Students can download each badge as a picture. Unearned badges show how many
+to the **Badges** tab. Students can download a printable PDF certificate (their name and email from Google, the unit, course, date and time finished, steps done and check questions answered) and the badge as a picture. Unearned badges show how many
 steps are done. A badge is worked out from **Progress**, so deleting a step's row there takes the
 badge away again (the old **Badges** row stays as a record).
 

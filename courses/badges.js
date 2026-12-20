@@ -54,15 +54,7 @@ function downloadBadge(b) {
     canvas.width = 1200;
     canvas.height = 1360;
     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob(blob => {
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `${b.title} badge.png`.replace(/[\\/:*?"<>|]/g, '');
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-    }, 'image/png');
+    canvas.toBlob(blob => saveBlob(blob, `${b.title} badge.png`), 'image/png');
   };
   img.src = badgeDataUrl(b);
 }
@@ -80,4 +72,152 @@ function throwConfetti(box) {
     piece.style.transform = `rotate(${Math.random() * 360}deg)`;
     box.appendChild(piece);
   }
+}
+
+/* ── Certificate (PDF) ── */
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+/** Draws text centred at x, shrinking the font until it fits maxWidth. */
+function centreText(ctx, text, x, y, size, maxWidth, font) {
+  let s = size;
+  do { ctx.font = font.replace('SIZE', s + 'px'); s -= 2; } while (ctx.measureText(text).width > maxWidth && s > 12);
+  ctx.fillText(text, x, y);
+}
+
+/**
+ * Draws an A4 landscape certificate on a canvas.
+ * c: { emoji, title, course, colour, date, name, email, steps, checks }
+ */
+async function drawCertificate(c) {
+  const W = 1754, H = 1240; // A4 landscape at 150 dpi
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const accent = c.colour || '#6c3fc5';
+
+  // Paper and border (light, so it prints well)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#f6f3ff';
+  ctx.fillRect(40, 40, W - 80, H - 80);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(40, 40, W - 80, H - 80);
+  ctx.strokeStyle = '#c4b5fd';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(66, 66, W - 132, H - 132);
+
+  // Badge
+  const badge = await loadImage(badgeDataUrl({ emoji: c.emoji, title: c.title, course: c.course, colour: accent, date: c.date, who: '' }));
+  // Only the medal and ribbon: the badge's own small print is repeated in the certificate text.
+  ctx.drawImage(badge, 0, 0, 600, 548, 120, 300, 420, 384);
+
+  // Text
+  const x = 1100, maxW = 980;
+  const date = new Date(c.date || Date.now());
+  const day = date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = accent;
+  centreText(ctx, 'CERTIFICATE OF COMPLETION', x, 220, 34, maxW, 'bold SIZE Arial, sans-serif');
+  ctx.fillStyle = '#4b4870';
+  centreText(ctx, 'This confirms that', x, 320, 30, maxW, 'SIZE Arial, sans-serif');
+  ctx.fillStyle = '#13103d';
+  centreText(ctx, c.name || c.email, x, 400, 60, maxW, 'bold SIZE Georgia, serif');
+  if (c.name && c.email) {
+    ctx.fillStyle = '#4b4870';
+    centreText(ctx, c.email, x, 455, 28, maxW, 'SIZE Arial, sans-serif');
+  }
+  ctx.fillStyle = '#4b4870';
+  centreText(ctx, 'has completed every step of the unit', x, 540, 30, maxW, 'SIZE Arial, sans-serif');
+  ctx.fillStyle = accent;
+  centreText(ctx, c.title, x, 625, 64, maxW, 'bold SIZE Georgia, serif');
+  ctx.fillStyle = '#13103d';
+  centreText(ctx, c.course, x, 690, 34, maxW, 'SIZE Georgia, serif');
+
+  ctx.fillStyle = '#4b4870';
+  const facts = [`Completed on ${day} at ${time}`];
+  const parts = [];
+  if (c.steps) parts.push(`${c.steps} step${c.steps === 1 ? '' : 's'} completed`);
+  if (c.checks) parts.push(`${c.checks} check question${c.checks === 1 ? '' : 's'} answered correctly`);
+  if (parts.length) facts.push(parts.join(' · '));
+  facts.forEach((line, i) => centreText(ctx, line, x, 790 + i * 50, 28, maxW, 'SIZE Arial, sans-serif'));
+
+  // Footer
+  ctx.strokeStyle = '#c4b5fd';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(160, 1010);
+  ctx.lineTo(W - 160, 1010);
+  ctx.stroke();
+  ctx.fillStyle = '#6f6c99';
+  centreText(ctx, 'Recorded in the CSTeach course record · csteach.uk', W / 2, 1070, 24, W - 320, 'SIZE Arial, sans-serif');
+  centreText(ctx, `Certificate created ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, W / 2, 1110, 22, W - 320, 'SIZE Arial, sans-serif');
+  return canvas;
+}
+
+/**
+ * Wraps one JPEG picture into a single-page A4 landscape PDF.
+ * A PDF is plain text objects plus a table of where each starts, so it can be written by hand.
+ */
+function jpegToPdf(jpeg, widthPx, heightPx, title) {
+  const enc = new TextEncoder();
+  const pageW = 842, pageH = 595; // A4 landscape in points
+  const pdfText = s => String(s).replace(/[\\()]/g, '\\$&').replace(/[^\x20-\x7e]/g, '?');
+  const content = `q ${pageW} 0 0 ${pageH} 0 0 cm /Im0 Do Q`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
+    null, // the image, written separately because it is binary
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    `<< /Title (${pdfText(title)}) /Creator (csteach.uk) >>`
+  ];
+  const chunks = [];
+  let length = 0;
+  const push = part => { const bytes = typeof part === 'string' ? enc.encode(part) : part; chunks.push(bytes); length += bytes.length; };
+  const offsets = [];
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  objects.forEach((body, i) => {
+    offsets.push(length);
+    if (body === null) {
+      push(`${i + 1} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${widthPx} /Height ${heightPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+      push(jpeg);
+      push('\nendstream\nendobj\n');
+    } else {
+      push(`${i + 1} 0 obj\n${body}\nendobj\n`);
+    }
+  });
+  const xref = length;
+  push(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`);
+  offsets.forEach(o => push(`${String(o).padStart(10, '0')} 00000 n \n`));
+  push(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info ${objects.length} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
+function saveBlob(blob, filename) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename.replace(/[\\/:*?"<>|]/g, '');
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+
+async function downloadCertificate(c) {
+  const canvas = await drawCertificate(c);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+  const jpeg = new Uint8Array(await blob.arrayBuffer());
+  saveBlob(jpegToPdf(jpeg, canvas.width, canvas.height, `${c.title} certificate - ${c.course}`), `${c.title} certificate.pdf`);
 }
