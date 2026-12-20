@@ -357,3 +357,6 @@
 .finish .finish-btn { margin-top: 0; }
 .finish-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .finish-todo { font-size: 0.78rem; color: var(--amber); }
+
+/* Notes and practice pages in the viewer */
+.viewer-frame.tall { aspect-ratio: auto; height: min(80vh, 900px); background: var(--bg); }

@@ -258,3 +258,6 @@ body {
   .modal-content { width: 92%; }
   .difficulty-button { margin: 4px; }
 }
+
+/* Inside the lessons pop-up (?embed): hide the back link */
+.embedded .back { display: none; }
