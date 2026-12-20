@@ -1,5 +1,5 @@
 {
   "_note": "Settings for courses/learn.html. Leave both empty to show only the demo. See apps-script/README.md.",
-  "scriptUrl": "",
-  "clientId": ""
+  "scriptUrl": "https://script.google.com/macros/s/AKfycbwxh4MEvGrA2L5q4n-fYNxot_OKVwfeUyg6LiVe_TNyMj0OtRJincbQCKR9OIXCdZG4/exec",
+  "clientId": "389369117700-vd2g119jov4cjqedco8hetv1jqe81e8o.apps.googleusercontent.com"
 }
