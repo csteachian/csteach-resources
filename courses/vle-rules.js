@@ -285,7 +285,19 @@ function adminView(data) {
   data.lessons.forEach(row => addCourse(row.course));
   data.access.forEach(row => addCourse(row.course));
 
+  // Group Progress and Activity by student once, instead of once per student per unit.
+  const mine = new Map();
+  const own = email => {
+    if (!mine.has(email)) mine.set(email, { progress: [], activity: [] });
+    return mine.get(email);
+  };
+  data.progress.forEach(r => own(norm(r.email)).progress.push(r));
+  (data.activity || []).forEach(r => own(norm(r.email)).activity.push(r));
+
   return courses.map(course => {
+    const lessons = data.lessons.filter(r => norm(r.course) === course);
+    const checks = (data.checks || []).filter(r => norm(r.course) === course);
+    const access = data.access.filter(r => norm(r.course) === course);
     const units = [];
     data.lessons.forEach(row => {
       const unit = norm(row.unit);
@@ -303,14 +315,17 @@ function adminView(data) {
     });
 
     const list = Array.from(students.values()).map(student => {
-      const view = courseView(student.email, course, data);
+      // Only this student's rows, so courseView doesn't search the whole sheet for each student.
+      const rows = mine.get(student.email) || { progress: [], activity: [] };
+      const progress = rows.progress.filter(r => norm(r.course) === course);
+      const activity = rows.activity.filter(r => norm(r.course) === course);
+      const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, progress: progress, activity: activity });
       let done = 0, total = 0, badges = 0;
       const perUnit = {};
       view.forEach(u => {
         const stepsDone = u.steps.filter(st => st.state === 'done').length;
         const open = u.steps.find(st => st.state === 'open');
-        const attempts = (data.activity || []).filter(a => norm(a.email) === student.email && norm(a.course) === course &&
-          norm(a.unit) === u.unit && norm(a.event) === 'attempt').length;
+        const attempts = activity.filter(a => norm(a.unit) === u.unit && norm(a.event) === 'attempt').length;
         perUnit[u.unit] = {
           done: stepsDone,
           total: u.steps.length,
@@ -324,8 +339,8 @@ function adminView(data) {
       });
 
       let last = 0;
-      data.progress.forEach(r => { if (norm(r.email) === student.email && norm(r.course) === course) last = Math.max(last, toTime(r.completed)); });
-      (data.activity || []).forEach(r => { if (norm(r.email) === student.email && norm(r.course) === course) last = Math.max(last, toTime(r.time)); });
+      progress.forEach(r => { last = Math.max(last, toTime(r.completed)); });
+      activity.forEach(r => { last = Math.max(last, toTime(r.time)); });
 
       return {
         email: student.email,

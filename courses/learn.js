@@ -402,6 +402,7 @@
     try {
       const result = await api(body);
       units = result.units;
+      pending.forEach(args => markLocal(...args)); // clicks the sheet hasn't saved yet
       render();
       return result;
     } catch (err) {
@@ -417,6 +418,47 @@
     }
   }
 
+  // Opening an item or watching a video shows as done straight away; the sheet saves it
+  // in the background. Finishing a step waits until those saves have landed.
+  const pending = new Map();
+  let inflight = [];
+
+  function markLocal(unit, stepNo, title, event) {
+    const u = units.find(x => x.unit === unit);
+    const st = u && u.steps.find(x => x.step === stepNo);
+    const row = st && (st.items || []).find(i => i.title === title);
+    if (!row || row[event]) return;
+    row[event] = true;
+    const need = event === 'opened' ? 'open' : 'watch';
+    if (st.todo && row.need === need && st.todo[need] > 0) {
+      st.todo[need]--;
+      st.ready = !st.todo.open && !st.todo.watch && !st.todo.answer;
+    }
+  }
+
+  function track(unit, stepNo, title, event) {
+    const key = [unit, stepNo, title, event].join('|');
+    if (pending.has(key)) return;
+    pending.set(key, [unit, stepNo, title, event]);
+    markLocal(unit, stepNo, title, event);
+    render();
+    const saving = send({ action: 'event', unit, step: stepNo, item: title, event }).then(result => {
+      pending.delete(key);
+      if (!result && !learnBox.hidden) refreshQuietly(); // undo the tick if the save failed
+    });
+    inflight.push(saving);
+    saving.then(() => { inflight = inflight.filter(p => p !== saving); });
+  }
+
+  async function refreshQuietly() {
+    try {
+      const result = await api({ action: 'course' });
+      units = result.units;
+      pending.forEach(args => markLocal(...args));
+      render();
+    } catch (err) { /* the error is already showing */ }
+  }
+
   function showError(message) {
     const box = document.getElementById('learnError');
     box.textContent = message;
@@ -428,7 +470,7 @@
   function trackedTile(row, unit, step) {
     const item = itemFromRow(row);
     const tile = itemTile(item, courseId, {
-      onOpen: () => { if (!row.opened) send({ action: 'event', unit, step: step.step, item: row.title, event: 'opened' }); },
+      onOpen: () => { if (!row.opened) track(unit, step.step, row.title, 'opened'); },
       onEmbed: (it, target) => {
         if (it.type === 'video' && it.youtube) openTrackedVideo(row, unit, step, target);
         else {
@@ -500,7 +542,7 @@
       if (!reported && pct >= 90) {
         reported = true;
         progressLabel.textContent = '✓ Watched';
-        send({ action: 'event', unit, step: step.step, item: row.title, event: 'watched' });
+        track(unit, step.step, row.title, 'watched');
       }
     }, 1000);
   }
@@ -558,6 +600,7 @@
     btn.addEventListener('click', async () => {
       btn.disabled = true;
       btn.textContent = 'Saving…';
+      await Promise.all(inflight); // let "opened" and "watched" saves land first
       const result = await send({ action: 'complete', unit, step: step.step });
       if (result && result.badge) {
         const finished = units.find(u => u.unit === result.badge);
