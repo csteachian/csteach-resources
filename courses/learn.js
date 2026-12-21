@@ -10,6 +10,7 @@
 (async function () {
   const page = document.getElementById('page');
   const courseId = params.get('c') || 'higher';
+  localStorage.setItem('csteach-last-course', courseId); // the sidebar's "Continue" button
   const TOKEN_KEY = 'csteach-id-token';
 
   // The Google sign-in token is kept in localStorage so other tabs and pages on this site

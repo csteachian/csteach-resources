@@ -148,7 +148,13 @@ function showAdminLink() {
 const NAMES_KEY = 'csteach-course-names';
 const NAMES_FRESH_MS = 10 * 60 * 1000;
 
-async function fetchCourseNames(config) {
+let namesRequest = null; // one request at a time, shared by the page and the sidebar
+function fetchCourseNames(config) {
+  if (!namesRequest) namesRequest = requestCourseNames(config).finally(() => { namesRequest = null; });
+  return namesRequest;
+}
+
+async function requestCourseNames(config) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
