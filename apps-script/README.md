@@ -121,9 +121,43 @@ The demo shows one of each.
    Neither value is secret, so it is fine for them to be in the public repository.
 
 When you change `Code.gs` or `Rules` later (for example after this site gets a new feature such as badges),
-copy both files in again, run *CSTeach → Set up sheets* again (it adds
+copy both files in again (replace the whole contents of each), run *CSTeach → Set up sheets* again (it adds
 any new columns without touching your data), then use *Deploy → Manage deployments → Edit →
 New version* so the same URL keeps working.
+
+## Speed with a whole school
+
+The script keeps saved copies of the sheet in Google's script cache, so most clicks
+don't read the sheet at all:
+
+- **Sign-in** is checked with Google once per sign-in (about an hour), not on every click.
+- **Access, Lessons and Checks** are saved for up to 10 minutes.
+- **Each student's own Progress and Activity** are saved for up to 6 hours and kept up to
+  date as the student works. When the copies are missing (the first click after a change),
+  one request reads the two tabs and saves a copy for every student in Access at once.
+- **Opening an item** shows ✓ straight away on the student's page; the sheet catches up
+  in the background, and *I've finished this step* waits for those saves first.
+- **The admin dashboard** always reads Progress and Activity fresh, but goes through them once.
+
+When you **edit the sheet by hand**, the script notices (the `onEdit` function) and forgets
+the copies of that tab, so the change shows on the student's next click. Some changes
+don't count as edits, for example *File → Import* or another script writing to the sheet.
+After those, choose *CSTeach → Refresh site data now* (or wait 10 minutes for Lessons,
+Access and Checks).
+
+Tested with 264 students (15 Higher, 9 Advanced Higher, 80 National 5, 160 BGE), 8 units of
+6 steps each, and about 46,000 Activity rows (most of a year): after the first click,
+loading a course or saving a click reads no tabs and makes no sign-in check, and the
+admin dashboard's own work fell from about 24 seconds to under half a second.
+
+Limits to know about:
+
+- A free `@gmail.com` account can make 20,000 sign-in checks a day and run 30 requests
+  at once. With the cache that is plenty; a school Google Workspace account has higher limits.
+- Saving is one request at a time (so a step is never saved twice). Each save is short,
+  and a student waits at most 30 seconds before being asked to try again.
+- If the Activity tab ever gets very large (well over 100,000 rows), copy old rows to
+  another spreadsheet, or use one spreadsheet and script per year group.
 
 ## What is and isn't locked
 
