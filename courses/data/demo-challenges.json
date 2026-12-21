@@ -1,0 +1,205 @@
+{
+ "_note": "Example revive questions for the streak demo. The same rows are in apps-script/challenges-example.csv for the Challenges tab.",
+ "challenges": [
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 1,
+   "question": "Convert the binary number 1011 0110 to denary.",
+   "answer": "182",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 1,
+   "question": "What is the largest whole number you can store in 8 bits (not two's complement)?",
+   "answer": "255",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 2,
+   "question": "Write -1 as an 8-bit two's complement number.",
+   "answer": "11111111|1111 1111",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 2,
+   "question": "What is the smallest number an 8-bit two's complement number can store?",
+   "answer": "-128",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 3,
+   "question": "In floating point, which part holds the significant digits of the number: the mantissa or the exponent?",
+   "answer": "mantissa|the mantissa",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 4,
+   "question": "Giving more bits to the exponent increases what: range or precision?",
+   "answer": "range",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 5,
+   "question": "How many bits does extended ASCII use for each character?",
+   "answer": "8",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 5,
+   "question": "Name the character set that can represent characters from almost every written language.",
+   "answer": "unicode",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 6,
+   "question": "Which type of graphic stores an image as objects and their attributes: bitmap or vector?",
+   "answer": "vector",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 7,
+   "question": "Which bus carries the address of a memory location: address, data or control?",
+   "answer": "address|address bus",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 8,
+   "question": "What does ALU stand for?",
+   "answer": "arithmetic logic unit|arithmetic and logic unit",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 10,
+   "question": "Name one factor that affects processor performance (not clock speed).",
+   "answer": "cache|number of cores|cores|data bus width|bus width|width of the data bus|cache memory",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 14,
+   "question": "Which UK law makes unauthorised access to computer material an offence?",
+   "answer": "computer misuse act|the computer misuse act|computer misuse act 1990",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "cs",
+   "step": 16,
+   "question": "What is the name of the key used to decrypt a message in public key encryption?",
+   "answer": "private key|private|the private key",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "sdd",
+   "step": 1,
+   "question": "Name the development methodology where each stage is finished before the next begins.",
+   "answer": "waterfall|the waterfall model|waterfall model",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "sdd",
+   "step": 2,
+   "question": "In agile development, what is the name for a short, fixed period of work?",
+   "answer": "sprint|a sprint|iteration",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "sdd",
+   "step": 4,
+   "question": "Which data structure holds values of different data types about one item, such as a pupil's name and age?",
+   "answer": "record|a record",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "sdd",
+   "step": 13,
+   "question": "A variable that can only be used inside the subroutine where it is declared is called what?",
+   "answer": "local|local variable|a local variable",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "sdd",
+   "step": 16,
+   "question": "Which standard algorithm finds whether an item is in a list by checking each item in turn?",
+   "answer": "linear search|linear",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "sdd",
+   "step": 18,
+   "question": "What type of error happens when a program runs but gives the wrong output?",
+   "answer": "logic|logic error|logical error",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "dbdd",
+   "step": 2,
+   "question": "In an entity-relationship diagram, what does a crow's foot show?",
+   "answer": "many|the many side|many side",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "dbdd",
+   "step": 4,
+   "question": "Which SQL function counts the number of rows in a result?",
+   "answer": "count|count()",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "dbdd",
+   "step": 5,
+   "question": "Which SQL statement changes values in existing records?",
+   "answer": "update",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "wdd",
+   "step": 3,
+   "question": "Which CSS property is used to make a box sit to the left or right with text flowing around it?",
+   "answer": "float",
+   "students": ""
+  },
+  {
+   "course": "higher",
+   "unit": "wdd",
+   "step": 5,
+   "question": "Which HTML element is used to group the main navigation links of a page?",
+   "answer": "nav|<nav>",
+   "students": ""
+  }
+ ]
+}
