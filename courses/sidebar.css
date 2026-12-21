@@ -13,6 +13,9 @@ html.embedded .sb, html.embedded .sb-bar, html.embedded .sb-shade { display: non
 html.has-sidebar body[data-page="hub"] .nav,
 html.has-sidebar body[data-page="my"] .nav,
 html.has-sidebar body[data-page="admin"] .nav { display: none; }
+/* Pop-ups (slides and videos, badges, the Floating Point video) live inside .wrap, whose
+   z-index: 1 would keep them under the sidebar. While one is open, lift the page above it. */
+html.has-sidebar .wrap:has(.viewer.show, .modal-backdrop.show) { z-index: 50; }
 /* Display options is in the sidebar; the panel opens beside it. */
 html.has-sidebar .a11y-button { display: none; }
 html.has-sidebar .a11y-panel { left: calc(var(--sb-w) + var(--sb-gap) * 2); bottom: var(--sb-gap); }
