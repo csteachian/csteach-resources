@@ -1,5 +1,5 @@
-// Sidebar navigation for the course pages (courses/ and courses/admin/).
-// Load it after courses.js. It adds a sidebar on the left of wide screens, which can be
+// Sidebar navigation for the course pages (courses/ and courses/admin/) and the practice
+// pages (the site's front page, twos/, floatingpoint/). Load it after courses.js. It adds a sidebar on the left of wide screens, which can be
 // folded to icons, and a top bar with a menu button on phones. Nothing here is secret:
 // the teacher links only show in a browser where an administrator has signed in, and the
 // course sheet still refuses anyone who isn't in the Admins tab.
@@ -148,10 +148,10 @@
     });
   }
   if (typeof loadHub === 'function') {
-    loadHub(base.endsWith('/admin/') ? '../' : '', drawCourses).then(drawCourses).catch(() => { /* the page shows its own error */ });
+    loadHub(base, drawCourses).then(drawCourses).catch(() => { /* the page shows its own error */ });
   }
 
-  nav.appendChild(link('Practice resources', 'practice', at('../')));
+  nav.appendChild(link('Practice resources', 'practice', at('../'), { active: pageName === 'practice' }));
   const display = make('button', 'sb-item');
   display.type = 'button';
   display.title = 'Display options';
@@ -188,7 +188,7 @@
     cta.href = at('learn.html?c=' + encodeURIComponent(lastCourse));
     cta.append(make('span', 'sb-cta-main', 'Continue learning'), make('span', 'sb-cta-sub', ''));
     if (typeof loadHub === 'function') {
-      loadHub(base.endsWith('/admin/') ? '../' : '').then(hub => {
+      loadHub(base).then(hub => {
         const c = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).find(x => x.id === lastCourse);
         cta.lastChild.textContent = c ? `${c.emoji || ''} ${c.title}`.trim() : lastCourse;
       }).catch(() => {});
