@@ -1,0 +1,157 @@
+/* Display options: colour themes, text size, easier-to-read font and less movement.
+   assets/js/a11y.js sets data-theme, data-text, data-font and data-motion on <html>
+   from the student's choice (saved in this browser). Each theme only changes the
+   colour variables from theme.css, so every page follows it. */
+
+/* ── High contrast, dark: low vision ── */
+html[data-theme="contrast-dark"] {
+  --purple: #ffd400; --purple-light: #ffe14d; --accent-hover: #fff07a; --accent-soft: #ffe14d; --on-accent: #000;
+  --purple-pale: rgba(255,212,0,0.18); --purple-border: #ffffff;
+  --bg: #000; --surface: #000; --surface2: #121212; --surface3: #1f1f1f;
+  --text: #fff; --heading: #fff; --muted: #e6e6e6;
+  --green: #4dff88; --red: #ff7070; --amber: #ffd400; --teal: #4dffe1; --info: #7cd4ff; --info-soft: #a8e3ff;
+  --pink: #ff9ad5; --pink-soft: #ffc2e6; --orange: #ffad5c; --media-bg: #000; --bg-image-opacity: 0;
+  --ink-rgb: 255,255,255; --text-rgb: 255,255,255; --bg-rgb: 0,0,0; --surface-rgb: 0,0,0; --surface2-rgb: 18,18,18;
+  --accent-rgb: 255,212,0; --accent-dark-rgb: 255,212,0; --accent-hover-rgb: 255,240,122; --accent-soft-rgb: 255,225,77;
+  --ok-rgb: 77,255,136; --bad-rgb: 255,112,112; --warn-rgb: 255,212,0; --info-rgb: 124,212,255; --teal-rgb: 77,255,225;
+}
+
+/* ── High contrast, light: low vision, bright classrooms and projectors ── */
+html[data-theme="contrast-light"] {
+  --purple: #1a3fa8; --purple-light: #0b2a80; --accent-hover: #0b2a80; --accent-soft: #0b2a80; --on-accent: #fff;
+  --purple-pale: rgba(26,63,168,0.12); --purple-border: #000;
+  --bg: #fff; --surface: #fff; --surface2: #f0f0f0; --surface3: #e4e4e4;
+  --text: #000; --heading: #000; --muted: #2b2b2b;
+  --green: #006b2d; --red: #b00020; --amber: #7a4a00; --teal: #00594f; --info: #0a4fa8; --info-soft: #0a4fa8;
+  --pink: #a3005a; --pink-soft: #a3005a; --orange: #9a3d00; --media-bg: #000; --bg-image-opacity: 0;
+  --ink-rgb: 0,0,0; --text-rgb: 0,0,0; --bg-rgb: 255,255,255; --surface-rgb: 255,255,255; --surface2-rgb: 240,240,240;
+  --shadow-rgb: 0,0,0; --accent-rgb: 26,63,168; --accent-dark-rgb: 26,63,168; --accent-hover-rgb: 11,42,128; --accent-soft-rgb: 11,42,128;
+  --ok-rgb: 0,107,45; --bad-rgb: 176,0,32; --warn-rgb: 122,74,0; --info-rgb: 10,79,168; --teal-rgb: 0,89,79;
+  --orange-rgb: 154,61,0; --pink-rgb: 163,0,90;
+}
+
+/* ── Cream: dyslexia; a soft background and dark grey text cut glare ── */
+html[data-theme="cream"] {
+  --purple: #5b3d99; --purple-light: #4a2f85; --accent-hover: #3d2570; --accent-soft: #4a2f85; --on-accent: #fff;
+  --purple-pale: rgba(91,61,153,0.1); --purple-border: rgba(91,61,153,0.35);
+  --bg: #f7efdc; --surface: #fdf8ec; --surface2: #f1e6cc; --surface3: #ebdfc2;
+  --text: #2b2926; --heading: #1c1a17; --muted: #5c554a;
+  --green: #2e6b30; --red: #b3261e; --amber: #7d5300; --teal: #1f6b5f; --info: #1f58a0; --info-soft: #1f58a0;
+  --pink: #9c2a68; --pink-soft: #9c2a68; --orange: #8f4300; --media-bg: #000; --bg-image-opacity: 0;
+  --ink-rgb: 43,41,38; --text-rgb: 43,41,38; --bg-rgb: 247,239,220; --surface-rgb: 253,248,236; --surface2-rgb: 241,230,204;
+  --shadow-rgb: 90,70,40; --accent-rgb: 91,61,153; --accent-dark-rgb: 91,61,153; --accent-hover-rgb: 74,47,133; --accent-soft-rgb: 74,47,133;
+  --ok-rgb: 46,107,48; --bad-rgb: 179,38,30; --warn-rgb: 125,83,0; --info-rgb: 31,88,160; --teal-rgb: 31,107,95;
+  --orange-rgb: 143,67,0; --pink-rgb: 156,42,104;
+}
+
+/* ── Soft blue: visual stress (sometimes called Irlen or Meares-Irlen) ── */
+html[data-theme="blue"] {
+  --purple: #2f5597; --purple-light: #24467f; --accent-hover: #1b3866; --accent-soft: #24467f; --on-accent: #fff;
+  --purple-pale: rgba(47,85,151,0.1); --purple-border: rgba(47,85,151,0.35);
+  --bg: #dde9f5; --surface: #eef4fa; --surface2: #d3e2f1; --surface3: #c8daec;
+  --text: #1d2733; --heading: #121a24; --muted: #46566a;
+  --green: #22663a; --red: #b02a2a; --amber: #7a5100; --teal: #16655c; --info: #24467f; --info-soft: #24467f;
+  --pink: #8f2a66; --pink-soft: #8f2a66; --orange: #8a4100; --media-bg: #000; --bg-image-opacity: 0;
+  --ink-rgb: 29,39,51; --text-rgb: 29,39,51; --bg-rgb: 221,233,245; --surface-rgb: 238,244,250; --surface2-rgb: 211,226,241;
+  --shadow-rgb: 30,50,80; --accent-rgb: 47,85,151; --accent-dark-rgb: 47,85,151; --accent-hover-rgb: 36,70,127; --accent-soft-rgb: 36,70,127;
+  --ok-rgb: 34,102,58; --bad-rgb: 176,42,42; --warn-rgb: 122,81,0; --info-rgb: 36,70,127; --teal-rgb: 22,101,92;
+  --orange-rgb: 138,65,0; --pink-rgb: 143,42,102;
+}
+
+/* ── Calm: autism, ADHD and sensory sensitivity; muted colours, no background pattern, no movement ── */
+html[data-theme="calm"] {
+  --purple: #4f6a7c; --purple-light: #7d98ab; --accent-hover: #9ab0c0; --accent-soft: #b4c5d1; --on-accent: #fff;
+  --purple-pale: rgba(125,152,171,0.14); --purple-border: rgba(125,152,171,0.35);
+  --bg: #1e2326; --surface: #262c30; --surface2: #2e353a; --surface3: #353d43;
+  --text: #d9ddd6; --heading: #eceee8; --muted: #a3aaa3;
+  --green: #9cc79c; --red: #d9a093; --amber: #d8c48f; --teal: #93c4b8; --info: #9db8d1; --info-soft: #b4c9dc;
+  --pink: #c9a3b8; --pink-soft: #d8bccb; --orange: #d4ad8a; --media-bg: #000; --bg-image-opacity: 0;
+  --ink-rgb: 217,221,214; --text-rgb: 217,221,214; --bg-rgb: 30,35,38; --surface-rgb: 38,44,48; --surface2-rgb: 46,53,58;
+  --accent-rgb: 125,152,171; --accent-dark-rgb: 95,125,145; --accent-hover-rgb: 154,176,192; --accent-soft-rgb: 180,197,209;
+  --ok-rgb: 156,199,156; --bad-rgb: 217,160,147; --warn-rgb: 216,196,143; --info-rgb: 157,184,209; --teal-rgb: 147,196,184;
+  --orange-rgb: 212,173,138; --pink-rgb: 201,163,184;
+}
+
+/* ── Colour-blind safe: blue for right and orange for wrong instead of green and red ── */
+html[data-theme="colourblind"] {
+  --green: #56b4e9; --red: #e69f00; --amber: #f0e442; --teal: #56b4e9; --info: #cc79a7; --info-soft: #e0a6c8;
+  --ok-rgb: 86,180,233; --bad-rgb: 230,159,0; --warn-rgb: 240,228,66; --teal-rgb: 86,180,233; --info-rgb: 204,121,167;
+}
+
+/* Light themes: the background image is hidden, and shadows are softer. */
+html[data-theme="contrast-light"] .bg, html[data-theme="cream"] .bg, html[data-theme="blue"] .bg,
+html[data-theme="contrast-dark"] .bg, html[data-theme="calm"] .bg { display: none; }
+
+/* High contrast: solid borders and underlined links so edges and links don't rely on colour. */
+html[data-theme^="contrast"] .card, html[data-theme^="contrast"] .item, html[data-theme^="contrast"] .step,
+html[data-theme^="contrast"] .btn-secondary, html[data-theme^="contrast"] .filter-btn,
+html[data-theme^="contrast"] .icon-card, html[data-theme^="contrast"] .my-course { border-width: 2px; border-color: var(--text); }
+html[data-theme^="contrast"] a.back-link, html[data-theme^="contrast"] .notes-card a { text-decoration: underline; }
+html[data-theme^="contrast"] .btn-primary { border: 2px solid var(--text); }
+
+/* Clear keyboard focus everywhere. */
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+/* ── Text size ── */
+html[data-text="large"] { font-size: 112.5%; }
+html[data-text="larger"] { font-size: 125%; }
+
+/* ── Easier-to-read font: plain letter shapes, more space between letters, words and lines ── */
+html[data-font="readable"] body,
+html[data-font="readable"] body *:not(.a11y-swatch) {
+  font-family: Verdana, Tahoma, 'Segoe UI', Arial, sans-serif !important;
+  letter-spacing: 0.03em;
+  word-spacing: 0.12em;
+}
+html[data-font="readable"] body p, html[data-font="readable"] body li { line-height: 1.75; }
+
+/* ── Less movement: no animations, sliding or confetti ── */
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after,
+html[data-theme="calm"] *, html[data-theme="calm"] *::before, html[data-theme="calm"] *::after {
+  animation-duration: 0.001s !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.001s !important; scroll-behavior: auto !important;
+}
+html[data-motion="reduce"] .confetti, html[data-theme="calm"] .confetti { display: none !important; }
+
+/* ── The Display button and panel ── */
+.a11y-button {
+  position: fixed; left: 1rem; bottom: 1rem; z-index: 60;
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font: 500 0.8rem 'DM Sans', sans-serif; color: var(--text);
+  padding: 0.55rem 0.95rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--purple-border); background: var(--surface2);
+  box-shadow: 0 6px 20px rgba(var(--shadow-rgb),0.35);
+}
+.a11y-button:hover { border-color: var(--purple-light); color: var(--heading); }
+html.embedded .a11y-button, html.embedded .a11y-panel { display: none; }
+
+.a11y-panel {
+  position: fixed; left: 1rem; bottom: 4rem; z-index: 61;
+  width: min(380px, calc(100vw - 2rem)); max-height: calc(100vh - 6rem); overflow-y: auto;
+  padding: 1.1rem 1.2rem 1.2rem; border-radius: 16px;
+  border: 1px solid var(--purple-border); background: var(--surface); color: var(--text);
+  box-shadow: 0 12px 40px rgba(var(--shadow-rgb),0.5);
+}
+.a11y-panel[hidden] { display: none; }
+.a11y-panel h2 { font-family: 'Fraunces', serif; font-size: 1.15rem; color: var(--heading); margin-bottom: 0.2rem; }
+.a11y-panel .a11y-intro { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.8rem; }
+.a11y-label { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0.9rem 0 0.4rem; }
+.a11y-themes { display: grid; gap: 6px; }
+.a11y-theme {
+  display: flex; align-items: center; gap: 0.7rem; width: 100%; text-align: left; cursor: pointer;
+  font: inherit; color: var(--text); padding: 0.5rem 0.6rem; border-radius: 10px;
+  border: 1px solid var(--purple-border); background: var(--surface2);
+}
+.a11y-theme:hover { border-color: var(--purple-light); }
+.a11y-theme[aria-pressed="true"] { border: 2px solid var(--purple-light); background: var(--purple-pale); }
+.a11y-theme b { display: block; font-size: 0.85rem; color: var(--heading); font-weight: 500; }
+.a11y-theme small { display: block; font-size: 0.72rem; color: var(--muted); }
+.a11y-swatch { flex: none; display: inline-flex; width: 46px; height: 28px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(var(--ink-rgb),0.3); font: 700 0.8rem Arial, sans-serif; }
+.a11y-swatch span { flex: 1; display: flex; align-items: center; justify-content: center; }
+.a11y-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.a11y-choice {
+  font: inherit; font-size: 0.8rem; cursor: pointer; color: var(--text);
+  padding: 0.4rem 0.8rem; border-radius: 999px; border: 1px solid var(--purple-border); background: var(--surface2);
+}
+.a11y-choice[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: var(--on-accent); }
+.a11y-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 1rem; }

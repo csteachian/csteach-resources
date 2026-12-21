@@ -5,19 +5,51 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
+  /* Colours. Every page's CSS uses these, so a colour theme (assets/css/a11y.css) only
+     has to change them. The *-rgb versions are for see-through colours: rgba(var(--accent-rgb), 0.3). */
   --purple: #6c3fc5;
   --purple-light: #8b5cf6;
   --purple-pale: rgba(139,92,246,0.15);
   --purple-border: rgba(139,92,246,0.35);
+  --accent-hover: #a78bfa;
+  --accent-soft: #c4b5fd;
+  --on-accent: #fff;
   --bg: #0d0a2e;
   --surface: #13103d;
   --surface2: #1a1650;
+  --surface3: #1e1a5a;
   --text: #e8e9f0;
+  --heading: #fff;
   --muted: rgba(255,255,255,0.5);
   --green: #4ade80;
   --red: #f87171;
   --amber: #fbbf24;
   --teal: #34d399;
+  --info: #60a5fa;
+  --info-soft: #93c5fd;
+  --pink: #f472b6;
+  --pink-soft: #f9a8d4;
+  --orange: #fb923c;
+  --media-bg: #000;
+  --bg-image-opacity: 0.2;
+
+  --ink-rgb: 255,255,255;
+  --text-rgb: 232,233,240;
+  --bg-rgb: 13,10,46;
+  --surface-rgb: 19,16,61;
+  --surface2-rgb: 26,22,80;
+  --shadow-rgb: 0,0,0;
+  --accent-rgb: 139,92,246;
+  --accent-dark-rgb: 108,63,197;
+  --accent-hover-rgb: 167,139,250;
+  --accent-soft-rgb: 196,181,253;
+  --ok-rgb: 74,222,128;
+  --bad-rgb: 248,113,113;
+  --warn-rgb: 251,191,36;
+  --info-rgb: 96,165,250;
+  --teal-rgb: 52,211,153;
+  --orange-rgb: 251,146,60;
+  --pink-rgb: 244,114,182;
 }
 
 html, body { min-height: 100vh; }
@@ -36,7 +68,7 @@ body {
   position: fixed;
   inset: 0;
   background: url('../images/csteachbackground.jpg') center/cover no-repeat;
-  opacity: 0.2;
+  opacity: var(--bg-image-opacity);
   z-index: 0;
   pointer-events: none;
 }
@@ -66,7 +98,7 @@ body {
   gap: 6px;
   transition: color 0.2s;
 }
-.back-link:hover { color: #fff; }
+.back-link:hover { color: var(--heading); }
 
 .nav-title {
   font-size: 0.75rem;
@@ -80,7 +112,7 @@ h1 {
   font-family: 'Fraunces', serif;
   font-size: clamp(1.6rem, 4vw, 2.2rem);
   font-weight: 600;
-  color: #fff;
+  color: var(--heading);
   margin-bottom: 0.4rem;
 }
 
@@ -103,7 +135,7 @@ h1 {
 }
 
 .score-label { font-size: 0.75rem; color: var(--muted); margin-bottom: 2px; }
-.score-value { font-family: 'DM Mono', monospace; font-size: 1.4rem; color: #c4b5fd; }
+.score-value { font-family: 'DM Mono', monospace; font-size: 1.4rem; color: var(--accent-soft); }
 .q-counter { font-size: 0.75rem; color: var(--muted); text-align: right; }
 .q-counter span { display: block; font-family: 'DM Mono', monospace; font-size: 1.1rem; color: var(--text); }
 
@@ -141,17 +173,17 @@ h1 {
 
 .bit-input:focus {
   border-color: var(--purple-light);
-  background: #1e1a5a;
+  background: var(--surface3);
 }
 
 .bit-input.correct {
-  background: rgba(74, 222, 128, 0.15);
+  background: rgba(var(--ok-rgb),0.15);
   border-color: var(--green);
   color: var(--green);
 }
 
 .bit-input.incorrect {
-  background: rgba(248, 113, 113, 0.15);
+  background: rgba(var(--bad-rgb),0.15);
   border-color: var(--red);
   color: var(--red);
 }
@@ -178,7 +210,7 @@ h1 {
 
 .btn:active { transform: scale(0.97); }
 
-.btn-primary { background: var(--purple); color: #fff; }
+.btn-primary { background: var(--purple); color: var(--on-accent); }
 .btn-primary:hover { background: var(--purple-light); }
 
 .btn-secondary {
@@ -186,12 +218,12 @@ h1 {
   color: var(--muted);
   border: 1px solid var(--purple-border);
 }
-.btn-secondary:hover { color: #fff; border-color: var(--purple-light); }
+.btn-secondary:hover { color: var(--heading); border-color: var(--purple-light); }
 
 .btn-success {
-  background: rgba(74,222,128,0.15);
+  background: rgba(var(--ok-rgb),0.15);
   color: var(--green);
-  border: 1px solid rgba(74,222,128,0.3);
+  border: 1px solid rgba(var(--ok-rgb),0.3);
 }
 
 #btnCheck { display: block; }
@@ -206,8 +238,8 @@ h1 {
   display: none;
 }
 .feedback-msg.show { display: block; }
-.feedback-msg.ok  { background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.3); color: var(--green); }
-.feedback-msg.bad { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--red); }
+.feedback-msg.ok  { background: rgba(var(--ok-rgb),0.1); border: 1px solid rgba(var(--ok-rgb),0.3); color: var(--green); }
+.feedback-msg.bad { background: rgba(var(--bad-rgb),0.1); border: 1px solid rgba(var(--bad-rgb),0.3); color: var(--red); }
 
 /* ── Final screen ── */
 .final {
@@ -229,8 +261,8 @@ h1 {
 
 /* ── Load error ── */
 .load-error {
-  background: rgba(248,113,113,0.1);
-  border: 1px solid rgba(248,113,113,0.3);
+  background: rgba(var(--bad-rgb),0.1);
+  border: 1px solid rgba(var(--bad-rgb),0.3);
   color: var(--red);
   border-radius: 8px;
   padding: 0.75rem 1rem;
