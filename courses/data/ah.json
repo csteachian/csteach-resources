@@ -1,0 +1,407 @@
+{
+  "_note": "Course content for courses/course.html?c=ah. Item types: notes, slides, video, quiz, practice, sheet, link. See courses/README.md.",
+  "id": "ah",
+  "title": "Advanced Higher Computing Science",
+  "code": "C816 77",
+  "units": [
+    {
+      "id": "home",
+      "title": "Home",
+      "emoji": "🏠",
+      "intro": "The course site for Advanced Higher Computing Science. Choose a unit above to see its slides, videos and worksheets.",
+      "sections": [
+        {
+          "title": "Getting started",
+          "objectives": [
+            "Find the course files and documents you will use throughout Advanced Higher."
+          ],
+          "items": [
+            {
+              "type": "link",
+              "title": "Useful documents (Google Drive)",
+              "url": "https://drive.google.com/drive/folders/1gLJwBlApo3vkHigdY9l9JjvpuvEtZdkt"
+            },
+            {
+              "type": "link",
+              "title": "Course files on GitHub",
+              "url": "https://github.com/stars/csteachian/lists/ah-computing-science"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "analysis",
+      "title": "Analysis",
+      "emoji": "🔍",
+      "intro": "Analysis for every area of the course: software, databases and web.",
+      "sections": [
+        {
+          "title": "Analysis",
+          "objectives": [
+            "Describe the purpose, scope, boundaries and constraints of a problem.",
+            "Use UML use case diagrams to show end-user and functional requirements."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 201 - UML Use Case Diagrams",
+              "slides": "1yMM-NjW1ClvIyWpPhsZlk0zYtSyN37mo1_4KsoQI9HY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sdd",
+      "title": "Software",
+      "emoji": "🐍",
+      "intro": "Software design and development: data structures, standard algorithms, testing and evaluation.",
+      "sections": [
+        {
+          "title": "Data structures",
+          "objectives": [
+            "Describe, use and implement 1D arrays of records and classes (object-oriented programming).",
+            "Describe, use and implement 2D arrays and linked lists."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "AH SD 1.1 Data Structures 1 - 1D Array of Records, OOP Class",
+              "slides": "1ZRt-_bHtYOujeJfehgwXfgYLMLg4YRJybwYaSZ8lNsY"
+            },
+            {
+              "type": "link",
+              "title": "Recap video (Loom)",
+              "url": "https://www.loom.com/share/d75600af284b4f039e8765d6119d3327"
+            },
+            {
+              "type": "slides",
+              "title": "AH SD 1.1 Data Structures 2 - 2D Arrays, Linked List",
+              "slides": "1Y79wUsX9vqVEBpTCGggc4LJKNuu-NlkjD3BgJLM4e2g"
+            },
+            {
+              "type": "sheet",
+              "title": "Data Structures exam-style questions",
+              "url": "https://drive.google.com/open?id=1tPhN50khpVAUPDWKg-UH_IEqC-suZ4PSbcMcIDZ9r8M"
+            }
+          ]
+        },
+        {
+          "title": "Standard algorithms",
+          "objectives": [
+            "Describe, trace and implement a binary search."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "AH SD 3 Standard Algorithms - Binary Search",
+              "slides": "1zg7Q9_IoU1DYWumadQFiqSRC2rV59Nyh7I6HLmLRpCo"
+            },
+            {
+              "type": "link",
+              "title": "Binary search video (Loom)",
+              "url": "https://loom.com/share/cb414bad7da941af9703b6d7f3932cba"
+            },
+            {
+              "type": "sheet",
+              "title": "Binary Search exam-style questions",
+              "url": "https://drive.google.com/open?id=1TYF3lcAz_0otuEoeYL5cKtow5BTGYNJTcQb2OkLP84s"
+            },
+            {
+              "type": "practice",
+              "title": "Interactive revision (Pseudocode to Python and more)",
+              "url": "https://isimpsonmr.pythonanywhere.com/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dbdd",
+      "title": "Databases",
+      "emoji": "🗄️",
+      "intro": "Database design and development: entity-relationship diagrams, data dictionaries, SQL implementation, testing and evaluation.",
+      "sections": [
+        {
+          "title": "Design",
+          "objectives": [
+            "Draw entity-relationship diagrams with three or more entities, showing strong and weak entities, attributes, relationship participation and cardinality.",
+            "Use surrogate keys where needed.",
+            "Create a data dictionary with entities, attributes, keys, data types, sizes and validation."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "AH DBDD 1 ERD - Strong and Weak Entities",
+              "slides": "1flnKywAKpyFNfKVrqzktiUa9RVtW2PQkY7dglV51D1Y"
+            },
+            {
+              "type": "slides",
+              "title": "AH DBDD 2 Relationship Participation",
+              "slides": "1K1NGGtNUfFdiznsIHPO7L56nw9QJIq3gpFIF9iCmkoY"
+            },
+            {
+              "type": "slides",
+              "title": "DBDD 304 - Data Dictionary",
+              "slides": "19kz86nzHrZ2Pm97Y7-KJIGbAAVVkok54gtzbOcJgPBc"
+            },
+            {
+              "type": "slides",
+              "title": "AH DD 107 - Query Design for Projects",
+              "slides": "1pow3xqKb6ElNfAqzT7hKHasrXvaRgN1Vz1WZ1Hpg3Ak"
+            }
+          ]
+        },
+        {
+          "title": "Implementation: SQL",
+          "objectives": [
+            "Implement a database with CREATE and DROP, including constraints and auto increment.",
+            "Use HAVING, subqueries in a WHERE clause, and the logical operators IN, NOT, BETWEEN, ANY and EXISTS."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "DBDD 309 - SQL DROP",
+              "slides": "1ZNNsgPEx1GndyG6SSA0UzjrrITb06jSKgh58UQeq5vY"
+            },
+            {
+              "type": "slides",
+              "title": "AH DD 307 - SQL HAVING",
+              "slides": "1XTOds-oz-oVvHeyP8SgD3sxnWgVR6uF_e4-LDxtSZCc"
+            },
+            {
+              "type": "slides",
+              "title": "AH DD 305 - Subqueries",
+              "slides": "13uFoDVEnAke0b2Md95Bqd98PVNRbgHvfEh32DDfuq20"
+            },
+            {
+              "type": "slides",
+              "title": "AH DD 306 - Logical Operators",
+              "slides": "1irjetWqmWMbyVc4UFitss8Ows7U5JCDfcIfCvqSs6wo"
+            }
+          ]
+        },
+        {
+          "title": "Testing and evaluation",
+          "objectives": [
+            "Describe integrative, usability, final and end-user testing of a database.",
+            "Evaluate a database for fitness for purpose, maintainability, robustness and accuracy of output."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "DBDD 308 - Testing",
+              "slides": "1_rq-7wtMKQw9-lP0rfJUZ5cULoBedn85CO5auUauawg"
+            },
+            {
+              "type": "slides",
+              "title": "DBDD 309b - Evaluation",
+              "slides": "1ZyUyfgyVCr-86V8ylvP2WVXkjGRYB-2leuMIkwBxp6Y"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wdd",
+      "title": "Web Design",
+      "emoji": "🌐",
+      "intro": "Web design and development: wireframes and prototypes, responsive CSS, HTML forms and server-side PHP with a database.",
+      "sections": [
+        {
+          "title": "Design",
+          "objectives": [
+            "Create wireframe designs and a low-fidelity prototype from them.",
+            "Read and implement server-side process designs written as structure diagrams or pseudocode."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "1302 - Higher Recap: User Interface Design",
+              "slides": "1aiXEaE58q6497TJWtpjs8CGjRDjpuch38qAF_p5N7jE"
+            }
+          ]
+        },
+        {
+          "title": "Implementation: CSS and HTML",
+          "objectives": [
+            "Make responsive pages with CSS media queries.",
+            "Use the HTML form elements FORM, INPUT, SELECT, TEXTAREA and TABLE."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "AH Web Development - CSS Media Query",
+              "slides": "1iuwLOaKJyKrVVMtTYXSdfcBAV4OLMHNCKIZ9X0bkwHY"
+            },
+            {
+              "type": "slides",
+              "title": "AH Web Development - HTML",
+              "slides": "1CQuCN1hfPF3QvvT2dXJetquLW2blThN4ZByP1dTkp48"
+            }
+          ]
+        },
+        {
+          "title": "Implementation: PHP",
+          "objectives": [
+            "Assign form data to server-side variables.",
+            "Open and close a database connection, run SQL queries and format the results.",
+            "Use assignment, repetition, selection and sessions in PHP."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "WDD 408 - PHP Variables",
+              "slides": "1eC6rj6n-dSd7mazhB0xC_QZsdNABvNxxFPTjl-e70M4"
+            },
+            {
+              "type": "slides",
+              "title": "AH Web Development - Connecting to a DB using PHP",
+              "slides": "1XyT0pU2d5lKQxxApugmzASjYhWRXGp5dfI17QKmsE48"
+            },
+            {
+              "type": "slides",
+              "title": "AH Web Development - Accessing results of a DB query",
+              "slides": "1Oh7BF12qvGyQVJGGnzvzkh4gAmp0Qqk_RxwfsfA8_p0"
+            }
+          ]
+        },
+        {
+          "title": "Testing and evaluation",
+          "objectives": [
+            "Describe integrative, usability, final and end-user testing of a website.",
+            "Evaluate a website for fitness for purpose, maintainability, robustness and usability."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "WDD 409 - Evaluation",
+              "slides": "1bcFy97LDma1QAPQeNUwQ7QxXTiwHJl58CrIt9BM97MQ"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "testing",
+      "title": "Testing",
+      "emoji": "🧪",
+      "intro": "Testing for every area of the course.",
+      "sections": [
+        {
+          "title": "Testing",
+          "objectives": [
+            "Plan and carry out usability testing with personas, test cases and scenarios."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "AH Persona Testing",
+              "slides": "1OkaMU9EZpYutMUV-blv3fjIGtk-FILL52XCDyOFGnZU"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "project",
+      "title": "Project",
+      "emoji": "📁",
+      "intro": "The Advanced Higher project: scope, boundaries and constraints, then functional and end-user requirements.",
+      "sections": [
+        {
+          "title": "Starting your project",
+          "objectives": [
+            "Describe the scope, boundaries and constraints of your project.",
+            "Write functional and end-user requirements."
+          ],
+          "items": [
+            {
+              "type": "link",
+              "title": "SQA project workbook",
+              "url": "https://www.sqa.org.uk/sqa/files_ccc/AH-computing-science-project-workbook-1.pdf"
+            },
+            {
+              "type": "sheet",
+              "title": "Functional and end-user requirements template",
+              "url": "https://drive.google.com/open?id=1JrPG_7FQJVsGX_UHqOawq1HZbXP_7g9jsxY5uikRzTw"
+            },
+            {
+              "type": "video",
+              "title": "Project video",
+              "youtube": "X1Jf0qU91pU"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "revision",
+      "title": "Revision",
+      "emoji": "📚",
+      "intro": "Revision videos, practice and useful websites.",
+      "sections": [
+        {
+          "title": "Videos and practice",
+          "objectives": [
+            "Revise the whole course with the video playlist and interactive practice."
+          ],
+          "items": [
+            {
+              "type": "video",
+              "title": "Video playlist for this course",
+              "youtube": "uaezruqY5zU"
+            },
+            {
+              "type": "practice",
+              "title": "Interactive revision (Pseudocode to Python and more)",
+              "url": "https://isimpsonmr.pythonanywhere.com/"
+            }
+          ]
+        },
+        {
+          "title": "Useful revision websites",
+          "objectives": [],
+          "items": [
+            {
+              "type": "link",
+              "title": "Achieve (Hashtag Learning)",
+              "url": "https://achieve.hashtag-learning.co.uk/"
+            },
+            {
+              "type": "link",
+              "title": "SQA Computing Science",
+              "url": "https://www.sqa.org.uk/sqa/48508.html"
+            },
+            {
+              "type": "link",
+              "title": "SQA past papers",
+              "url": "https://www.sqa.org.uk/pastpapers/findpastpaper.htm"
+            },
+            {
+              "type": "link",
+              "title": "RGC AH Computing Science revision site",
+              "url": "https://sites.google.com/rgc.aberdeen.sch.uk/rgcahcomputingrevision/home"
+            },
+            {
+              "type": "link",
+              "title": "SQA Understanding Standards (AH)",
+              "url": "https://www.understandingstandards.org.uk/Subjects/ComputingScience/advanced"
+            },
+            {
+              "type": "link",
+              "title": "Marr Computing (AH)",
+              "url": "https://marrcomputing.co.uk/AH/index.html"
+            },
+            {
+              "type": "link",
+              "title": "Anki flashcards",
+              "url": "https://apps.ankiweb.net/"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

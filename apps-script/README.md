@@ -25,6 +25,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
+For Advanced Higher (course `ah`) they are `home`, `analysis`, `sdd`, `dbdd`, `wdd`, `testing`, `project` and `revision`.
 `type` is one of `slides`, `video`, `notes`, `quiz`, `practice`, `sheet`, `task` or `link`;
 slides and YouTube links open in the viewer on the page. A `task` can have no link: its
 title is the instruction, e.g. *Write −1000 as a 16-bit two's complement number*.
@@ -90,6 +91,9 @@ The demo shows one of each.
    [`higher-lessons.csv`](higher-lessons.csv) and choose *Replace current sheet*.
    This is every Higher lesson from the course page, with each slide deck starting a new step.
    Edit the steps and order as you like.
+   **Advanced Higher** is in [`ah-lessons.csv`](ah-lessons.csv). If the Lessons tab already
+   has Higher in it, import this one with *Append to current sheet* instead, then delete the
+   extra `course, unit, step…` header row it adds, and choose *CSTeach → Refresh site data now*.
 3. **Give students access.** In **Access**, add a row per student, for example
    `amy@school.org | higher | cs, sdd | Set B`.
 4. **Make a Google sign-in client ID.** Google calls this part the *Google Auth Platform*.
@@ -175,5 +179,6 @@ If you change `courses/data/higher.json`:
 
 ```
 node apps-script/lessons-csv.js courses/data/higher.json > apps-script/higher-lessons.csv
+node apps-script/lessons-csv.js courses/data/ah.json > apps-script/ah-lessons.csv
 node apps-script/test.js
 ```
