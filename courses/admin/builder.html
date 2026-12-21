@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Course builder · CSTeach</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/css/theme.css">
+<link rel="stylesheet" href="../../assets/css/menu.css">
+<link rel="stylesheet" href="../courses.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body data-page="builder">
+
+<div class="bg"></div>
+
+<div class="wrap course admin" id="page">
+  <nav class="nav">
+    <a class="back-link" id="backToDash" href="./">← Teacher dashboard</a>
+    <span class="nav-title">Teachers only</span>
+  </nav>
+
+  <div class="header">
+    <img class="logo" src="../../assets/images/new_csteach_logo.png" alt="csteach.uk">
+    <div class="header-text">
+      <p class="eyebrow">Course builder</p>
+      <h1>Build a course</h1>
+      <p>Units, steps, lessons and check questions. Saving writes them to the Lessons and Checks tabs of the course sheet.</p>
+    </div>
+  </div>
+
+  <div class="card loading" id="loading" role="status" aria-live="polite" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loadingText">Loading…</p>
+    <p class="loading-hint">This can take a few seconds.</p>
+  </div>
+
+  <div class="card sign-in" id="signIn" hidden>
+    <h2>Administrators only</h2>
+    <p class="subtitle">Sign in with a Google account listed in the Admins tab of the course sheet.</p>
+    <div id="googleButton"></div>
+    <p class="no-items" id="notSetUp" hidden>Sign-in has not been set up for this site yet.</p>
+    <p class="sign-in-msg" id="signInMsg"></p>
+    <button class="btn btn-secondary" id="demoButton" type="button">Try the demo</button>
+  </div>
+
+  <div id="builder" hidden>
+    <div class="who-bar">
+      <span id="who"></span>
+      <span><button class="btn btn-secondary" id="signOut" type="button">Sign out</button></span>
+    </div>
+    <p class="demo-banner" id="demoBanner" hidden>Demo: saving keeps the course in this browser only. The real builder saves to your course sheet.</p>
+
+    <div class="card b-top">
+      <div class="b-pick">
+        <label>Course
+          <select class="admin-select" id="coursePick" aria-label="Course"></select>
+        </label>
+        <label id="newIdBox" hidden>New course id
+          <input class="check-input" id="newId" placeholder="e.g. games-club" spellcheck="false">
+        </label>
+        <button class="btn btn-secondary" id="openCourse" type="button">Open</button>
+        <label>Start from
+          <select class="admin-select" id="fromFile" aria-label="Start from a course file"></select>
+        </label>
+      </div>
+      <p class="b-hint">Students' progress is saved against each unit id, step number and item title. Changing those for a course students have started will reset their ticks for that item or step.</p>
+    </div>
+
+    <div id="editor"></div>
+
+    <div class="b-savebar" id="saveBar" hidden>
+      <span id="saveState">No changes</span>
+      <a class="btn btn-secondary" id="preview" target="_blank" rel="noopener">Preview lessons ↗</a>
+      <button class="btn btn-secondary" id="reload" type="button">Reload</button>
+      <button class="btn btn-primary" id="save" type="button">Save to sheet</button>
+    </div>
+  </div>
+
+  <div class="footer">© 2026 I Simpson</div>
+</div>
+
+<script src="../../assets/js/common.js"></script>
+<script src="../vle-rules.js"></script>
+<script src="../courses.js"></script>
+<script src="builder.js"></script>
+</body>
+</html>

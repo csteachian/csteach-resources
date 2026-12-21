@@ -123,9 +123,26 @@ function setupViewer() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeViewer(); });
 }
 
+/**
+ * The teacher dashboard link on the hub is only shown in a browser where an administrator
+ * has opened the dashboard (courses/admin/), and only while the same Google account is the
+ * one signed in. This only hides the link: the course sheet refuses anyone not in Admins.
+ */
+function showAdminLink() {
+  const link = document.getElementById('adminLink');
+  const admin = localStorage.getItem('csteach-admin');
+  const token = localStorage.getItem('csteach-id-token');
+  if (!link || !admin || !token) return;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    link.hidden = String(payload.email || '').toLowerCase() !== admin.toLowerCase();
+  } catch (err) { /* not a valid token */ }
+}
+
 /* ── Hub: courses/index.html ── */
 async function initHub() {
   const page = document.getElementById('page');
+  showAdminLink();
   const list = document.getElementById('hub');
   let data;
   try { data = await loadJSON('data/courses.json'); }

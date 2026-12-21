@@ -1,4 +1,5 @@
-// Admin dashboard: courses/admin.html
+// Admin dashboard: courses/admin/ (index.html). Not linked for students: the course hub
+// only shows a link to it once this browser has signed in here as an administrator.
 // Teachers sign in with Google. The Apps Script only sends the data back if their email
 // is in the Admins tab of the course sheet, so nothing is visible to anyone else.
 // Add ?demo to the address (or press "Try the demo") to see it with made-up students.
@@ -6,6 +7,7 @@
 (async function () {
   const page = document.getElementById('page');
   const TOKEN_KEY = 'csteach-id-token'; // shared with the student page, so one sign-in works for both
+  const ADMIN_KEY = 'csteach-admin';    // the email that last opened this dashboard as an administrator
 
   const signInBox = document.getElementById('signIn');
   const loadingBox = document.getElementById('loading');
@@ -17,8 +19,8 @@
 
   let config, hub;
   try {
-    config = await loadJSON('data/vle-config.json');
-    hub = await loadJSON('data/courses.json');
+    config = await loadJSON('../data/vle-config.json');
+    hub = await loadJSON('../data/courses.json');
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
 
   const configured = Boolean(config.scriptUrl && config.clientId);
@@ -34,7 +36,7 @@
     const entry = hub.groups.flatMap(g => g.courses).find(c => c.id === id);
     courseFiles[id] = { title: entry ? entry.title : id, units: [] };
     if (entry && entry.data) {
-      try { courseFiles[id] = await loadJSON(entry.data); } catch (err) { /* names fall back to ids */ }
+      try { courseFiles[id] = await loadJSON('../' + entry.data); } catch (err) { /* names fall back to ids */ }
     }
     return courseFiles[id];
   }
@@ -98,6 +100,7 @@
   document.getElementById('refresh').addEventListener('click', () => load());
   document.getElementById('signOut').addEventListener('click', () => {
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(ADMIN_KEY);
     if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
     demo = false;
     showSignIn('You have signed out.');
@@ -120,7 +123,7 @@
   // Made-up students for the demo, built with the same rules as the real sheet.
   async function demoData() {
     const course = await courseInfo('higher');
-    const lessons = lessonRows(course, new URL('../', location.href).href);
+    const lessons = lessonRows(course, new URL('../../', location.href).href);
     let seed = 7;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const names = ['amy.b', 'ben.c', 'chloe.d', 'daniel.e', 'erin.f', 'finlay.g', 'grace.h', 'harris.i', 'isla.j', 'jack.k', 'katie.l', 'lewis.m'];
@@ -153,6 +156,8 @@
       loadingBox.hidden = true;
       dash.hidden = false;
       document.getElementById('who').textContent = demo ? 'Demo teacher' : `Signed in as ${result.email}`;
+      if (!demo) localStorage.setItem(ADMIN_KEY, result.email); // lets the course hub show the dashboard link
+      document.getElementById('builderLink').href = 'builder.html' + (demo ? '?demo' : '');
       document.getElementById('demoBanner').hidden = !demo;
       renderCourses();
       const fromHash = courses.find(c => '#' + c.course === location.hash);
@@ -160,6 +165,7 @@
       else if (courses.length === 1) selectCourse(courses[0].course);
     } catch (err) {
       if (/sign in/i.test(err.message)) localStorage.removeItem(TOKEN_KEY);
+      if (/not an administrator/i.test(err.message)) localStorage.removeItem(ADMIN_KEY);
       showSignIn(err.message);
     }
   }

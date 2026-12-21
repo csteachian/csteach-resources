@@ -1,0 +1,389 @@
+// Course builder: courses/admin/builder.html (administrators only).
+// Loads one course's rows from the Lessons and Checks tabs, lets a teacher edit them as
+// units → steps → items and check questions, and saves them back. The Apps Script checks
+// the teacher is in the Admins tab and that the rows are sensible (cleanCourse in vle-rules.js).
+
+(async function () {
+  const page = document.getElementById('page');
+  const TOKEN_KEY = 'csteach-id-token';
+  const ADMIN_KEY = 'csteach-admin';
+  const DEMO_KEY = 'csteach-demo-builder';
+  const NEW = '__new__';
+
+  const signInBox = document.getElementById('signIn');
+  const loadingBox = document.getElementById('loading');
+  const builderBox = document.getElementById('builder');
+  const editor = document.getElementById('editor');
+  const coursePick = document.getElementById('coursePick');
+  const saveState = document.getElementById('saveState');
+
+  let config, hub;
+  try {
+    config = await loadJSON('../data/vle-config.json');
+    hub = await loadJSON('../data/courses.json');
+  } catch (err) { showLoadError(page, 'courses/data', err); return; }
+  const hubCourses = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []);
+  const configured = Boolean(config.scriptUrl && config.clientId);
+  let demo = params.has('demo');
+
+  // The course being edited: { course, stamp, units: [{ unit, steps: [{ section, items, checks }] }] }
+  let state = null;
+  let courseIds = [];
+  let dirty = false;
+
+  /* ── Sign in ── */
+
+  function getToken() {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return null;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (payload.exp * 1000 > Date.now() + 60000) return token;
+    } catch (err) { /* not a valid token */ }
+    localStorage.removeItem(TOKEN_KEY);
+    return null;
+  }
+
+  function showLoading(text) {
+    signInBox.hidden = true;
+    builderBox.hidden = true;
+    document.getElementById('loadingText').textContent = text;
+    loadingBox.hidden = false;
+  }
+
+  function showSignIn(message) {
+    loadingBox.hidden = true;
+    builderBox.hidden = true;
+    signInBox.hidden = false;
+    document.getElementById('signInMsg').textContent = message || '';
+    document.getElementById('notSetUp').hidden = configured;
+    document.getElementById('googleButton').hidden = !configured;
+    if (configured) startGoogle();
+  }
+
+  let googleReady = false;
+  function startGoogle() {
+    if (googleReady) return;
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => {
+      googleReady = true;
+      window.google.accounts.id.initialize({
+        client_id: config.clientId,
+        callback: response => { localStorage.setItem(TOKEN_KEY, response.credential); demo = false; start(); },
+        auto_select: true
+      });
+      window.google.accounts.id.renderButton(document.getElementById('googleButton'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
+      window.google.accounts.id.prompt();
+    };
+    document.head.appendChild(script);
+  }
+
+  document.getElementById('demoButton').addEventListener('click', () => { demo = true; start(); });
+  document.getElementById('signOut').addEventListener('click', () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(ADMIN_KEY);
+    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
+    demo = false;
+    dirty = false;
+    showSignIn('You have signed out.');
+  });
+
+  /* ── Talking to the sheet (or the demo) ── */
+
+  async function api(body) {
+    if (demo) return demoApi(body);
+    const token = getToken();
+    if (!token) throw new Error('Your sign-in has expired. Please sign in again.');
+    const response = await fetch(config.scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ token }, body))
+    });
+    const result = await response.json();
+    if (!result.ok) throw new Error(result.error || 'Something went wrong.');
+    return result;
+  }
+
+  // The demo keeps a pretend Lessons and Checks tab in this browser, starting with Higher.
+  async function demoApi(body) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    let sheet = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null');
+    if (!sheet) {
+      const higher = await loadJSON('../data/higher.json');
+      sheet = { lessons: lessonRows(higher, new URL('../../', location.href).href), checks: [
+        { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits?', answer: '255', students: '' }] };
+    }
+    const course = norm(body.course);
+    const view = () => {
+      const lessons = sheet.lessons.filter(r => r.course === course);
+      const checks = sheet.checks.filter(r => r.course === course);
+      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], course, lessons, checks, stamp: JSON.stringify([lessons, checks]).length + ':' + lessons.length };
+    };
+    if (body.action === 'builder-save') {
+      const clean = cleanCourse(course, body.lessons, body.checks);
+      if (!clean.ok) throw new Error(clean.error);
+      if (body.stamp !== view().stamp) throw new Error('Someone changed this course since you opened it. Press Reload.');
+      sheet.lessons = sheet.lessons.filter(r => r.course !== course).concat(clean.lessons);
+      sheet.checks = sheet.checks.filter(r => r.course !== course).concat(clean.checks);
+      localStorage.setItem(DEMO_KEY, JSON.stringify(sheet));
+    }
+    return view();
+  }
+
+  /* ── Rows ⇄ units and steps ── */
+
+  function fromRows(lessons, checks) {
+    const units = [];
+    const unitOf = id => {
+      let u = units.find(x => x.unit === id);
+      if (!u) { u = { unit: id, stepNos: [], steps: {} }; units.push(u); }
+      return u;
+    };
+    const stepOf = (u, no) => {
+      if (!u.steps[no]) { u.steps[no] = { section: '', items: [], checks: [] }; u.stepNos.push(no); }
+      return u.steps[no];
+    };
+    lessons.forEach(r => {
+      const st = stepOf(unitOf(norm(r.unit)), Number(r.step) || 1);
+      if (r.section && !st.section) st.section = String(r.section);
+      st.items.push({ type: norm(r.type) || 'link', title: String(r.title || ''), link: String(r.link || ''), kind: kindOf(r) === 'core' ? '' : kindOf(r), students: String(r.students || '') });
+    });
+    checks.forEach(r => {
+      const st = stepOf(unitOf(norm(r.unit)), Number(r.step) || 1);
+      st.checks.push({ question: String(r.question || ''), answer: String(r.answer || ''), students: String(r.students || '') });
+    });
+    return units.map(u => ({ unit: u.unit, steps: u.stepNos.sort((a, b) => a - b).map(no => u.steps[no]) }));
+  }
+
+  function toRows() {
+    const lessons = [], checks = [];
+    state.units.forEach(u => u.steps.forEach((st, i) => {
+      st.items.forEach(item => lessons.push(Object.assign({ unit: u.unit, step: i + 1, section: st.section }, item)));
+      st.checks.forEach(c => checks.push(Object.assign({ unit: u.unit, step: i + 1 }, c)));
+    }));
+    return { lessons, checks };
+  }
+
+  const blankItem = () => ({ type: 'slides', title: '', link: '', kind: '', students: '' });
+  const blankStep = () => ({ section: '', items: [blankItem()], checks: [] });
+
+  /* ── Loading and saving ── */
+
+  async function start() {
+    if (!demo && !getToken()) { showSignIn(); return; }
+    await openCourse(params.get('c') || (state && state.course) || '');
+  }
+
+  async function openCourse(id) {
+    showLoading(id ? `Loading ${id} from the course sheet…` : 'Loading your courses…');
+    try {
+      const result = await api({ action: 'builder-load', course: id });
+      courseIds = result.courses;
+      if (!id && courseIds.length) return openCourse(courseIds[0]);
+      state = { course: result.course, stamp: result.stamp, units: fromRows(result.lessons, result.checks) };
+      if (!state.units.length && state.course) state.units = [{ unit: 'unit-1', steps: [blankStep()] }];
+      setDirty(false);
+      show(result.email);
+    } catch (err) {
+      if (/sign in/i.test(err.message)) localStorage.removeItem(TOKEN_KEY);
+      showSignIn(err.message);
+    }
+  }
+
+  function show(email) {
+    loadingBox.hidden = true;
+    signInBox.hidden = true;
+    builderBox.hidden = false;
+    document.getElementById('who').textContent = demo ? 'Demo teacher' : `Signed in as ${email}`;
+    document.getElementById('demoBanner').hidden = !demo;
+    document.getElementById('backToDash').href = './' + (demo ? '?demo' : '');
+    if (!demo) localStorage.setItem(ADMIN_KEY, email);
+    fillPickers();
+    render();
+  }
+
+  function fillPickers() {
+    coursePick.innerHTML = '';
+    const ids = courseIds.includes(state.course) || !state.course ? courseIds : courseIds.concat(state.course);
+    ids.forEach(id => {
+      const about = hubCourses.find(c => c.id === id);
+      coursePick.appendChild(new Option(about ? `${about.title} (${id})` : id, id, false, id === state.course));
+    });
+    coursePick.appendChild(new Option('➕ New course…', NEW, false, !state.course));
+    document.getElementById('newIdBox').hidden = coursePick.value !== NEW;
+
+    const from = document.getElementById('fromFile');
+    from.innerHTML = '';
+    from.appendChild(new Option('a course file…', ''));
+    hubCourses.filter(c => c.data).forEach(c => from.appendChild(new Option(c.title, c.data)));
+  }
+
+  coursePick.addEventListener('change', () => {
+    document.getElementById('newIdBox').hidden = coursePick.value !== NEW;
+    if (coursePick.value === NEW) document.getElementById('newId').focus();
+  });
+
+  document.getElementById('openCourse').addEventListener('click', () => {
+    if (dirty && !window.confirm('You have unsaved changes. Open another course anyway?')) return;
+    const id = coursePick.value === NEW ? norm(document.getElementById('newId').value).replace(/\s+/g, '-') : coursePick.value;
+    if (!id) { document.getElementById('newId').focus(); return; }
+    openCourse(id);
+  });
+
+  // Fills the editor from a course file in courses/data (for example to put Higher in the sheet).
+  document.getElementById('fromFile').addEventListener('change', async e => {
+    if (!e.target.value || !state) return;
+    const file = await loadJSON('../' + e.target.value);
+    const rows = lessonRows(file, new URL('../../', location.href).href);
+    state.units = fromRows(rows, []);
+    e.target.value = '';
+    setDirty(true);
+    render();
+  });
+
+  document.getElementById('reload').addEventListener('click', () => {
+    if (dirty && !window.confirm('Throw away your unsaved changes?')) return;
+    openCourse(state.course);
+  });
+
+  document.getElementById('save').addEventListener('click', async () => {
+    const button = document.getElementById('save');
+    const rows = toRows();
+    const clean = cleanCourse(state.course, rows.lessons, rows.checks);
+    if (!clean.ok) { saveState.textContent = clean.error; saveState.className = 'bad'; return; }
+    button.disabled = true;
+    saveState.textContent = 'Saving to the course sheet…';
+    saveState.className = '';
+    try {
+      const result = await api(Object.assign({ action: 'builder-save', course: state.course, stamp: state.stamp }, rows));
+      courseIds = result.courses;
+      state = { course: result.course, stamp: result.stamp, units: fromRows(result.lessons, result.checks) };
+      setDirty(false);
+      saveState.textContent = `Saved ${result.lessons.length} item${result.lessons.length === 1 ? '' : 's'} and ${result.checks.length} check question${result.checks.length === 1 ? '' : 's'}. Students see them on their next click.`;
+      saveState.className = 'good';
+      fillPickers();
+      render();
+    } catch (err) {
+      saveState.textContent = err.message;
+      saveState.className = 'bad';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  function setDirty(on) {
+    dirty = on;
+    saveState.textContent = on ? 'Unsaved changes' : 'No changes';
+    saveState.className = on ? 'warn' : '';
+  }
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ── Editor ── */
+
+  function input(value, placeholder, onChange, cls) {
+    const box = el('input', 'check-input ' + (cls || ''));
+    box.value = value;
+    box.placeholder = placeholder;
+    box.setAttribute('aria-label', placeholder);
+    box.addEventListener('input', () => { onChange(box.value); setDirty(true); });
+    return box;
+  }
+
+  function select(options, value, label, onChange) {
+    const box = el('select', 'admin-select');
+    box.setAttribute('aria-label', label);
+    options.forEach(([v, text]) => box.appendChild(new Option(text, v, false, v === value)));
+    box.addEventListener('change', () => { onChange(box.value); setDirty(true); });
+    return box;
+  }
+
+  // Small ↑ ↓ ✕ buttons that move or remove entry i of list, then redraw.
+  function tools(list, i, what) {
+    const box = el('span', 'b-tools');
+    const btn = (text, title, fn, disabled) => {
+      const b = el('button', 'b-tool', text);
+      b.type = 'button';
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.disabled = Boolean(disabled);
+      b.addEventListener('click', () => { fn(); setDirty(true); render(); });
+      box.appendChild(b);
+    };
+    btn('↑', `Move ${what} up`, () => list.splice(i - 1, 0, list.splice(i, 1)[0]), i === 0);
+    btn('↓', `Move ${what} down`, () => list.splice(i + 1, 0, list.splice(i, 1)[0]), i === list.length - 1);
+    btn('✕', `Remove ${what}`, () => list.splice(i, 1));
+    return box;
+  }
+
+  function addButton(text, fn) {
+    const b = el('button', 'btn btn-secondary b-add', text);
+    b.type = 'button';
+    b.addEventListener('click', () => { fn(); setDirty(true); render(); });
+    return b;
+  }
+
+  const TYPE_OPTIONS = ITEM_TYPES.map(t => [t, (TYPES[t] ? TYPES[t].icon + ' ' + TYPES[t].label : t)]);
+  const KIND_OPTIONS = [['', 'Main lesson'], ['support', 'Support'], ['extension', 'Extension']];
+
+  function render() {
+    editor.innerHTML = '';
+    document.getElementById('saveBar').hidden = !state || !state.course;
+    if (!state || !state.course) {
+      editor.appendChild(el('p', 'no-items', 'Choose a course, or ➕ New course and type an id, then press Open.'));
+      return;
+    }
+    document.getElementById('preview').href = `../learn.html?c=${encodeURIComponent(state.course)}`;
+    const about = hubCourses.find(c => c.id === state.course);
+    const head = el('div', 'unit-head');
+    head.append(el('h2', null, about ? about.title : state.course), el('p', null, `Course id ${state.course} · ${state.units.length} unit${state.units.length === 1 ? '' : 's'}`));
+    editor.appendChild(head);
+
+    state.units.forEach((u, ui) => {
+      const unit = el('div', 'card b-unit');
+      const sum = el('div', 'b-unit-head');
+      sum.append(el('span', 'b-label', 'Unit'), input(u.unit, 'unit id, e.g. cs', v => { u.unit = v; }, 'b-unit-id'),
+        el('span', 'b-count', `${u.steps.length} step${u.steps.length === 1 ? '' : 's'}`), tools(state.units, ui, 'unit'));
+      unit.appendChild(sum);
+
+      u.steps.forEach((st, si) => {
+        const step = el('div', 'b-step');
+        const top = el('div', 'b-step-head');
+        top.append(el('span', 'b-step-no', `Step ${si + 1}`), input(st.section, 'Section title, e.g. Data Representation', v => { st.section = v; }, 'b-grow'), tools(u.steps, si, 'step'));
+        step.appendChild(top);
+
+        st.items.forEach((item, ii) => {
+          const row = el('div', 'b-row');
+          row.append(
+            select(TYPE_OPTIONS, item.type, 'Type', v => { item.type = v; }),
+            input(item.title, 'Title', v => { item.title = v; }, 'b-grow'),
+            input(item.link, item.type === 'task' ? 'Link (optional for a task)' : 'https://…', v => { item.link = v; }, 'b-grow b-link'),
+            select(KIND_OPTIONS, item.kind, 'Kind', v => { item.kind = v; }),
+            input(item.students, 'Only for (blank = everyone)', v => { item.students = v; }, 'b-students'),
+            tools(st.items, ii, 'item'));
+          step.appendChild(row);
+        });
+        step.appendChild(addButton('+ Item', () => st.items.push(blankItem())));
+
+        if (st.checks.length) step.appendChild(el('div', 'b-sub', 'Check questions (students must answer before finishing the step)'));
+        st.checks.forEach((c, ci) => {
+          const row = el('div', 'b-row b-check');
+          row.append(
+            input(c.question, 'Question', v => { c.question = v; }, 'b-grow'),
+            input(c.answer, 'Answer (| between accepted answers)', v => { c.answer = v; }, 'b-answer'),
+            input(c.students, 'Only for (blank = everyone)', v => { c.students = v; }, 'b-students'),
+            tools(st.checks, ci, 'question'));
+          step.appendChild(row);
+        });
+        step.appendChild(addButton('+ Check question', () => st.checks.push({ question: '', answer: '', students: '' })));
+        unit.appendChild(step);
+      });
+      unit.appendChild(addButton('+ Step', () => u.steps.push(blankStep())));
+      editor.appendChild(unit);
+    });
+    editor.appendChild(addButton('+ Unit', () => state.units.push({ unit: `unit-${state.units.length + 1}`, steps: [blankStep()] })));
+  }
+
+  start();
+})();

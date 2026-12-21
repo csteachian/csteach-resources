@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -156,6 +156,22 @@ assert.ok(!fixed.includes('AH-AAAA-AAAA'), 'skips a code that already exists');
 const mine = myCourses('amy@school.org', data);
 assert.deepStrictEqual(mine.map(c => c.course), ['higher']);
 assert.strictEqual(mine[0].done, 2);
+
+// Course builder
+let built = cleanCourse('Games-Club', [
+  { unit: 'Intro Unit', step: 1, section: ' Start ', type: 'Slides', title: ' Welcome ', link: 'https://docs.google.com/x' },
+  { unit: 'intro-unit', step: 2, type: 'task', title: 'Plan a game', link: '' },
+  { unit: 'intro-unit', step: 2, type: 'weird', title: 'More', link: 'https://e.org', kind: 'Extension', students: 'Set A' }
+], [{ unit: 'intro-unit', step: 2, question: 'Q?', answer: 'a|b' }, { unit: 'intro-unit', step: 1, question: '', answer: '' }]);
+assert.ok(built.ok, built.error);
+assert.deepStrictEqual(built.lessons[0], { course: 'games-club', unit: 'intro-unit', step: 1, section: 'Start', type: 'slides', title: 'Welcome', link: 'https://docs.google.com/x', kind: '', students: '' });
+assert.strictEqual(built.lessons[2].type, 'link'); assert.strictEqual(built.lessons[2].kind, 'extension');
+assert.strictEqual(built.checks.length, 1, 'empty check rows are dropped');
+assert.ok(!cleanCourse('Bad Id!', [], []).ok);
+assert.ok(/needs a title/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'slides', title: '', link: 'https://a' }], []).error));
+assert.ok(/needs a link/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'slides', title: 'A', link: '' }], []).error));
+assert.ok(/https/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'slides', title: 'A', link: 'javascript:alert(1)' }], []).error));
+assert.ok(/no items/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'task', title: 'A' }], [{ unit: 'u', step: 3, question: 'q', answer: 'a' }]).error));
 
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));
 const rows = lessonRows(higher, 'https://example.org/site');
