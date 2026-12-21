@@ -66,6 +66,12 @@
 .b-pick { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
 .b-pick label { display: flex; flex-direction: column; gap: 4px; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em; }
 .b-hint { font-size: 0.78rem; color: var(--muted); margin-top: 0.8rem; }
+.b-name { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 1rem 1.2rem; }
+.b-name label { display: flex; flex-direction: column; gap: 4px; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em; }
+.b-name-field { flex: 1 1 260px; }
+.b-name .check-input { flex: none; font-family: 'DM Sans', sans-serif; }
+.b-emoji { width: 5.5rem; min-width: 0 !important; text-align: center; font-size: 1.1rem !important; }
+.b-name .b-hint { flex-basis: 100%; margin-top: 0; }
 .b-unit { padding: 1.1rem 1.2rem; }
 .b-unit-head { display: flex; align-items: center; gap: 10px; margin-bottom: 0.8rem; flex-wrap: wrap; }
 .b-label { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.1rem; }

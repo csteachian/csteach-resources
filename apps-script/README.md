@@ -24,6 +24,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
 | **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for reviving a streak (below). |
 | **Streaks** | `email`, `streak`, `best`, `last_day`, `state`, `challenge`, `updated` | Written by the script: each student's daily streak. |
+| **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
 
@@ -82,6 +83,18 @@ on their next click. Only accounts in **Admins** can load or save. If someone ed
 the sheet while you have it open, saving is refused so nothing is overwritten; press *Reload*.
 Students' progress is stored by unit id, step number and item title, so renaming or reordering those
 in a course students have started resets their ticks for the changed items.
+
+### Course names
+
+The name and emoji students see for a course (on the course list, *My courses*, the lessons page
+and the dashboard) start out as the ones in `courses/data/courses.json`, such as *Higher*. To change
+one, type a new name in **Name students see** in the course builder and save, or add a row to the
+**Courses** tab yourself, for example `n4 | National 4 | 🧩`. A blank name keeps the site's name.
+Course ids (`higher`, `ah`) never change, so students keep their progress.
+
+Pages ask the web app for the names (no sign-in needed, as names aren't secret) and remember them
+in the browser for 10 minutes, so a new name reaches students within about 10 minutes. The browser
+you saved from shows it straight away.
 
 ### My courses and course codes
 

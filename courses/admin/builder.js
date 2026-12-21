@@ -20,15 +20,16 @@
   let config, hub;
   try {
     config = await loadJSON('../data/vle-config.json');
-    hub = await loadJSON('../data/courses.json');
+    hub = await loadJSON('../data/courses.json'); // names from the sheet come with each load
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
   const hubCourses = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []);
   const configured = Boolean(config.scriptUrl && config.clientId);
   let demo = params.has('demo');
 
-  // The course being edited: { course, stamp, units: [{ unit, steps: [{ section, items, checks }] }] }
+  // The course being edited: { course, title, emoji, stamp, units: [{ unit, steps: [{ section, items, checks }] }] }
   let state = null;
   let courseIds = [];
+  let sheetNames = {}; // the Courses tab: { id: { title, emoji } }
   let dirty = false;
 
   /* ── Sign in ── */
@@ -116,17 +117,22 @@
         { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits?', answer: '255', students: '' }] };
     }
     const course = norm(body.course);
+    sheet.names = sheet.names || {};
     const view = () => {
       const lessons = sheet.lessons.filter(r => r.course === course);
       const checks = sheet.checks.filter(r => r.course === course);
-      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], course, lessons, checks, stamp: JSON.stringify([lessons, checks]).length + ':' + lessons.length };
+      const named = sheet.names[course] || { title: '', emoji: '' };
+      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks, stamp: JSON.stringify([lessons, checks]).length + ':' + lessons.length };
     };
     if (body.action === 'builder-save') {
       const clean = cleanCourse(course, body.lessons, body.checks);
       if (!clean.ok) throw new Error(clean.error);
+      const name = cleanCourseName(body.title, body.emoji);
+      if (!name.ok) throw new Error(name.error);
       if (body.stamp !== view().stamp) throw new Error('Someone changed this course since you opened it. Press Reload.');
       sheet.lessons = sheet.lessons.filter(r => r.course !== course).concat(clean.lessons);
       sheet.checks = sheet.checks.filter(r => r.course !== course).concat(clean.checks);
+      if (name.title || name.emoji) sheet.names[course] = { title: name.title, emoji: name.emoji }; else delete sheet.names[course];
       localStorage.setItem(DEMO_KEY, JSON.stringify(sheet));
     }
     return view();
@@ -166,6 +172,19 @@
     return { lessons, checks };
   }
 
+  function stateFrom(result) {
+    sheetNames = result.names || {};
+    return { course: result.course, title: result.title || '', emoji: result.emoji || '', stamp: result.stamp, units: fromRows(result.lessons, result.checks) };
+  }
+
+  // What students see: the name in the Courses tab, else the one in courses.json, else the id.
+  function shownName(id) {
+    if (state && id === state.course && state.title) return state.title;
+    if (sheetNames[id] && sheetNames[id].title) return sheetNames[id].title;
+    const about = hubCourses.find(c => c.id === id);
+    return about && about.title ? about.title : id;
+  }
+
   const blankItem = () => ({ type: 'slides', title: '', link: '', kind: '', students: '' });
   const blankStep = () => ({ section: '', items: [blankItem()], checks: [] });
 
@@ -182,7 +201,7 @@
       const result = await api({ action: 'builder-load', course: id });
       courseIds = result.courses;
       if (!id && courseIds.length) return openCourse(courseIds[0]);
-      state = { course: result.course, stamp: result.stamp, units: fromRows(result.lessons, result.checks) };
+      state = stateFrom(result);
       if (!state.units.length && state.course) state.units = [{ unit: 'unit-1', steps: [blankStep()] }];
       setDirty(false);
       show(result.email);
@@ -208,8 +227,8 @@
     coursePick.innerHTML = '';
     const ids = courseIds.includes(state.course) || !state.course ? courseIds : courseIds.concat(state.course);
     ids.forEach(id => {
-      const about = hubCourses.find(c => c.id === id);
-      coursePick.appendChild(new Option(about ? `${about.title} (${id})` : id, id, false, id === state.course));
+      const title = shownName(id);
+      coursePick.appendChild(new Option(title !== id ? `${title} (${id})` : id, id, false, id === state.course));
     });
     coursePick.appendChild(new Option('➕ New course…', NEW, false, !state.course));
     document.getElementById('newIdBox').hidden = coursePick.value !== NEW;
@@ -252,15 +271,17 @@
     const button = document.getElementById('save');
     const rows = toRows();
     const clean = cleanCourse(state.course, rows.lessons, rows.checks);
-    if (!clean.ok) { saveState.textContent = clean.error; saveState.className = 'bad'; return; }
+    const name = cleanCourseName(state.title, state.emoji);
+    if (!clean.ok || !name.ok) { saveState.textContent = (clean.ok ? name : clean).error; saveState.className = 'bad'; return; }
     button.disabled = true;
     saveState.textContent = 'Saving to the course sheet…';
     saveState.className = '';
     try {
-      const result = await api(Object.assign({ action: 'builder-save', course: state.course, stamp: state.stamp }, rows));
+      const result = await api(Object.assign({ action: 'builder-save', course: state.course, stamp: state.stamp, title: name.title, emoji: name.emoji }, rows));
       courseIds = result.courses;
-      state = { course: result.course, stamp: result.stamp, units: fromRows(result.lessons, result.checks) };
+      state = stateFrom(result);
       setDirty(false);
+      localStorage.removeItem('csteach-course-names'); // this browser shows the new name straight away
       saveState.textContent = `Saved ${result.lessons.length} item${result.lessons.length === 1 ? '' : 's'} and ${result.checks.length} check question${result.checks.length === 1 ? '' : 's'}. Students see them on their next click.`;
       saveState.className = 'good';
       fillPickers();
@@ -335,10 +356,25 @@
       return;
     }
     document.getElementById('preview').href = `../learn.html?c=${encodeURIComponent(state.course)}`;
-    const about = hubCourses.find(c => c.id === state.course);
+    const about = hubCourses.find(c => c.id === state.course) || {};
     const head = el('div', 'unit-head');
-    head.append(el('h2', null, about ? about.title : state.course), el('p', null, `Course id ${state.course} · ${state.units.length} unit${state.units.length === 1 ? '' : 's'}`));
+    head.append(el('h2', null, shownName(state.course)), el('p', null, `Course id ${state.course} · ${state.units.length} unit${state.units.length === 1 ? '' : 's'}`));
     editor.appendChild(head);
+
+    // The name and emoji students see on the course list, My courses and lesson pages.
+    const naming = el('div', 'card b-name');
+    const nameLabel = el('label', 'b-name-field', 'Name students see');
+    const nameBox = input(state.title, about.title || 'e.g. National 5', v => { state.title = v; head.firstChild.textContent = shownName(state.course); }, 'b-grow');
+    nameBox.maxLength = 80;
+    nameBox.setAttribute('aria-label', 'Name students see');
+    nameLabel.appendChild(nameBox);
+    const emojiLabel = el('label', 'b-emoji-field', 'Emoji');
+    const emojiBox = input(state.emoji, about.emoji || '📘', v => { state.emoji = v; }, 'b-emoji');
+    emojiBox.setAttribute('aria-label', 'Emoji');
+    emojiLabel.appendChild(emojiBox);
+    naming.append(nameLabel, emojiLabel,
+      el('p', 'b-hint', about.title ? `Leave blank to keep "${about.title}" from the site's course list.` : 'Leave blank to show the course id.'));
+    editor.appendChild(naming);
 
     state.units.forEach((u, ui) => {
       const unit = el('div', 'card b-unit');

@@ -41,7 +41,8 @@ const SHEETS = {
   Admins:   ['email', 'name'],
   Codes:    ['code', 'course', 'units', 'groups', 'email', 'used_by', 'used_at', 'note'],
   Challenges: ['course', 'unit', 'step', 'question', 'answer', 'students'],
-  Streaks:  ['email', 'streak', 'best', 'last_day', 'state', 'challenge', 'updated']
+  Streaks:  ['email', 'streak', 'best', 'last_day', 'state', 'challenge', 'updated'],
+  Courses:  ['course', 'title', 'emoji']
 };
 
 // A streak day starts at 8am UK time, so students can catch their streak before school.
@@ -91,7 +92,7 @@ function setupSheets() {
  */
 function onEdit(e) {
   const name = e && e.range ? e.range.getSheet().getName() : '';
-  if (!name || ['Access', 'Lessons', 'Checks', 'Challenges'].includes(name)) forget('static');
+  if (!name || ['Access', 'Lessons', 'Checks', 'Challenges', 'Courses'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity'].includes(name)) forget('students');
 }
@@ -153,7 +154,19 @@ function promptClientId() {
 
 /* ── Web app ── */
 
-function doGet() {
+/**
+ * GET ?action=names gives the course names and emoji from the Courses tab, so every page
+ * can show them. They aren't secret, so no sign-in is needed.
+ */
+function doGet(e) {
+  const action = e && e.parameter ? e.parameter.action : '';
+  if (action === 'names') {
+    try {
+      return json({ ok: true, names: courseNameMap(sharedData().courses) });
+    } catch (err) {
+      return json({ ok: false, error: String(err.message || err) });
+    }
+  }
   return json({ ok: true, message: 'CSTeach access service is running.' });
 }
 
@@ -168,7 +181,8 @@ function doGet() {
  *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
  *   { action: 'streak-answer', token, answer }   answers a question to revive a streak
  *   { action: 'builder-load', token, course }                  admins: one course's Lessons and Checks rows
- *   { action: 'builder-save', token, course, stamp, lessons, checks }   admins: replaces those rows
+ *   { action: 'builder-save', token, course, stamp, lessons, checks, title, emoji }   admins: replaces those rows
+ *                                                            and sets the course's name in the Courses tab
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
@@ -288,7 +302,9 @@ function loadCourse(course) {
     lessons: lessons.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Lessons)),
     checks: checks.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Checks))
   };
-  return { courses: ids, course: course, lessons: mine.lessons, checks: mine.checks, stamp: stampOf(mine) };
+  const names = courseNameMap(readCourses());
+  const named = names[course] || { title: '', emoji: '' };
+  return { courses: ids, names: names, course: course, title: named.title, emoji: named.emoji, lessons: mine.lessons, checks: mine.checks, stamp: stampOf(mine) };
 }
 
 function pick(row, columns) {
@@ -306,6 +322,8 @@ function stampOf(value) {
 function saveCourse(course, request) {
   const clean = cleanCourse(course, request.lessons, request.checks);
   if (!clean.ok) return clean;
+  const name = cleanCourseName(request.title, request.emoji);
+  if (!name.ok) return name;
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -315,11 +333,25 @@ function saveCourse(course, request) {
     }
     replaceRows('Lessons', norm(course), clean.lessons);
     replaceRows('Checks', norm(course), clean.checks);
+    if (request.title !== undefined) saveCourseName(norm(course), name);
     forget('static'); // students see the new lessons on their next click
     return { ok: true };
   } finally {
     lock.releaseLock();
   }
+}
+
+/** The Courses tab, or nothing if Set up sheets hasn't added it yet. */
+function readCourses() {
+  return SpreadsheetApp.getActive().getSheetByName('Courses') ? readTab('Courses') : [];
+}
+
+/** Sets one course's name and emoji in the Courses tab (a blank name and emoji removes the row). */
+function saveCourseName(course, name) {
+  const book = SpreadsheetApp.getActive();
+  let sheet = book.getSheetByName('Courses');
+  if (!sheet) { sheet = book.insertSheet('Courses'); sheet.appendRow(SHEETS.Courses); sheet.setFrozenRows(1); }
+  replaceRows('Courses', course, name.title || name.emoji ? [{ course: course, title: name.title, emoji: name.emoji }] : []);
 }
 
 function replaceRows(name, course, rows) {
@@ -427,14 +459,14 @@ function getBig(key) {
   return JSON.parse(keys.map(k => found[k]).join(''));
 }
 
-/** Access, Lessons and Checks: from the cache, or read from the sheet and saved there. */
+/** Access, Lessons, Checks, Challenges and Courses: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared2:' + generation('static');
+  const key = 'shared3:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
   const data = { access: readTab('Access'), lessons: readTab('Lessons'), checks: readTab('Checks'),
-    challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [] };
+    challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [], courses: readCourses() };
   const entries = {};
   addBig(entries, key, data);
   putAll(entries, SHARED_SECONDS);
