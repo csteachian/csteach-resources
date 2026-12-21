@@ -33,7 +33,7 @@
   height: 20px;
   border-radius: 50%;
   background: var(--purple);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 0.65rem;
   display: inline-flex;
   align-items: center;

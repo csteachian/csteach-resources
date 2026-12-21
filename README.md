@@ -120,6 +120,27 @@ Only `binary` is required; write it as a string in quotes. `sign`, `mantissa`
 Score, attempts and skipped counts are saved in the browser (localStorage) and
 reset with *Start Over*.
 
+## Display options (accessibility)
+
+Every page has an **Aa Display** button (bottom left). Students can choose a colour theme,
+text size, an easier-to-read font and less movement. Their choice is saved in their browser
+and used on every page, including pages in the lessons pop-up.
+
+| Theme | For |
+| --- | --- |
+| High contrast (dark) | Low vision: white and yellow on black, solid borders, underlined links |
+| High contrast (light) | Low vision, bright rooms and projectors: black on white |
+| Cream | Dyslexia: soft cream background and dark grey text to cut glare |
+| Soft blue | Visual stress (Meares-Irlen): a blue tint, like a coloured overlay |
+| Calm | Autism, ADHD and sensory needs: muted colours, no background pattern, no animation |
+| Colour-blind safe | Blue for right and orange for wrong, instead of green and red |
+
+Every theme's text meets the WCAG AA contrast ratio (4.5:1). The themes live in
+`assets/css/a11y.css` and only change the colour variables in `assets/css/theme.css`, so new
+pages follow them as long as they use those variables (for example `var(--text)` or
+`rgba(var(--accent-rgb), 0.3)`) instead of fixed colours. The button is `assets/js/a11y.js`:
+add it and `a11y.css` to the `<head>` of any new page.
+
 ## Course pages (prototype)
 
 `courses/` is a prototype of the csteach.uk course sites (notes, slides, videos,

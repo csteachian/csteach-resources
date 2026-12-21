@@ -52,9 +52,9 @@
 .fp-section.sign-sec  { flex: 0 0 auto; }
 .fp-section.mant-sec  { flex: 1 1 auto; }
 .fp-section.expo-sec  { flex: 0 0 auto; }
-.fp-section.sign-sec .fp-section-label { color: #f9a8d4; }
+.fp-section.sign-sec .fp-section-label { color: var(--pink-soft); }
 .fp-section.mant-sec .fp-section-label { color: var(--teal); }
-.fp-section.expo-sec .fp-section-label { color: #93c5fd; }
+.fp-section.expo-sec .fp-section-label { color: var(--info-soft); }
 
 .bit-row { gap: 5px; }
 
@@ -79,7 +79,7 @@
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.75);
+  background: rgba(var(--shadow-rgb),0.75);
   z-index: 100;
   align-items: center;
   justify-content: center;
@@ -104,7 +104,7 @@
 .modal-title {
   font-family: 'Fraunces', serif;
   font-size: 1rem;
-  color: #fff;
+  color: var(--heading);
 }
 
 .modal-close {
@@ -116,7 +116,7 @@
   line-height: 1;
   padding: 0;
 }
-.modal-close:hover { color: #fff; }
+.modal-close:hover { color: var(--heading); }
 
 .modal-box iframe {
   width: 100%;
