@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, canComplete, handleRequest, lessonRows } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -112,6 +112,22 @@ assert.strictEqual(canComplete('v@s.org', 'higher', 'cs', 1, vdata).ok, true);
 assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 4, data).ok, false, 'cannot skip ahead');
 assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 1, data).already, true);
 assert.strictEqual(canComplete('amy@school.org', 'higher', 'dbdd', 1, data).ok, false, 'unit not assigned');
+
+// Admin dashboard
+assert.strictEqual(isAdmin('Boss@School.org', [{ email: 'boss@school.org' }]), true);
+assert.strictEqual(isAdmin('amy@school.org', [{ email: 'boss@school.org' }]), false);
+assert.strictEqual(isAdmin('', [{ email: '' }]), false);
+const admin = adminView(data);
+const ah = admin.find(c => c.course === 'higher');
+assert.deepStrictEqual(ah.units, ['cs', 'dbdd']);
+const amyRow = ah.students.find(st => st.email === 'amy@school.org');
+assert.deepStrictEqual(amyRow.groups, ['Set B']);
+assert.strictEqual(amyRow.units.cs.done, 2, 'Amy finished steps 1 and 2');
+assert.strictEqual(amyRow.units.cs.current.step, 3);
+assert.strictEqual(amyRow.units.cs.attempts, 1, 'one wrong answer earlier');
+assert.strictEqual(amyRow.units.dbdd, undefined, 'dbdd not assigned to Amy');
+assert.ok(amyRow.lastActive, 'has a last-active time');
+assert.strictEqual(ah.students.find(st => st.email === 'teacher@school.org').units.dbdd.total, 1);
 
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));
 const rows = lessonRows(higher, 'https://example.org/site');

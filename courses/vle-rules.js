@@ -263,6 +263,85 @@ function handleRequest(email, course, request, data) {
   return { ok: false, error: 'Unknown action.', add: add };
 }
 
+/* ── Admin dashboard ── */
+
+function isAdmin(email, admins) {
+  return (admins || []).some(row => norm(row.email) === norm(email) && norm(email) !== '');
+}
+
+function toTime(value) {
+  const t = value ? new Date(value).getTime() : 0;
+  return isFinite(t) ? t : 0;
+}
+
+/**
+ * Everything the admin dashboard shows: every course, the units in it (in Lessons order),
+ * and for each student in Access their progress through each unit they were given.
+ * Only call this after isAdmin() has said yes.
+ */
+function adminView(data) {
+  const courses = [];
+  const addCourse = c => { c = norm(c); if (c && !courses.includes(c)) courses.push(c); };
+  data.lessons.forEach(row => addCourse(row.course));
+  data.access.forEach(row => addCourse(row.course));
+
+  return courses.map(course => {
+    const units = [];
+    data.lessons.forEach(row => {
+      const unit = norm(row.unit);
+      if (norm(row.course) === course && unit && !units.includes(unit)) units.push(unit);
+    });
+
+    const students = new Map();
+    data.access.forEach(row => {
+      if (norm(row.course) !== course || !norm(row.email)) return;
+      const email = norm(row.email);
+      if (!students.has(email)) students.set(email, { email: email, groups: [] });
+      String(row.groups || '').split(',').map(g => g.trim()).filter(Boolean).forEach(g => {
+        if (!students.get(email).groups.includes(g)) students.get(email).groups.push(g);
+      });
+    });
+
+    const list = Array.from(students.values()).map(student => {
+      const view = courseView(student.email, course, data);
+      let done = 0, total = 0, badges = 0;
+      const perUnit = {};
+      view.forEach(u => {
+        const stepsDone = u.steps.filter(st => st.state === 'done').length;
+        const open = u.steps.find(st => st.state === 'open');
+        const attempts = (data.activity || []).filter(a => norm(a.email) === student.email && norm(a.course) === course &&
+          norm(a.unit) === u.unit && norm(a.event) === 'attempt').length;
+        perUnit[u.unit] = {
+          done: stepsDone,
+          total: u.steps.length,
+          badge: u.badge ? u.badge.earned || true : null,
+          current: open ? { step: open.step, section: open.section, todo: open.todo } : null,
+          attempts: attempts
+        };
+        done += stepsDone;
+        total += u.steps.length;
+        if (u.badge) badges++;
+      });
+
+      let last = 0;
+      data.progress.forEach(r => { if (norm(r.email) === student.email && norm(r.course) === course) last = Math.max(last, toTime(r.completed)); });
+      (data.activity || []).forEach(r => { if (norm(r.email) === student.email && norm(r.course) === course) last = Math.max(last, toTime(r.time)); });
+
+      return {
+        email: student.email,
+        groups: student.groups,
+        units: perUnit,
+        done: done,
+        total: total,
+        badges: badges,
+        lastActive: last ? new Date(last).toISOString() : ''
+      };
+    });
+
+    return { course: course, units: units, students: list };
+  });
+}
+
 /**
  * Turns a course file (courses/data/higher.json) into rows for the Lessons sheet.
  * Each slide deck starts a new step; notes, videos, quizzes and practice after it
@@ -288,4 +367,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView };

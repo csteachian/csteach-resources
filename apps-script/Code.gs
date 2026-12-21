@@ -10,6 +10,7 @@
  *   Checks    course | unit | step | question | answer | students
  *             optional exit-ticket questions; "|" separates accepted answers
  *   Badges    email | course | unit | earned   written by the script when a student finishes a unit
+ *   Admins    email | name   who may open the admin dashboard (courses/admin.html)
  *   Activity  email | course | unit | step | item | event | detail | time
  *             written by the script: opened, watched (90% of a video), answered, attempt (wrong answer)
  *
@@ -29,7 +30,8 @@ const SHEETS = {
   Progress: ['email', 'course', 'unit', 'step', 'completed'],
   Checks:   ['course', 'unit', 'step', 'question', 'answer', 'students'],
   Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time'],
-  Badges:   ['email', 'course', 'unit', 'earned']
+  Badges:   ['email', 'course', 'unit', 'earned'],
+  Admins:   ['email', 'name']
 };
 
 /* ── Sheet menu and setup ── */
@@ -60,6 +62,10 @@ function setupSheets() {
     sheet.setFrozenRows(1);
     sheet.getRange(1, 1, 1, sheet.getLastColumn()).setFontWeight('bold');
   });
+  // The person setting up the sheet becomes the first administrator.
+  const admins = book.getSheetByName('Admins');
+  const me = Session.getEffectiveUser().getEmail();
+  if (admins.getLastRow() === 1 && me) admins.appendRow([me, 'Sheet owner']);
 }
 
 function promptClientId() {
@@ -83,6 +89,7 @@ function doGet() {
  *   { action: 'event',    token, course, unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer',   token, course, unit, step, question, answer }
  *   { action: 'complete', token, course, unit, step }
+ *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
@@ -93,6 +100,13 @@ function doPost(e) {
 
     if (request.action === 'course') {
       return json({ ok: true, email: email, units: courseView(email, course, readSheets()) });
+    }
+
+    if (request.action === 'admin') {
+      const data = readSheets();
+      data.admins = readTab('Admins');
+      if (!isAdmin(email, data.admins)) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      return json({ ok: true, email: email, courses: adminView(data) });
     }
 
     const lock = LockService.getScriptLock();
@@ -143,16 +157,17 @@ function verifiedEmail(token) {
 }
 
 /** Reads the three tabs into arrays of objects keyed by their header names. */
+/** One tab as an array of objects keyed by its header names. */
+function readTab(name) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(name);
+  if (!sheet) throw new Error(`The "${name}" sheet is missing. Run CSTeach → Set up sheets.`);
+  const values = sheet.getDataRange().getValues();
+  const head = values.shift().map(h => String(h).trim().toLowerCase());
+  return values.map(row => Object.fromEntries(head.map((h, i) => [h, row[i]])));
+}
+
 function readSheets() {
-  const book = SpreadsheetApp.getActive();
-  const read = name => {
-    const sheet = book.getSheetByName(name);
-    if (!sheet) throw new Error(`The "${name}" sheet is missing. Run CSTeach → Set up sheets.`);
-    const values = sheet.getDataRange().getValues();
-    const head = values.shift().map(h => String(h).trim().toLowerCase());
-    return values.map(row => Object.fromEntries(head.map((h, i) => [h, row[i]])));
-  };
-  return { access: read('Access'), lessons: read('Lessons'), progress: read('Progress'), checks: read('Checks'), activity: read('Activity') };
+  return { access: readTab('Access'), lessons: readTab('Lessons'), progress: readTab('Progress'), checks: readTab('Checks'), activity: readTab('Activity') };
 }
 
 // The rules (courseView, handleRequest and helpers) are in Rules.gs,

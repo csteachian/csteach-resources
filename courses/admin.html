@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin dashboard · CSTeach</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="../assets/css/menu.css">
+<link rel="stylesheet" href="courses.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body data-page="admin">
+
+<div class="bg"></div>
+
+<div class="wrap course admin" id="page">
+  <nav class="nav">
+    <a class="back-link" href="./">← All courses</a>
+    <span class="nav-title">Teachers only</span>
+  </nav>
+
+  <div class="header">
+    <img class="logo" src="../assets/images/new_csteach_logo.png" alt="csteach.uk">
+    <div class="header-text">
+      <p class="eyebrow">Admin dashboard</p>
+      <h1>Student progress</h1>
+      <p>Every course, who is registered, and how far each student has got.</p>
+    </div>
+  </div>
+
+  <!-- Shown while the Google Sheet answers -->
+  <div class="card loading" id="loading" role="status" aria-live="polite" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loadingText">Loading…</p>
+    <p class="loading-hint">This can take a few seconds.</p>
+  </div>
+
+  <!-- Sign in -->
+  <div class="card sign-in" id="signIn" hidden>
+    <h2>Administrators only</h2>
+    <p class="subtitle">Sign in with a Google account listed in the Admins tab of the course sheet.</p>
+    <div id="googleButton"></div>
+    <p class="no-items" id="notSetUp" hidden>Sign-in has not been set up for this site yet.</p>
+    <p class="sign-in-msg" id="signInMsg"></p>
+    <button class="btn btn-secondary" id="demoButton" type="button">Try the demo</button>
+  </div>
+
+  <!-- Dashboard, built from what the Google Sheet sends back -->
+  <div id="dash" hidden>
+    <div class="who-bar">
+      <span id="who"></span>
+      <span>
+        <button class="btn btn-secondary" id="refresh" type="button">Refresh</button>
+        <button class="btn btn-secondary" id="signOut" type="button">Sign out</button>
+      </span>
+    </div>
+    <p class="demo-banner" id="demoBanner" hidden>Demo: these students and their progress are made up. Real data comes from your course sheet.</p>
+
+    <div class="section-label">Courses</div>
+    <div class="course-cards" id="courseCards"></div>
+
+    <section id="courseDetail" hidden>
+      <div class="unit-head">
+        <h2 id="detailTitle"></h2>
+        <p id="detailSummary"></p>
+      </div>
+      <div class="toolbar">
+        <div class="admin-filters">
+          <input class="search" id="search" type="search" placeholder="Find a student…" aria-label="Find a student">
+          <select class="admin-select" id="groupFilter" aria-label="Group"></select>
+          <select class="admin-select" id="sortBy" aria-label="Sort by">
+            <option value="email">Sort: name</option>
+            <option value="progress">Sort: most progress</option>
+            <option value="least">Sort: least progress</option>
+            <option value="active">Sort: recently active</option>
+            <option value="inactive">Sort: longest inactive</option>
+          </select>
+        </div>
+        <button class="btn btn-secondary" id="csv" type="button">Download CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table class="progress-table" id="table"></table>
+      </div>
+      <p class="admin-key">Click a student for details. 🏅 badge earned · ⚠ 3 or more wrong check answers · — unit not given to this student</p>
+    </section>
+  </div>
+
+  <div class="footer">© 2026 I Simpson</div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="vle-rules.js"></script>
+<script src="courses.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
