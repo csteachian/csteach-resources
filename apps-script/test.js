@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -172,6 +172,48 @@ assert.ok(/needs a title/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'sl
 assert.ok(/needs a link/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'slides', title: 'A', link: '' }], []).error));
 assert.ok(/https/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'slides', title: 'A', link: 'javascript:alert(1)' }], []).error));
 assert.ok(/no items/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'task', title: 'A' }], [{ unit: 'u', step: 3, question: 'q', answer: 'a' }]).error));
+
+// Streaks
+assert.strictEqual(streakDay('2026-12-21T07:59:00Z'), '2026-12-20', 'before 8am counts as the day before');
+assert.strictEqual(streakDay('2026-12-21T08:00:00Z'), '2026-12-21');
+assert.strictEqual(streakDay('2026-07-01T06:59:00Z'), '2026-06-30', '8am British Summer Time is 7am UTC');
+assert.strictEqual(streakDay('2026-07-01T07:00:00Z'), '2026-07-01');
+assert.strictEqual(daysBetween('2026-12-31', '2027-01-02'), 2);
+const sdata = {
+  access: [{ email: 'sam@s.org', course: 'higher', units: 'all', groups: '' }],
+  progress: [{ email: 'sam@s.org', course: 'higher', unit: 'cs', step: 1 }, { email: 'sam@s.org', course: 'higher', unit: 'cs', step: 2 }],
+  checks: [{ course: 'higher', unit: 'cs', step: 1, question: 'C1', answer: 'a' }, { course: 'higher', unit: 'cs', step: 3, question: 'Not done yet', answer: 'x' }],
+  challenges: [{ course: 'higher', unit: 'cs', step: 2, question: 'H1', answer: 'b|bee' }, { course: 'higher', unit: 'cs', step: 2, question: 'H2', answer: 'c' },
+    { course: 'higher', unit: 'cs', step: 1, question: 'H3', answer: 'd' }, { course: 'higher', unit: 'cs', step: 2, question: 'Other', answer: 'e', students: 'someone@s.org' }]
+};
+const spool = challengePool('sam@s.org', sdata);
+assert.deepStrictEqual(spool.map(q => q.question).sort(), ['C1', 'H1', 'H2', 'H3'], 'only finished steps, only questions for Sam');
+let st = streakCheckin(null, '2026-12-01', spool);
+assert.strictEqual(st.event, 'new'); assert.strictEqual(st.row.streak, 1);
+st = streakCheckin(st.row, '2026-12-01', spool); assert.strictEqual(st.event, 'same'); assert.strictEqual(st.changed, false);
+st = streakCheckin(st.row, '2026-12-02', spool); assert.strictEqual(st.event, 'up'); assert.strictEqual(st.row.streak, 2);
+st = streakCheckin(st.row, '2026-12-04', spool, () => 0); assert.strictEqual(st.event, 'revive', 'missed one day');
+assert.strictEqual(st.row.streak, 2, 'streak kept while reviving');
+let view = streakView(st.row, '2026-12-04', spool, st.event);
+assert.strictEqual(view.status, 'revive'); assert.ok(view.challenge.question); assert.ok(!JSON.stringify(view).includes('"answer"'), 'no answers sent');
+assert.strictEqual(streakCheckin(st.row, '2026-12-04', spool).event, 'revive', 'reloading keeps the same challenge');
+let row = st.row;
+const answerFor = r => spool.find(q => q.key === JSON.parse(r.challenge).keys[JSON.parse(r.challenge).at]).answer.split('|')[0];
+let a = streakAnswer(row, '2026-12-04', spool, 'wrong', () => 0); assert.strictEqual(a.correct, false); assert.ok(a.accepted); assert.strictEqual(a.event, 'next'); row = a.row;
+for (let i = 0; i < 3; i++) { a = streakAnswer(row, '2026-12-04', spool, answerFor(row)); assert.ok(a.correct); row = a.row; }
+assert.strictEqual(a.event, 'revived'); assert.strictEqual(row.streak, 3, 'revived: today counts'); assert.strictEqual(row.state, '');
+assert.strictEqual(streakAnswer(row, '2026-12-04', spool, 'x').ok, false, 'no challenge now');
+// three wrong answers lose it
+st = streakCheckin(row, '2026-12-06', spool); row = st.row;
+for (let i = 0; i < 3; i++) { a = streakAnswer(row, '2026-12-06', spool, 'nope'); row = a.row; }
+assert.strictEqual(a.event, 'lost'); assert.strictEqual(a.lost, 3); assert.strictEqual(row.streak, 1);
+// not answering the challenge that day, then coming back: two days missed
+st = streakCheckin(row, '2026-12-08', spool); assert.strictEqual(st.event, 'revive');
+st = streakCheckin(st.row, '2026-12-09', spool); assert.strictEqual(st.event, 'reset'); assert.strictEqual(st.row.streak, 1);
+// missed two days straight away
+st = streakCheckin({ streak: 9, best: 9, last_day: '2026-12-01' }, '2026-12-04', spool); assert.strictEqual(st.event, 'reset'); assert.strictEqual(st.lost, 9); assert.strictEqual(st.row.best, 9);
+// nothing finished yet: a missed day is forgiven
+st = streakCheckin({ streak: 4, best: 4, last_day: '2026-12-01' }, '2026-12-03', []); assert.strictEqual(st.event, 'forgiven'); assert.strictEqual(st.row.streak, 5);
 
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));
 const rows = lessonRows(higher, 'https://example.org/site');

@@ -88,7 +88,7 @@
   ];
 
   let demoRows = null;
-  function demoApi(body) {
+  async function demoApi(body) {
     const email = 'demo.student@example.org';
     if (!demoRows) demoRows = lessonRows(course, new URL('../', location.href).href);
     const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}');
@@ -99,12 +99,15 @@
       progress: Array.isArray(saved.progress) ? saved.progress : [],
       activity: Array.isArray(saved.activity) ? saved.activity : []
     };
+    if (body.action === 'streak-answer') return Streak.demo(email, data.progress, body, '');
     const result = handleRequest(email, courseId, body, data);
     if (!result.ok) throw new Error(result.error);
     data.progress.push(...result.add.Progress);
     data.activity.push(...result.add.Activity);
     localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity }));
-    return { ok: true, email, correct: result.correct, badge: result.badge, units: courseView(email, courseId, data) };
+    const reply = { ok: true, email, correct: result.correct, badge: result.badge, units: courseView(email, courseId, data) };
+    if (body.action === 'course') reply.streak = await Streak.demo(email, data.progress, body, '');
+    return reply;
   }
 
   /* ── Sign in ── */
@@ -196,8 +199,18 @@
     }
   }
 
+  // The daily streak comes back with the lessons when the page loads.
+  const streakBox = document.getElementById('streak');
+  function showStreak(streak) {
+    Streak.render(streakBox, streak, {
+      send: api,
+      demoTools: demo ? async gap => { Streak.demoMiss(gap); showStreak((await api({ action: 'course' })).streak); } : null
+    });
+  }
+
   let studentEmail = '';
   function show(result) {
+    if ('streak' in result) showStreak(result.streak);
     units = result.units;
     studentEmail = result.email || '';
     signInBox.hidden = true;

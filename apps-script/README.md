@@ -22,6 +22,8 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
 | **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
+| **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for reviving a streak (below). |
+| **Streaks** | `email`, `streak`, `best`, `last_day`, `state`, `challenge`, `updated` | Written by the script: each student's daily streak. |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
 
@@ -105,6 +107,28 @@ course pages, add its lessons to **Lessons** with a new course id (e.g. `passion
 codes for it. Its lessons page is `learn.html?c=passion`; unit names come from the `unit` column.
 To give it a proper title and emoji on *My courses*, add it to `"hidden"` in
 `courses/data/courses.json`, which keeps it off the course hub.
+
+### Daily streaks
+
+Students see a 🔥 streak on *My courses* and their lessons page. It goes up by one on each day
+they sign in and open either page. **A day starts at 8am UK time**, so signing in at 7.30am still
+counts for the day before (change `DAY_START_HOUR` or `TIME_ZONE` at the top of `Code.gs`).
+
+- **Missed one day:** the streak is at risk. To save it, the student answers 3 questions, chosen at
+  random, **only from steps they have finished**. A right answer moves on. A wrong answer shows the
+  right one and gives a different question. Three right answers save the streak, and today counts too.
+  Three wrong answers end it. If they don't answer that day, it ends the next day.
+- **Missed two days or more:** the streak goes back to 0, and that day counts as day 1 of a new one.
+- If a student hasn't finished any steps that have questions, a missed day is forgiven.
+
+Questions come from the **Checks** tab and an optional **Challenges** tab, which has the same columns
+(`course, unit, step, question, answer, students`). A question is only asked once the student has
+finished that step. [`challenges-example.csv`](challenges-example.csv) has 25 example Higher questions:
+import it into Challenges. The script keeps each student's streak in the **Streaks** tab
+(`streak`, `best`, `last_day`, `state`, `challenge`). Answers are never sent to the browser. You can
+edit a streak by hand, for example to put one back after an absence.
+
+Try it in the demo: `courses/my.html?demo` has *Pretend I missed a day* and *Pretend I missed two days*.
 
 ### Extra support and extension tasks for particular students
 

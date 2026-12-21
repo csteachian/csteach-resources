@@ -71,6 +71,7 @@
     };
     const data = () => ({ access, lessons: demoLessons, checks: [], progress: progressOf('higher').concat(progressOf('ah')), activity: [] });
     await new Promise(resolve => setTimeout(resolve, 400)); // feel like a real request
+    if (body.action === 'streak-answer') return Streak.demo(DEMO_EMAIL, data().progress, body, '');
     if (body.action === 'redeem') {
       const result = redeemCode(DEMO_EMAIL, body.code, codes);
       if (!result.ok) throw new Error(result.error);
@@ -80,7 +81,7 @@
       }
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
-    return { ok: true, email: DEMO_EMAIL, courses: myCourses(DEMO_EMAIL, data()) };
+    return { ok: true, email: DEMO_EMAIL, courses: myCourses(DEMO_EMAIL, data()), streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
   }
 
   /* ── Sign in ── */
@@ -148,8 +149,16 @@
     }
   }
 
+  function showStreak(streak) {
+    Streak.render(document.getElementById('streak'), streak, {
+      send: api,
+      demoTools: demo ? async gap => { Streak.demoMiss(gap); showStreak((await api({ action: 'mycourses' })).streak); } : null
+    });
+  }
+
   function show(result, added) {
     mineBox.hidden = false;
+    if ('streak' in result) showStreak(result.streak);
     document.getElementById('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${result.email}`;
     document.getElementById('resetDemo').hidden = !demo;
     document.getElementById('demoBanner').hidden = !demo;

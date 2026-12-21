@@ -14,6 +14,10 @@
  *   Codes     code | course | units | groups | email | used_by | used_at | note
  *             course codes students type on courses/my.html to add a course to their Access.
  *             A code with an email works only for that student; each code works once.
+ *   Challenges course | unit | step | question | answer | students
+ *             extra questions for reviving a streak (Checks questions are used too). A student is
+ *             only asked about steps they have finished.
+ *   Streaks   email | streak | best | last_day | state | challenge | updated   written by the script
  *   Activity  email | course | unit | step | item | event | detail | time
  *             written by the script: opened, watched (90% of a video), answered, attempt (wrong answer)
  *
@@ -35,8 +39,14 @@ const SHEETS = {
   Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time'],
   Badges:   ['email', 'course', 'unit', 'earned'],
   Admins:   ['email', 'name'],
-  Codes:    ['code', 'course', 'units', 'groups', 'email', 'used_by', 'used_at', 'note']
+  Codes:    ['code', 'course', 'units', 'groups', 'email', 'used_by', 'used_at', 'note'],
+  Challenges: ['course', 'unit', 'step', 'question', 'answer', 'students'],
+  Streaks:  ['email', 'streak', 'best', 'last_day', 'state', 'challenge', 'updated']
 };
+
+// A streak day starts at 8am UK time, so students can catch their streak before school.
+const DAY_START_HOUR = 8;
+const TIME_ZONE = 'Europe/London';
 
 /* ── Sheet menu and setup ── */
 
@@ -81,7 +91,8 @@ function setupSheets() {
  */
 function onEdit(e) {
   const name = e && e.range ? e.range.getSheet().getName() : '';
-  if (!name || ['Access', 'Lessons', 'Checks'].includes(name)) forget('static');
+  if (!name || ['Access', 'Lessons', 'Checks', 'Challenges'].includes(name)) forget('static');
+  if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity'].includes(name)) forget('students');
 }
 
@@ -89,6 +100,7 @@ function onEdit(e) {
 function refreshSiteData() {
   forget('static');
   forget('students');
+  forget('streaks');
   SpreadsheetApp.getActive().toast('Students will see the latest sheet on their next click.', 'CSTeach');
 }
 
@@ -154,6 +166,7 @@ function doGet() {
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
  *   { action: 'mycourses', token }        the student's courses and progress (courses/my.html)
  *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
+ *   { action: 'streak-answer', token, answer }   answers a question to revive a streak
  *   { action: 'builder-load', token, course }                  admins: one course's Lessons and Checks rows
  *   { action: 'builder-save', token, course, stamp, lessons, checks }   admins: replaces those rows
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
@@ -183,7 +196,13 @@ function doPost(e) {
 
     if (request.action === 'mycourses') {
       const shared = sharedData();
-      return json({ ok: true, email: email, courses: myCourses(email, withStudent(shared, studentData(email, shared, false))) });
+      const mine = studentData(email, shared, false);
+      return json({ ok: true, email: email, courses: myCourses(email, withStudent(shared, mine)), streak: streakFor(email, shared, mine) });
+    }
+
+    if (request.action === 'streak-answer') {
+      const shared = sharedData();
+      return json(Object.assign({ ok: true, email: email }, answerStreak(email, shared, studentData(email, shared, false), request.answer)));
     }
 
     if (request.action === 'redeem') {
@@ -196,7 +215,7 @@ function doPost(e) {
     if (request.action === 'course') {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
-      return json({ ok: true, email: email, units: courseView(email, course, withStudent(shared, mine)) });
+      return json({ ok: true, email: email, units: courseView(email, course, withStudent(shared, mine)), streak: streakFor(email, shared, mine) });
     }
 
     // Saving: one request at a time, so a step is never finished twice or half saved.
@@ -410,10 +429,12 @@ function getBig(key) {
 
 /** Access, Lessons and Checks: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared:' + generation('static');
+  const key = 'shared2:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
-  const data = { access: readTab('Access'), lessons: readTab('Lessons'), checks: readTab('Checks') };
+  const book = SpreadsheetApp.getActive();
+  const data = { access: readTab('Access'), lessons: readTab('Lessons'), checks: readTab('Checks'),
+    challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [] };
   const entries = {};
   addBig(entries, key, data);
   putAll(entries, SHARED_SECONDS);
@@ -475,6 +496,86 @@ function saveStudent(mine) {
   const entries = {};
   addBig(entries, 'stu:' + mine.gen + ':' + mine.email, pack);
   putAll(entries, STUDENT_SECONDS);
+}
+
+/* ── Daily streaks (rules in Rules.gs: streakCheckin, streakAnswer) ── */
+
+function streakToday() {
+  return Utilities.formatDate(new Date(Date.now() - DAY_START_HOUR * 3600000), TIME_ZONE, 'yyyy-MM-dd');
+}
+
+function streakPool(email, shared, mine) {
+  return challengePool(email, { access: shared.access, checks: shared.checks, challenges: shared.challenges || [], progress: mine.progress });
+}
+
+/** The student's streak, counting today. Never stops the lessons loading if something goes wrong. */
+function streakFor(email, shared, mine) {
+  try {
+    const today = streakToday();
+    const cacheKey = 'streak:' + generation('streaks') + ':' + email;
+    const cache = CacheService.getScriptCache();
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      const row = JSON.parse(cached);
+      if (String(row.last_day).slice(0, 10) === today && row.state !== 'revive') return streakView(row, today, [], 'same');
+    }
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      const found = streakRow(email);
+      const pool = streakPool(email, shared, mine);
+      const result = streakCheckin(found.row, today, pool);
+      if (result.changed) saveStreak(found, result.row, email);
+      cache.put(cacheKey, JSON.stringify(result.row), 21600);
+      return streakView(result.row, today, pool, result.event, result.lost ? { lost: result.lost } : null);
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (err) {
+    return null;
+  }
+}
+
+function answerStreak(email, shared, mine, answer) {
+  const today = streakToday();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const found = streakRow(email);
+    const pool = streakPool(email, shared, mine);
+    const result = streakAnswer(found.row || {}, today, pool, answer);
+    if (!result.ok) return { ok: false, error: result.error };
+    saveStreak(found, result.row, email);
+    CacheService.getScriptCache().put('streak:' + generation('streaks') + ':' + email, JSON.stringify(result.row), 21600);
+    return { correct: result.correct, accepted: result.accepted, event: result.event, streak: streakView(result.row, today, pool, result.event, result.lost ? { lost: result.lost } : null) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** The student's row in Streaks (or null), with where it is. Makes the tab if it is missing. */
+function streakRow(email) {
+  const book = SpreadsheetApp.getActive();
+  let sheet = book.getSheetByName('Streaks');
+  if (!sheet) { sheet = book.insertSheet('Streaks'); sheet.appendRow(SHEETS.Streaks); sheet.setFrozenRows(1); }
+  const values = sheet.getDataRange().getValues();
+  const head = values[0].map(h => String(h).trim().toLowerCase());
+  const at = head.indexOf('email');
+  for (let i = 1; i < values.length; i++) {
+    if (norm(values[i][at]) === email) {
+      const row = Object.fromEntries(head.map((h, j) => [h, values[i][j] instanceof Date ? Utilities.formatDate(values[i][j], TIME_ZONE, 'yyyy-MM-dd') : String(values[i][j]).replace(/^'/, '')]));
+      return { sheet: sheet, head: head, index: i + 1, row: row };
+    }
+  }
+  return { sheet: sheet, head: head, index: 0, row: null };
+}
+
+function saveStreak(found, row, email) {
+  // last_day is saved as text ('2026-12-21') so Sheets doesn't turn it into a date in another time zone.
+  const out = Object.assign({}, row, { email: email, updated: new Date(), last_day: "'" + row.last_day });
+  const values = found.head.map(h => (h in out ? out[h] : ''));
+  if (found.index) found.sheet.getRange(found.index, 1, 1, found.head.length).setValues([values]);
+  else found.sheet.appendRow(values);
 }
 
 function withStudent(shared, mine) {

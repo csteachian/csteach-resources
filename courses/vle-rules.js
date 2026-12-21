@@ -384,6 +384,144 @@ function cleanCourse(course, lessons, checks) {
   return { ok: true, lessons: outLessons, checks: outChecks };
 }
 
+/* ── Daily streaks ── */
+
+const STREAK_NEED = 3;      // right answers needed to revive a streak after one missed day
+const STREAK_MAX_WRONG = 3; // wrong answers allowed before the streak is lost
+
+/** Whole days from one 'YYYY-MM-DD' day to another. */
+function daysBetween(from, to) {
+  const ms = d => { const [y, m, day] = String(d).split('-').map(Number); return Date.UTC(y, m - 1, day); };
+  return Math.round((ms(to) - ms(from)) / 86400000);
+}
+
+/**
+ * The streak day for a moment in time: days start at 8am UK time (Europe/London), so a
+ * student who logs in at 7.30am still counts for the day before. Uses Intl, which browsers
+ * and Apps Script both have.
+ */
+function streakDay(date, startHour, timeZone) {
+  const shifted = new Date(new Date(date).getTime() - (startHour == null ? 8 : startHour) * 3600000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(shifted);
+}
+
+/**
+ * Questions a student can be asked to revive their streak: only from steps they have finished.
+ * They come from the Checks tab (exit tickets) and the optional Challenges tab, which has the
+ * same columns as Checks. Each has a key so the answer can stay on the server.
+ */
+function challengePool(email, data) {
+  const done = new Set();
+  (data.progress || []).forEach(r => {
+    if (norm(r.email) === norm(email)) done.add(`${norm(r.course)}|${norm(r.unit)}|${Number(r.step) || 1}`);
+  });
+  const pool = [];
+  const seen = new Set();
+  [['check', data.checks || []], ['challenge', data.challenges || []]].forEach(([from, rows]) => {
+    rows.forEach(r => {
+      const question = String(r.question || '').trim();
+      const answer = String(r.answer || '').trim();
+      const where = `${norm(r.course)}|${norm(r.unit)}|${Number(r.step) || 1}`;
+      if (!question || !answer || !done.has(where)) return;
+      const groups = studentGroups(email, r.course, data.access || []);
+      if (!isForStudent(r, email, groups)) return;
+      const key = `${where}|${question}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      pool.push({ key: key, course: norm(r.course), unit: norm(r.unit), step: Number(r.step) || 1, question: question, answer: answer, from: from });
+    });
+  });
+  return pool;
+}
+
+function pickQuestions(pool, count, avoid, random) {
+  const rand = random || Math.random;
+  const left = pool.filter(q => !(avoid || []).includes(q.key));
+  const picked = [];
+  while (picked.length < count && left.length) picked.push(left.splice(Math.floor(rand() * left.length), 1)[0].key);
+  return picked;
+}
+
+/**
+ * Called when a student opens their lessons or My courses. row is their Streaks row
+ * ({ streak, best, last_day, state, challenge }) or null; today is a streakDay().
+ * Returns { row, changed, event } where event is
+ *   'new' (first day), 'same' (already counted today), 'up' (one more day),
+ *   'revive' (missed one day: answer questions), 'forgiven' (missed one day, nothing to ask yet),
+ *   'reset' (missed two or more days: back to 0, and today is day 1; lost says how long it was).
+ */
+function streakCheckin(row, today, pool, random) {
+  const r = Object.assign({ streak: 0, best: 0, last_day: '', state: '', challenge: '' }, row || {});
+  r.streak = Number(r.streak) || 0;
+  r.best = Number(r.best) || 0;
+  r.last_day = r.last_day ? String(r.last_day).slice(0, 10) : '';
+  const challenge = parseChallenge(r.challenge);
+  const counted = n => { r.streak = n; r.best = Math.max(r.best, n); r.last_day = today; r.state = ''; r.challenge = ''; };
+
+  if (!r.last_day) { counted(1); return { row: r, changed: true, event: 'new' }; }
+  const gap = daysBetween(r.last_day, today);
+  if (gap <= 0) return { row: r, changed: false, event: 'same' };
+  if (gap === 1) { counted(r.streak + 1); return { row: r, changed: true, event: 'up' }; }
+  if (gap === 2) {
+    if (r.state === 'revive' && challenge && challenge.day === today) return { row: r, changed: false, event: 'revive' };
+    const keys = pickQuestions(pool || [], STREAK_NEED, [], random);
+    if (!keys.length) { counted(r.streak + 1); return { row: r, changed: true, event: 'forgiven' }; }
+    r.state = 'revive';
+    r.challenge = JSON.stringify({ day: today, keys: keys, at: 0, right: 0, wrong: 0, need: keys.length, asked: keys.slice() });
+    return { row: r, changed: true, event: 'revive' };
+  }
+  const lost = r.streak;
+  counted(1);
+  return { row: r, changed: true, event: 'reset', lost: lost };
+}
+
+function parseChallenge(value) {
+  if (!value) return null;
+  try { return typeof value === 'string' ? JSON.parse(value) : value; } catch (err) { return null; }
+}
+
+/**
+ * The student answers the current revive question. A right answer moves on; a wrong one
+ * shows the answer and swaps in a different question. STREAK_NEED right answers revive the
+ * streak (today counts too); STREAK_MAX_WRONG wrong answers lose it (today is day 1).
+ * Returns { ok, error?, row, correct, accepted (when wrong), event: 'next' | 'revived' | 'lost' }.
+ */
+function streakAnswer(row, today, pool, answer, random) {
+  const r = Object.assign({}, row);
+  const c = parseChallenge(r.challenge);
+  if (r.state !== 'revive' || !c || c.day !== today) return { ok: false, error: 'There is no streak challenge to answer today.' };
+  const q = pool.find(p => p.key === c.keys[c.at]);
+  // A question removed from the sheet since it was picked counts as right.
+  const accepted = q ? String(q.answer).split('|').map(normAnswer).filter(Boolean) : [];
+  const correct = q ? accepted.includes(normAnswer(answer)) : true;
+  if (correct) { c.right++; c.at++; }
+  else {
+    c.wrong++;
+    const swap = pickQuestions(pool, 1, c.asked || c.keys, random)[0];
+    if (swap) { c.keys[c.at] = swap; (c.asked = c.asked || []).push(swap); }
+  }
+  r.streak = Number(r.streak) || 0;
+  r.best = Number(r.best) || 0;
+  const finish = n => { r.streak = n; r.best = Math.max(r.best, n); r.last_day = today; r.state = ''; r.challenge = ''; };
+  const shown = q ? String(q.answer).split('|')[0].trim() : '';
+  if (c.right >= c.need) { finish(r.streak + 1); return { ok: true, row: r, correct: correct, accepted: correct ? '' : shown, event: 'revived' }; }
+  if (c.wrong >= STREAK_MAX_WRONG) { const lost = r.streak; finish(1); return { ok: true, row: r, correct: false, accepted: shown, event: 'lost', lost: lost }; }
+  r.challenge = JSON.stringify(c);
+  return { ok: true, row: r, correct: correct, accepted: correct ? '' : shown, event: 'next' };
+}
+
+/** What the page is told about a streak. Never includes answers. */
+function streakView(row, today, pool, event, extra) {
+  const r = row || {};
+  const c = r.state === 'revive' ? parseChallenge(r.challenge) : null;
+  const view = { count: Number(r.streak) || 0, best: Number(r.best) || 0, today: today, event: event || 'same', status: c ? 'revive' : 'ok' };
+  if (c) {
+    const q = (pool || []).find(p => p.key === c.keys[c.at]);
+    view.challenge = { question: q ? q.question : '', unit: q ? q.unit : '', course: q ? q.course : '', right: c.right, need: c.need, wrong: c.wrong, maxWrong: STREAK_MAX_WRONG };
+  }
+  return Object.assign(view, extra || {});
+}
+
 /* ── Admin dashboard ── */
 
 function isAdmin(email, admins) {
@@ -503,4 +641,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
