@@ -154,6 +154,8 @@ function doGet() {
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
  *   { action: 'mycourses', token }        the student's courses and progress (courses/my.html)
  *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
+ *   { action: 'builder-load', token, course }                  admins: one course's Lessons and Checks rows
+ *   { action: 'builder-save', token, course, stamp, lessons, checks }   admins: replaces those rows
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
@@ -168,6 +170,15 @@ function doPost(e) {
       const shared = sharedData();
       const data = { access: shared.access, lessons: shared.lessons, checks: shared.checks, progress: readTab('Progress'), activity: readTab('Activity') };
       return json({ ok: true, email: email, courses: adminView(data) });
+    }
+
+    if (request.action === 'builder-load' || request.action === 'builder-save') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      if (request.action === 'builder-save') {
+        const saved = saveCourse(course, request);
+        if (!saved.ok) return json({ ok: false, error: saved.error });
+      }
+      return json(Object.assign({ ok: true, email: email }, loadCourse(course)));
     }
 
     if (request.action === 'mycourses') {
@@ -244,6 +255,64 @@ function useCode(email, code) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ── Course builder (courses/admin/builder.html) ── */
+
+/** Every course id in Lessons, and one course's Lessons and Checks rows, with a stamp to spot changes. */
+function loadCourse(course) {
+  const lessons = readTab('Lessons');
+  const checks = readTab('Checks');
+  const ids = [];
+  lessons.forEach(row => { const id = norm(row.course); if (id && !ids.includes(id)) ids.push(id); });
+  const mine = {
+    lessons: lessons.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Lessons)),
+    checks: checks.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Checks))
+  };
+  return { courses: ids, course: course, lessons: mine.lessons, checks: mine.checks, stamp: stampOf(mine) };
+}
+
+function pick(row, columns) {
+  return Object.fromEntries(columns.map(col => [col, row[col] instanceof Date ? row[col].toISOString() : (row[col] == null ? '' : row[col])]));
+}
+
+function stampOf(value) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(value)));
+}
+
+/**
+ * Replaces every Lessons and Checks row of one course with the builder's rows, keeping all other
+ * courses as they are. Refuses if the course changed in the sheet since the builder loaded it.
+ */
+function saveCourse(course, request) {
+  const clean = cleanCourse(course, request.lessons, request.checks);
+  if (!clean.ok) return clean;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const now = loadCourse(norm(course));
+    if (request.stamp !== now.stamp) {
+      return { ok: false, error: 'Someone changed this course in the sheet since you opened it. Copy anything you need, then press Reload.' };
+    }
+    replaceRows('Lessons', norm(course), clean.lessons);
+    replaceRows('Checks', norm(course), clean.checks);
+    forget('static'); // students see the new lessons on their next click
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function replaceRows(name, course, rows) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(name);
+  if (!sheet) throw new Error(`The "${name}" sheet is missing. Run CSTeach → Set up sheets.`);
+  const values = sheet.getDataRange().getValues();
+  const head = values[0].map(h => String(h).trim().toLowerCase());
+  const at = head.indexOf('course');
+  const kept = values.slice(1).filter(row => norm(row[at]) !== course && row.some(v => v !== ''));
+  const all = kept.concat(rows.map(row => head.map(h => (h in row ? row[h] : ''))));
+  if (values.length > 1) sheet.getRange(2, 1, values.length - 1, head.length).clearContent();
+  if (all.length) sheet.getRange(2, 1, all.length, head.length).setValues(all);
 }
 
 function json(value) {

@@ -337,6 +337,53 @@ function makeCodes(course, count, taken, random) {
   return codes;
 }
 
+/* ── Course builder ── */
+
+const ITEM_TYPES = ['slides', 'video', 'notes', 'quiz', 'practice', 'sheet', 'task', 'link'];
+
+/**
+ * Checks and tidies a course sent from the course builder before it replaces that
+ * course's rows in Lessons and Checks. Returns { ok, error?, lessons, checks }.
+ */
+function cleanCourse(course, lessons, checks) {
+  const id = norm(course);
+  if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(id)) return { ok: false, error: 'A course id is lower-case letters, numbers and dashes, for example ah or games-club.' };
+  if (!Array.isArray(lessons) || !Array.isArray(checks)) return { ok: false, error: 'Nothing to save.' };
+  if (lessons.length > 3000 || checks.length > 3000) return { ok: false, error: 'That course is too big to save in one go.' };
+  const text = (value, max) => String(value == null ? '' : value).trim().slice(0, max);
+  const unitOf = value => norm(value).replace(/\s+/g, '-');
+  const outLessons = [];
+  for (let i = 0; i < lessons.length; i++) {
+    const row = lessons[i] || {};
+    const unit = unitOf(row.unit);
+    const step = Number(row.step);
+    const title = text(row.title, 300);
+    const where = `Item ${i + 1}${title ? ` ("${title}")` : ''}`;
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(unit)) return { ok: false, error: `${where} needs a unit id of letters, numbers and dashes.` };
+    if (!Number.isInteger(step) || step < 1) return { ok: false, error: `${where} needs a step number of 1 or more.` };
+    if (!title) return { ok: false, error: `Item ${i + 1} in unit ${unit}, step ${step} needs a title.` };
+    const type = ITEM_TYPES.includes(norm(row.type)) ? norm(row.type) : 'link';
+    const link = text(row.link, 2000);
+    if (link && !/^https?:\/\//i.test(link)) return { ok: false, error: `${where}: links must start with https://` };
+    if (!link && type !== 'task') return { ok: false, error: `${where} needs a link (only a task can have none).` };
+    const kind = kindOf(row) === 'core' ? '' : kindOf(row);
+    outLessons.push({ course: id, unit: unit, step: step, section: text(row.section, 200), type: type, title: title, link: link, kind: kind, students: text(row.students, 2000) });
+  }
+  const outChecks = [];
+  for (let i = 0; i < checks.length; i++) {
+    const row = checks[i] || {};
+    const unit = unitOf(row.unit);
+    const step = Number(row.step);
+    const question = text(row.question, 500);
+    const answer = text(row.answer, 500);
+    if (!question && !answer) continue; // an empty row left in the builder
+    if (!question || !answer) return { ok: false, error: `Check question ${i + 1} in unit ${unit}, step ${step} needs both a question and an answer.` };
+    if (!outLessons.some(l => l.unit === unit && l.step === step)) return { ok: false, error: `Check question "${question}" is in a step with no items (unit ${unit}, step ${step}).` };
+    outChecks.push({ course: id, unit: unit, step: step, question: question, answer: answer, students: text(row.students, 2000) });
+  }
+  return { ok: true, lessons: outLessons, checks: outChecks };
+}
+
 /* ── Admin dashboard ── */
 
 function isAdmin(email, admins) {
@@ -456,4 +503,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES };

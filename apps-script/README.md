@@ -53,7 +53,7 @@ badge away again (the old **Badges** row stays as a record).
 
 ### Admin dashboard
 
-`courses/admin.html` (linked as *Teacher dashboard* on the course hub) shows every course with its
+`courses/admin/` (https://csteachian.github.io/csteach-resources/courses/admin/) shows every course with its
 number of students, average progress and badges. Choose a course to see every student registered in
 **Access**: overall progress, steps done in each unit, badges, when they were last active (amber after
 7 days) and ⚠ for 3 or more wrong check answers. Click a student to see the step each unit is up to
@@ -61,6 +61,25 @@ and what is still to do in it. Search, filter by group, sort, and download the t
 
 Only Google accounts listed in the **Admins** tab get any data back from the script; anyone else
 sees an error. Teachers sign in with the same Google sign-in as students.
+
+The course hub doesn't link to the dashboard for students. Once an administrator has opened
+the dashboard in a browser, the hub shows a *Teacher dashboard* link there while that same Google
+account is signed in. Hiding the link is only for tidiness: the script refuses anyone not in **Admins**.
+
+### Course builder
+
+*Course builder* on the dashboard (`courses/admin/builder.html`) edits a course's rows in
+**Lessons** and **Checks** without opening the sheet. Choose a course (or *➕ New course…* and type
+an id such as `games-club`) and press *Open*. Each unit has its steps in order; each step has a
+section title, its items (type, title, link, main/support/extension, and who it is for) and any
+check questions. Use ↑ ↓ ✕ to reorder or remove, then *Save to sheet*. *Start from a course file*
+fills the builder from `courses/data/higher.json` or `ah.json`.
+
+Saving replaces only that course's rows (other courses are untouched), and students see the change
+on their next click. Only accounts in **Admins** can load or save. If someone edits the same course in
+the sheet while you have it open, saving is refused so nothing is overwritten; press *Reload*.
+Students' progress is stored by unit id, step number and item title, so renaming or reordering those
+in a course students have started resets their ticks for the changed items.
 
 ### My courses and course codes
 
