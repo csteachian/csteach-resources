@@ -6,7 +6,7 @@
       "courses": [
         { "id": "higher", "title": "Higher", "emoji": "🎓", "level": "higher", "data": "data/higher.json" },
         { "id": "n5", "title": "National 5", "emoji": "📗", "level": "n5", "url": "https://n5cs.csteach.uk" },
-        { "id": "ah", "title": "Advanced Higher", "emoji": "🚀", "level": "ah", "url": "https://ahcs.csteach.uk" },
+        { "id": "ah", "title": "Advanced Higher", "emoji": "🚀", "level": "ah", "data": "data/ah.json" },
         { "id": "n4", "title": "National 4", "emoji": "📘", "level": "n5", "url": "https://n4cs.csteach.uk" },
         { "id": "hnc", "title": "HNC Computing", "emoji": "🏛️", "url": "https://hnc.csteach.uk" },
         { "id": "hnd", "title": "HND Computing", "emoji": "🏢", "url": "https://hnd.csteach.uk" }
