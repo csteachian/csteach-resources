@@ -22,7 +22,7 @@
   let config, hub;
   try {
     config = await loadJSON('data/vle-config.json');
-    hub = await loadJSON('data/courses.json');
+    hub = await loadHub('');
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
   const hubCourses = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []);
   const info = id => hubCourses.find(c => c.id === id) || { id, title: id.charAt(0).toUpperCase() + id.slice(1), emoji: '📘' };

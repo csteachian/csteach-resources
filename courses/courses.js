@@ -139,15 +139,90 @@ function showAdminLink() {
   } catch (err) { /* not a valid token */ }
 }
 
+/* ── Course names ──
+ * Course names and emoji start in data/courses.json, but a teacher can change them in the
+ * Courses tab of the course sheet (or in the course builder). The sheet's names are fetched
+ * from the Apps Script (no sign-in needed: names aren't secret) and kept in this browser for
+ * 10 minutes, so most pages don't wait for them.
+ */
+const NAMES_KEY = 'csteach-course-names';
+const NAMES_FRESH_MS = 10 * 60 * 1000;
+
+async function fetchCourseNames(config) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(config.scriptUrl + '?action=names', { signal: controller.signal });
+    const result = await response.json();
+    if (!result.ok || !result.names) return null;
+    localStorage.setItem(NAMES_KEY, JSON.stringify({ at: Date.now(), names: result.names }));
+    return result.names;
+  } catch (err) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Names from the sheet: { id: { title, emoji } }. onChange(names) is called if newer ones arrive later. */
+async function courseNames(config, onChange) {
+  if (!config || !config.scriptUrl || params.has('demo')) return {};
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(NAMES_KEY) || 'null'); } catch (err) { /* ignore */ }
+  if (cached && Date.now() - cached.at < NAMES_FRESH_MS) return cached.names;
+  // A page that can redraw (onChange) shows what it has now and updates when the sheet answers.
+  if (cached || onChange) {
+    const had = cached ? cached.names : {};
+    fetchCourseNames(config).then(names => {
+      if (names && onChange && JSON.stringify(names) !== JSON.stringify(had)) onChange(names);
+    });
+    return had;
+  }
+  return (await fetchCourseNames(config)) || {};
+}
+
+/** Puts the sheet's names into courses.json's entries, and adds courses that only the sheet knows. */
+function applyCourseNames(hub, names) {
+  const all = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []);
+  Object.keys(names || {}).forEach(id => {
+    const named = names[id];
+    let entry = all.find(c => c.id === id);
+    if (!entry) { entry = { id }; (hub.hidden = hub.hidden || []).push(entry); all.push(entry); }
+    if (named.title) { entry.title = named.title; entry.sheetTitle = true; }
+    if (named.emoji) entry.emoji = named.emoji;
+  });
+  return hub;
+}
+
+/** data/courses.json with the sheet's course names. base is the path to courses/ ('' or '../'). */
+async function loadHub(base, onChange) {
+  const [hub, config] = await Promise.all([
+    loadJSON(base + 'data/courses.json'),
+    loadJSON(base + 'data/vle-config.json').catch(() => ({}))
+  ]);
+  const original = JSON.stringify(hub);
+  const names = await courseNames(config, onChange && (fresh => onChange(applyCourseNames(JSON.parse(original), fresh))));
+  return applyCourseNames(hub, names);
+}
+
+/** A course file's own title gives way to a name set in the sheet. */
+function useSheetTitle(course, entry) {
+  if (entry && entry.sheetTitle) course.title = entry.title;
+  return course;
+}
+
 /* ── Hub: courses/index.html ── */
 async function initHub() {
   const page = document.getElementById('page');
   showAdminLink();
   const list = document.getElementById('hub');
   let data;
-  try { data = await loadJSON('data/courses.json'); }
+  try { data = await loadHub('', fresh => draw(fresh)); }
   catch (err) { showLoadError(page, 'courses/data/courses.json', err); return; }
+  draw(data);
 
+  function draw(data) {
+  list.innerHTML = '';
   data.groups.forEach(group => {
     const section = el('div', 'hub-group');
     section.appendChild(el('div', 'section-label', group.title));
@@ -170,6 +245,7 @@ async function initHub() {
     section.appendChild(grid);
     list.appendChild(section);
   });
+  }
 }
 
 /* ── Course: courses/course.html?c=higher ── */
@@ -178,10 +254,10 @@ async function initCourse() {
   const courseId = params.get('c') || 'higher';
   let hub, course;
   try {
-    hub = await loadJSON('data/courses.json');
+    hub = await loadHub('');
     const entry = hub.groups.flatMap(g => g.courses).find(c => c.id === courseId && c.data);
     if (!entry) throw new Error(`there is no course called "${courseId}"`);
-    course = await loadJSON(entry.data);
+    course = useSheetTitle(await loadJSON(entry.data), entry);
   } catch (err) { showLoadError(page, `courses/data`, err); return; }
 
   document.title = `${course.title} · CSTeach`;
@@ -292,10 +368,10 @@ async function initNotes() {
   const body = document.getElementById('notesBody');
   let course;
   try {
-    const hub = await loadJSON('data/courses.json');
+    const hub = await loadHub('');
     const entry = hub.groups.flatMap(g => g.courses).find(c => c.id === courseId && c.data);
     if (!entry) throw new Error(`there is no course called "${courseId}"`);
-    course = await loadJSON(entry.data);
+    course = useSheetTitle(await loadJSON(entry.data), entry);
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
 
   // Find the unit and section that list these notes, for the title and related resources.

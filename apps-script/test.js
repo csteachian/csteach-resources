@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -214,6 +214,15 @@ st = streakCheckin(st.row, '2026-12-09', spool); assert.strictEqual(st.event, 'r
 st = streakCheckin({ streak: 9, best: 9, last_day: '2026-12-01' }, '2026-12-04', spool); assert.strictEqual(st.event, 'reset'); assert.strictEqual(st.lost, 9); assert.strictEqual(st.row.best, 9);
 // nothing finished yet: a missed day is forgiven
 st = streakCheckin({ streak: 4, best: 4, last_day: '2026-12-01' }, '2026-12-03', []); assert.strictEqual(st.event, 'forgiven'); assert.strictEqual(st.row.streak, 5);
+
+// Course names from the Courses tab
+assert.deepStrictEqual(courseNameMap([{ course: ' N4 ', title: ' National 4 ', emoji: '🧩' }, { course: 'ah', title: '', emoji: '' }, { course: '', title: 'x' }, { course: 'higher', title: 'Higher CS', emoji: '' }]),
+  { n4: { title: 'National 4', emoji: '🧩' }, higher: { title: 'Higher CS', emoji: '' } });
+assert.deepStrictEqual(cleanCourseName('  Advanced   Higher ', ' 🎓 '), { ok: true, title: 'Advanced Higher', emoji: '🎓' });
+assert.strictEqual(cleanCourseName('', '').ok, true, 'blank keeps the course list name');
+assert.strictEqual(cleanCourseName('x'.repeat(81), '').ok, false);
+assert.strictEqual(cleanCourseName('Higher', 'abc').ok, false);
+assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
 
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));
 const rows = lessonRows(higher, 'https://example.org/site');

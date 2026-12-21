@@ -337,6 +337,29 @@ function makeCodes(course, count, taken, random) {
   return codes;
 }
 
+/* ── Course names (Courses tab) ── */
+
+/** The Courses tab as { id: { title, emoji } }. Blank rows are skipped; a later row wins. */
+function courseNameMap(rows) {
+  const names = {};
+  (rows || []).forEach(row => {
+    const id = String(row.course == null ? '' : row.course).trim().toLowerCase();
+    const title = String(row.title == null ? '' : row.title).trim();
+    const emoji = String(row.emoji == null ? '' : row.emoji).trim();
+    if (id && (title || emoji)) names[id] = { title, emoji };
+  });
+  return names;
+}
+
+/** Checks a course name and emoji typed in the course builder. Returns { ok, error?, title, emoji }. */
+function cleanCourseName(title, emoji) {
+  title = String(title == null ? '' : title).replace(/\s+/g, ' ').trim();
+  emoji = String(emoji == null ? '' : emoji).trim();
+  if (title.length > 80) return { ok: false, error: 'Keep the course name to 80 characters or fewer.' };
+  if ([...emoji].length > 8 || /[<>a-z0-9]/i.test(emoji)) return { ok: false, error: 'The emoji box takes one emoji, for example 🎓.' };
+  return { ok: true, title, emoji };
+}
+
 /* ── Course builder ── */
 
 const ITEM_TYPES = ['slides', 'video', 'notes', 'quiz', 'practice', 'sheet', 'task', 'link'];
@@ -641,4 +664,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

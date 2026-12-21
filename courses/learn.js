@@ -36,11 +36,11 @@
   let config, course;
   try {
     config = await loadJSON('data/vle-config.json');
-    const hub = await loadJSON('data/courses.json');
+    const hub = await loadHub('');
     // A course can also live only in the Lessons sheet (for example a passion project given
     // with a course code): then unit names come from the sheet and the title from courses.json.
     const entry = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).find(c => c.id === courseId);
-    course = entry && entry.data ? await loadJSON(entry.data)
+    course = entry && entry.data ? useSheetTitle(await loadJSON(entry.data), entry)
       : { id: courseId, title: entry ? entry.title : courseId.charAt(0).toUpperCase() + courseId.slice(1), units: [], sheetOnly: true };
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
 

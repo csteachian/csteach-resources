@@ -20,7 +20,7 @@
   let config, hub;
   try {
     config = await loadJSON('../data/vle-config.json');
-    hub = await loadJSON('../data/courses.json');
+    hub = await loadHub('../');
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
 
   const configured = Boolean(config.scriptUrl && config.clientId);
@@ -33,10 +33,10 @@
   const courseFiles = {};
   async function courseInfo(id) {
     if (courseFiles[id] !== undefined) return courseFiles[id];
-    const entry = hub.groups.flatMap(g => g.courses).find(c => c.id === id);
+    const entry = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).find(c => c.id === id);
     courseFiles[id] = { title: entry ? entry.title : id, units: [] };
     if (entry && entry.data) {
-      try { courseFiles[id] = await loadJSON('../' + entry.data); } catch (err) { /* names fall back to ids */ }
+      try { courseFiles[id] = useSheetTitle(await loadJSON('../' + entry.data), entry); } catch (err) { /* names fall back to ids */ }
     }
     return courseFiles[id];
   }
