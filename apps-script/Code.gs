@@ -11,6 +11,9 @@
  *             optional exit-ticket questions; "|" separates accepted answers
  *   Badges    email | course | unit | earned   written by the script when a student finishes a unit
  *   Admins    email | name   who may open the admin dashboard (courses/admin.html)
+ *   Codes     code | course | units | groups | email | used_by | used_at | note
+ *             course codes students type on courses/my.html to add a course to their Access.
+ *             A code with an email works only for that student; each code works once.
  *   Activity  email | course | unit | step | item | event | detail | time
  *             written by the script: opened, watched (90% of a video), answered, attempt (wrong answer)
  *
@@ -31,7 +34,8 @@ const SHEETS = {
   Checks:   ['course', 'unit', 'step', 'question', 'answer', 'students'],
   Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time'],
   Badges:   ['email', 'course', 'unit', 'earned'],
-  Admins:   ['email', 'name']
+  Admins:   ['email', 'name'],
+  Codes:    ['code', 'course', 'units', 'groups', 'email', 'used_by', 'used_at', 'note']
 };
 
 /* ── Sheet menu and setup ── */
@@ -41,6 +45,7 @@ function onOpen() {
     .createMenu('CSTeach')
     .addItem('Set up sheets', 'setupSheets')
     .addItem('Set Google client ID…', 'promptClientId')
+    .addItem('Make course codes…', 'promptCodes')
     .addItem('Refresh site data now', 'refreshSiteData')
     .addToUi();
 }
@@ -87,6 +92,44 @@ function refreshSiteData() {
   SpreadsheetApp.getActive().toast('Students will see the latest sheet on their next click.', 'CSTeach');
 }
 
+/**
+ * CSTeach → Make course codes…: adds one unique code per student email to the Codes tab,
+ * or a number of codes that anyone can use once (for example to sell places later).
+ */
+function promptCodes() {
+  const ui = SpreadsheetApp.getUi();
+  const what = ui.prompt('Make course codes (1 of 2)',
+    'Which course? Type its id, for example: ah\nTo give only some units, add them after a space, for example: ah sdd, dbdd',
+    ui.ButtonSet.OK_CANCEL);
+  if (what.getSelectedButton() !== ui.Button.OK) return;
+  const parts = what.getResponseText().trim().split(/\s+/);
+  const course = (parts.shift() || '').toLowerCase();
+  if (!course) return ui.alert('No course id was given, so no codes were made.');
+  const units = parts.join(' ');
+
+  const who = ui.prompt('Make course codes (2 of 2)',
+    'Paste the students\' email addresses (separated by commas, spaces or new lines) to make one code each, tied to that student.\nOr type a number, for example 10, for codes that anyone can use once.',
+    ui.ButtonSet.OK_CANCEL);
+  if (who.getSelectedButton() !== ui.Button.OK) return;
+  const answer = who.getResponseText().trim();
+  const emails = /^\d+$/.test(answer) ? [] : answer.split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(e => e.includes('@'));
+  const count = emails.length || Math.min(Number(answer) || 0, 500);
+  if (!count) return ui.alert('No email addresses or number were given, so no codes were made.');
+
+  setupSheets(); // makes the Codes tab if this is the first time
+  const sheet = SpreadsheetApp.getActive().getSheetByName('Codes');
+  const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+  const taken = readTab('Codes').map(row => row.code);
+  const codes = makeCodes(course, count, taken);
+  const note = 'Made ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'd MMM yyyy');
+  const rows = codes.map((code, i) => {
+    const row = { code: code, course: course, units: units, groups: '', email: emails[i] || '', used_by: '', used_at: '', note: note };
+    return head.map(h => (h in row ? row[h] : ''));
+  });
+  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, head.length).setValues(rows);
+  ui.alert(`Made ${rows.length} code${rows.length === 1 ? '' : 's'} for ${course} at the bottom of the Codes tab. Give each student their code; they type it on the My courses page.`);
+}
+
 function promptClientId() {
   const ui = SpreadsheetApp.getUi();
   const answer = ui.prompt('Google OAuth client ID', 'Paste the client ID that ends in .apps.googleusercontent.com', ui.ButtonSet.OK_CANCEL);
@@ -109,6 +152,8 @@ function doGet() {
  *   { action: 'answer',   token, course, unit, step, question, answer }
  *   { action: 'complete', token, course, unit, step }
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
+ *   { action: 'mycourses', token }        the student's courses and progress (courses/my.html)
+ *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
@@ -123,6 +168,18 @@ function doPost(e) {
       const shared = sharedData();
       const data = { access: shared.access, lessons: shared.lessons, checks: shared.checks, progress: readTab('Progress'), activity: readTab('Activity') };
       return json({ ok: true, email: email, courses: adminView(data) });
+    }
+
+    if (request.action === 'mycourses') {
+      const shared = sharedData();
+      return json({ ok: true, email: email, courses: myCourses(email, withStudent(shared, studentData(email, shared, false))) });
+    }
+
+    if (request.action === 'redeem') {
+      const result = useCode(email, request.code);
+      if (!result.ok) return json({ ok: false, error: result.error });
+      const shared = sharedData();
+      return json({ ok: true, email: email, course: result.course, already: result.already, courses: myCourses(email, withStudent(shared, studentData(email, shared, false))) });
     }
 
     if (request.action === 'course') {
@@ -164,6 +221,28 @@ function doPost(e) {
     }
   } catch (err) {
     return json({ ok: false, error: String(err.message || err) });
+  }
+}
+
+/** Marks a code as used and gives the student the course in Access, under the lock so a code is never used twice. */
+function useCode(email, code) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const book = SpreadsheetApp.getActive();
+    const sheet = book.getSheetByName('Codes');
+    if (!sheet) return { ok: false, error: "That code doesn't match a course. Check it and try again." };
+    const result = redeemCode(email, code, readTab('Codes'));
+    if (!result.ok || result.already) return result;
+    const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+    const row = result.index + 2; // after the header row
+    sheet.getRange(row, head.indexOf('used_by') + 1).setValue(email);
+    sheet.getRange(row, head.indexOf('used_at') + 1).setValue(new Date());
+    book.getSheetByName('Access').appendRow(SHEETS.Access.map(col => result.access[col]));
+    forget('static'); // Access changed
+    return result;
+  } finally {
+    lock.releaseLock();
   }
 }
 

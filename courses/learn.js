@@ -37,15 +37,18 @@
   try {
     config = await loadJSON('data/vle-config.json');
     const hub = await loadJSON('data/courses.json');
-    const entry = hub.groups.flatMap(g => g.courses).find(c => c.id === courseId && c.data);
-    if (!entry) throw new Error(`there is no course called "${courseId}"`);
-    course = await loadJSON(entry.data);
+    // A course can also live only in the Lessons sheet (for example a passion project given
+    // with a course code): then unit names come from the sheet and the title from courses.json.
+    const entry = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).find(c => c.id === courseId);
+    course = entry && entry.data ? await loadJSON(entry.data)
+      : { id: courseId, title: entry ? entry.title : courseId.charAt(0).toUpperCase() + courseId.slice(1), units: [], sheetOnly: true };
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
 
   document.title = `${course.title} · My lessons`;
   document.getElementById('courseTitle').textContent = course.title;
   document.getElementById('openCourse').href = `course.html?c=${encodeURIComponent(courseId)}`;
-  const unitInfo = id => course.units.find(u => u.id === id) || { id, title: id, emoji: '' };
+  document.getElementById('openCourse').hidden = Boolean(course.sheetOnly); // no public overview page
+  const unitInfo = id => course.units.find(u => u.id === id) || { id, title: id.charAt(0).toUpperCase() + id.slice(1), emoji: '📘' };
 
   const configured = Boolean(config.scriptUrl && config.clientId);
   let demo = params.has('demo');

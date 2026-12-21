@@ -472,3 +472,25 @@
   0%   { opacity: 1; translate: 0 0; }
   100% { opacity: 0; translate: 0 520px; rotate: 540deg; }
 }
+
+/* ── My courses (my.html) ── */
+.my-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.my-course { display: block; margin: 0; padding: 1.2rem 1.3rem; color: var(--text); text-decoration: none; transition: border-color 0.2s, transform 0.2s; }
+.my-course:hover { border-color: var(--purple-light); transform: translateY(-2px); }
+.my-course.just-added { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(45,212,191,0.18); }
+.my-course-top { display: flex; align-items: center; gap: 0.6rem; }
+.my-course-emoji { font-size: 1.6rem; }
+.my-course-title { font-family: 'Fraunces', serif; font-size: 1.15rem; color: #fff; flex: 1; }
+.my-course-new { font-size: 0.7rem; color: var(--teal); border: 1px solid var(--teal); border-radius: 999px; padding: 0.1rem 0.5rem; }
+.my-course-go { display: inline-block; margin-top: 0.6rem; font-size: 0.8rem; color: var(--purple-light); }
+.code-box { max-width: 620px; }
+.code-box h2 { font-family: 'Fraunces', serif; color: #fff; font-size: 1.2rem; margin-bottom: 0.3rem; }
+.code-box .subtitle { margin-bottom: 0.9rem; }
+.code-input { text-transform: uppercase; letter-spacing: 0.08em; }
+.code-msg { font-size: 0.85rem; min-height: 1.2em; margin-top: 0.7rem; }
+.code-msg.good { color: var(--green); }
+.code-msg.bad { color: var(--red); }
+.mono { font-family: 'DM Mono', monospace; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.nav-right { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+.nav [hidden] { display: none; }

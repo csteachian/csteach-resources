@@ -1,5 +1,5 @@
 {
-  "_note": "The course hub (courses/index.html) is built from this file. A course with \"data\" opens in this site; otherwise \"url\" links to its existing page.",
+  "_note": "The course hub (courses/index.html) is built from this file. A course with \"data\" opens in this site; otherwise \"url\" links to its existing page. Courses in \"hidden\" are not shown on the hub (for example a passion project given with a course code) but give their title and emoji to My courses.",
   "groups": [
     {
       "title": "National Qualifications",
@@ -28,5 +28,8 @@
         { "id": "bge", "title": "BGE Computing Science", "emoji": "🧩", "level": "bge", "url": "https://bge.csteach.uk" }
       ]
     }
+  ],
+  "hidden": [
+    { "id": "passion", "title": "Passion project", "emoji": "✨" }
   ]
 }
