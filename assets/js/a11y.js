@@ -5,6 +5,8 @@
 (function () {
   const KEY = 'csteach-display';
   const root = document.documentElement;
+  // Course pages have a sidebar (courses/sidebar.js); set its folded width now so the page doesn't jump.
+  try { if (root.classList.contains('has-sidebar') && localStorage.getItem('csteach-sidebar') === 'folded') root.classList.add('sb-folded'); } catch (err) { /* storage blocked */ }
 
   const THEMES = [
     { id: 'default', name: 'Standard', who: 'The usual CSTeach colours', bg: '#0d0a2e', fg: '#e8e9f0', accent: '#8b5cf6' },
