@@ -22,6 +22,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
 | **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
+| **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
@@ -60,6 +61,31 @@ and what is still to do in it. Search, filter by group, sort, and download the t
 
 Only Google accounts listed in the **Admins** tab get any data back from the script; anyone else
 sees an error. Teachers sign in with the same Google sign-in as students.
+
+### My courses and course codes
+
+`courses/my.html` (*My courses* on the course hub, and *← My courses* on every lessons page)
+shows each signed-in student the courses they have in **Access**, with their progress and badges.
+Below that is a box for a **course code**, which adds a course to their Access row by itself.
+
+| Codes column | What it does |
+| --- | --- |
+| `code` | The code, e.g. `AH-7KQ4-X9PM`. Case, spaces and dashes don't matter when typed. |
+| `course`, `units`, `groups` | What the student gets, as in Access. Blank `units` means the whole course. |
+| `email` | Who the code is for. Anyone else who types it is told it belongs to another student. Leave blank for a code that the first student to use it gets. |
+| `used_by`, `used_at` | Filled in by the script. Each code works once. Clear both to let it be used again. |
+| `note` | Yours, e.g. who you gave it to. |
+
+To make codes, choose *CSTeach → Make course codes…*: type the course id (and units, if not all),
+then paste the students' emails. You get one unique code per student at the bottom of the
+**Codes** tab. Type a number instead of emails for codes anyone can use once, for example to
+sell places to students from other schools later. Only people who can open the sheet see the codes.
+
+**A course that only lives in the sheet.** For a passion project you don't want on the public
+course pages, add its lessons to **Lessons** with a new course id (e.g. `passion`) and give out
+codes for it. Its lessons page is `learn.html?c=passion`; unit names come from the `unit` column.
+To give it a proper title and emoji on *My courses*, add it to `"hidden"` in
+`courses/data/courses.json`, which keeps it off the course hub.
 
 ### Extra support and extension tasks for particular students
 

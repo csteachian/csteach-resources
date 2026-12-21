@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -128,6 +128,34 @@ assert.strictEqual(amyRow.units.cs.attempts, 1, 'one wrong answer earlier');
 assert.strictEqual(amyRow.units.dbdd, undefined, 'dbdd not assigned to Amy');
 assert.ok(amyRow.lastActive, 'has a last-active time');
 assert.strictEqual(ah.students.find(st => st.email === 'teacher@school.org').units.dbdd.total, 1);
+
+// Course codes
+const codes = [
+  { code: 'AH-AAAA-BBBB', course: 'ah', units: 'sdd', groups: 'stretch', email: 'amy@school.org', used_by: '', used_at: '' },
+  { code: 'PASSION-CCCC-DDDD', course: 'passion', units: '', groups: '', email: '', used_by: '', used_at: '' },
+  { code: 'AH-EEEE-FFFF', course: 'ah', units: '', groups: '', email: '', used_by: 'zed@school.org', used_at: '2026-12-01' }
+];
+let red = redeemCode('Amy@School.org', 'ah aaaa-bbbb', codes);
+assert.ok(red.ok && !red.already, red.error);
+assert.strictEqual(red.index, 0);
+assert.deepStrictEqual(red.access, { email: 'amy@school.org', course: 'ah', units: 'sdd', groups: 'stretch' });
+assert.strictEqual(redeemCode('bob@school.org', 'AH-AAAA-BBBB', codes).ok, false, 'tied to Amy');
+assert.ok(/another student/.test(redeemCode('bob@school.org', 'AH-AAAA-BBBB', codes).error));
+red = redeemCode('bob@school.org', 'passion-cccc-dddd', codes);
+assert.ok(red.ok); assert.strictEqual(red.access.units, 'all', 'blank units means all');
+assert.strictEqual(redeemCode('bob@school.org', 'AH-EEEE-FFFF', codes).error, 'This code has already been used.');
+assert.strictEqual(redeemCode('zed@school.org', 'AH-EEEE-FFFF', codes).already, true, 'same student again is fine');
+assert.strictEqual(redeemCode('bob@school.org', 'AH-XXXX-YYYY', codes).ok, false);
+assert.strictEqual(redeemCode('bob@school.org', '', codes).ok, false);
+const made = makeCodes('ah', 50, ['AH-AAAA-BBBB']);
+assert.strictEqual(new Set(made.map(normCode)).size, 50, 'codes are unique');
+assert.ok(made.every(c => /^AH-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(c)), made[0]);
+let calls = 0;
+const fixed = makeCodes('ah', 1, ['AH-AAAA-AAAA'], () => (calls++ < 8 ? 0 : 0.5));
+assert.ok(!fixed.includes('AH-AAAA-AAAA'), 'skips a code that already exists');
+const mine = myCourses('amy@school.org', data);
+assert.deepStrictEqual(mine.map(c => c.course), ['higher']);
+assert.strictEqual(mine[0].done, 2);
 
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));
 const rows = lessonRows(higher, 'https://example.org/site');

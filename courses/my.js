@@ -1,0 +1,211 @@
+// Student dashboard: courses/my.html
+// Lists every course the signed-in student has in the Access sheet, with their progress,
+// and lets them type a course code (from the Codes sheet) to add another course.
+(async function () {
+  const page = document.getElementById('page');
+  const TOKEN_KEY = 'csteach-id-token';
+  const DEMO_KEY = 'csteach-demo-codes';
+  const DEMO_EMAIL = 'demo.student@example.org';
+
+  // Same sign-in token as the lessons page, so signing in on one signs in on both.
+  function getToken() {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return null;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (payload.exp * 1000 > Date.now() + 60000) return token;
+    } catch (err) { /* not a valid token */ }
+    localStorage.removeItem(TOKEN_KEY);
+    return null;
+  }
+
+  let config, hub;
+  try {
+    config = await loadJSON('data/vle-config.json');
+    hub = await loadJSON('data/courses.json');
+  } catch (err) { showLoadError(page, 'courses/data', err); return; }
+  const hubCourses = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []);
+  const info = id => hubCourses.find(c => c.id === id) || { id, title: id.charAt(0).toUpperCase() + id.slice(1), emoji: '📘' };
+
+  const configured = Boolean(config.scriptUrl && config.clientId);
+  let demo = params.has('demo');
+
+  const signInBox = document.getElementById('signIn');
+  const mineBox = document.getElementById('mine');
+  const loadingBox = document.getElementById('loading');
+  const list = document.getElementById('courseList');
+  const codeMsg = document.getElementById('codeMsg');
+
+  /* ── Talking to the sheet (or the demo) ── */
+
+  async function api(body) {
+    if (demo) return demoApi(body);
+    const token = getToken();
+    if (!token) throw new Error('Your sign-in has expired. Please sign in again.');
+    const response = await fetch(config.scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // a "simple" request, so no CORS preflight
+      body: JSON.stringify(Object.assign({ token }, body))
+    });
+    const result = await response.json();
+    if (!result.ok) throw new Error(result.error || 'Something went wrong.');
+    return result;
+  }
+
+  // The demo student has Higher; the code AH-DEMO-2026 adds Advanced Higher.
+  let demoLessons = null;
+  async function demoApi(body) {
+    if (!demoLessons) {
+      demoLessons = [];
+      for (const c of hubCourses.filter(c => c.data)) {
+        demoLessons.push(...lessonRows(await loadJSON(c.data), new URL('../', location.href).href));
+      }
+    }
+    const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}');
+    const codes = [{ code: 'AH-DEMO-2026', course: 'ah', units: '', groups: '', email: DEMO_EMAIL, used_by: saved.used ? DEMO_EMAIL : '' }];
+    const access = [{ email: DEMO_EMAIL, course: 'higher', units: 'all' }];
+    if (saved.used) access.push({ email: DEMO_EMAIL, course: 'ah', units: 'all' });
+    const progressOf = id => {
+      const stored = JSON.parse(localStorage.getItem(`csteach-demo-progress-${id}`) || '{}');
+      return Array.isArray(stored.progress) ? stored.progress : [];
+    };
+    const data = () => ({ access, lessons: demoLessons, checks: [], progress: progressOf('higher').concat(progressOf('ah')), activity: [] });
+    await new Promise(resolve => setTimeout(resolve, 400)); // feel like a real request
+    if (body.action === 'redeem') {
+      const result = redeemCode(DEMO_EMAIL, body.code, codes);
+      if (!result.ok) throw new Error(result.error);
+      if (!result.already) {
+        access.push(result.access);
+        localStorage.setItem(DEMO_KEY, JSON.stringify({ used: true }));
+      }
+      return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
+    }
+    return { ok: true, email: DEMO_EMAIL, courses: myCourses(DEMO_EMAIL, data()) };
+  }
+
+  /* ── Sign in ── */
+
+  function showSignIn(message) {
+    mineBox.hidden = true;
+    loadingBox.hidden = true;
+    signInBox.hidden = false;
+    document.getElementById('signInMsg').textContent = message || '';
+    document.getElementById('notSetUp').hidden = configured;
+    document.getElementById('googleButton').hidden = !configured;
+    if (configured) startGoogle();
+  }
+
+  let googleReady = false;
+  function startGoogle() {
+    if (googleReady) return;
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => {
+      googleReady = true;
+      window.google.accounts.id.initialize({
+        client_id: config.clientId,
+        callback: response => {
+          localStorage.setItem(TOKEN_KEY, response.credential);
+          demo = false;
+          load();
+        },
+        auto_select: true
+      });
+      window.google.accounts.id.renderButton(document.getElementById('googleButton'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
+      window.google.accounts.id.prompt();
+    };
+    document.head.appendChild(script);
+  }
+
+  document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
+  document.getElementById('signOut').addEventListener('click', () => {
+    localStorage.removeItem(TOKEN_KEY);
+    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
+    demo = false;
+    showSignIn('You have signed out.');
+  });
+  document.getElementById('resetDemo').addEventListener('click', () => {
+    localStorage.removeItem(DEMO_KEY);
+    load();
+  });
+
+  /* ── Courses ── */
+
+  async function load() {
+    if (!demo && !getToken()) { showSignIn(); return; }
+    signInBox.hidden = true;
+    mineBox.hidden = true;
+    loadingBox.hidden = false;
+    document.getElementById('loadingText').textContent = demo ? 'Loading the demo…' : 'Loading your courses from the course sheet…';
+    try {
+      show(await api({ action: 'mycourses' }));
+    } catch (err) {
+      localStorage.removeItem(TOKEN_KEY);
+      showSignIn(err.message);
+    } finally {
+      loadingBox.hidden = true;
+    }
+  }
+
+  function show(result, added) {
+    mineBox.hidden = false;
+    document.getElementById('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${result.email}`;
+    document.getElementById('resetDemo').hidden = !demo;
+    document.getElementById('demoBanner').hidden = !demo;
+    list.innerHTML = '';
+    if (!result.courses.length) {
+      list.appendChild(el('p', 'no-items', "You haven't been given any courses yet. Ask your teacher, or add one with a code below."));
+      return;
+    }
+    const demoParam = demo ? '&demo' : '';
+    result.courses.forEach(c => {
+      const about = info(c.course);
+      const card = el('a', 'card my-course' + (c.course === added ? ' just-added' : ''));
+      card.href = `learn.html?c=${encodeURIComponent(c.course)}${demoParam}`;
+      const top = el('div', 'my-course-top');
+      top.append(el('span', 'my-course-emoji', about.emoji || '📘'), el('span', 'my-course-title', about.title));
+      if (c.course === added) top.appendChild(el('span', 'my-course-new', 'Just added'));
+      card.appendChild(top);
+      const pct = c.total ? Math.round(100 * c.done / c.total) : 0;
+      const bar = el('div', 'progress');
+      const fill = el('div', 'progress-fill');
+      fill.style.width = pct + '%';
+      bar.appendChild(fill);
+      card.appendChild(bar);
+      const parts = [`${c.done} of ${c.total} steps`, `${c.units} unit${c.units === 1 ? '' : 's'}`];
+      if (c.badges) parts.push(`🏅 ${c.badges} badge${c.badges === 1 ? '' : 's'}`);
+      card.appendChild(el('p', 'progress-label', parts.join(' · ')));
+      card.appendChild(el('span', 'my-course-go', c.done ? 'Carry on →' : 'Start →'));
+      list.appendChild(card);
+    });
+  }
+
+  document.getElementById('codeForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const input = document.getElementById('codeInput');
+    const button = document.getElementById('codeButton');
+    if (!input.value.trim()) { input.focus(); return; }
+    button.disabled = true;
+    button.textContent = 'Checking…';
+    codeMsg.className = 'code-msg';
+    codeMsg.textContent = '';
+    try {
+      const result = await api({ action: 'redeem', code: input.value });
+      const title = info(result.course).title;
+      show(result, result.course);
+      codeMsg.className = 'code-msg good';
+      codeMsg.textContent = result.already ? `You already have ${title}.` : `${title} has been added to your courses.`;
+      input.value = '';
+    } catch (err) {
+      if (!demo && /sign in/i.test(err.message)) { localStorage.removeItem(TOKEN_KEY); showSignIn(err.message); return; }
+      codeMsg.className = 'code-msg bad';
+      codeMsg.textContent = err.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Add course';
+    }
+  });
+
+  load();
+})();

@@ -263,6 +263,80 @@ function handleRequest(email, course, request, data) {
   return { ok: false, error: 'Unknown action.', add: add };
 }
 
+/* ── My courses and course codes ── */
+
+/** Every course this student is in, with how far through it they are. */
+function myCourses(email, data) {
+  const ids = [];
+  data.access.forEach(row => {
+    const course = norm(row.course);
+    if (norm(row.email) === norm(email) && course && !ids.includes(course)) ids.push(course);
+  });
+  return ids.map(course => {
+    const view = courseView(email, course, data);
+    let done = 0, total = 0, badges = 0;
+    view.forEach(u => {
+      done += u.steps.filter(st => st.state === 'done').length;
+      total += u.steps.length;
+      if (u.badge) badges++;
+    });
+    return { course: course, units: view.length, done: done, total: total, badges: badges };
+  });
+}
+
+/** Codes are compared ignoring case, spaces and dashes, so "ah-7kq4 x9pm" matches "AH-7KQ4-X9PM". */
+function normCode(value) {
+  return String(value == null ? '' : value).toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/**
+ * A student types a course code. codes are the rows of the Codes tab:
+ *   code | course | units | groups | email | used_by | used_at | note
+ * A code with an email can only be used by that student; a code with no email can be used
+ * by the first student who types it. Either way it works once. Using it again by the same
+ * student does nothing, so a double click is harmless.
+ * Returns { ok, error?, course, index (of the row in codes), already, access (row to add) }.
+ */
+function redeemCode(email, code, codes) {
+  const wanted = normCode(code);
+  if (wanted.length < 6) return { ok: false, error: 'Type the whole course code.' };
+  const index = codes.findIndex(row => normCode(row.code) === wanted);
+  const row = codes[index];
+  if (!row || !norm(row.course)) return { ok: false, error: "That code doesn't match a course. Check it and try again." };
+  if (norm(row.email) && norm(row.email) !== norm(email)) {
+    return { ok: false, error: `This code was made for another student. Make sure you are signed in with the right account (you are ${email}).` };
+  }
+  if (norm(row.used_by)) {
+    if (norm(row.used_by) === norm(email)) return { ok: true, already: true, course: norm(row.course), index: index };
+    return { ok: false, error: 'This code has already been used.' };
+  }
+  return {
+    ok: true,
+    already: false,
+    course: norm(row.course),
+    index: index,
+    access: { email: norm(email), course: norm(row.course), units: String(row.units || '').trim() || 'all', groups: String(row.groups || '').trim() }
+  };
+}
+
+/** New random codes like AH-7KQ4-X9PM that are not in taken (a list of existing codes). */
+function makeCodes(course, count, taken, random) {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I, which are easy to mix up
+  const prefix = normCode(course).slice(0, 6) || 'CODE';
+  const used = new Set((taken || []).map(normCode));
+  const rand = random || Math.random;
+  const codes = [];
+  while (codes.length < count) {
+    let body = '';
+    for (let i = 0; i < 8; i++) body += letters[Math.floor(rand() * letters.length)];
+    const code = `${prefix}-${body.slice(0, 4)}-${body.slice(4)}`;
+    if (used.has(normCode(code))) continue;
+    used.add(normCode(code));
+    codes.push(code);
+  }
+  return codes;
+}
+
 /* ── Admin dashboard ── */
 
 function isAdmin(email, admins) {
@@ -382,4 +456,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes };
