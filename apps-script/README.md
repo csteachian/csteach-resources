@@ -21,6 +21,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
 | **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
+| **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
@@ -47,6 +48,17 @@ them, the badge appears on the **My badges** shelf at the top of their lessons p
 to the **Badges** tab. Students can download a printable PDF certificate (their name and email from Google, the unit, course, date and time finished, steps done and check questions answered) and the badge as a picture. Unearned badges show how many
 steps are done. A badge is worked out from **Progress**, so deleting a step's row there takes the
 badge away again (the old **Badges** row stays as a record).
+
+### Admin dashboard
+
+`courses/admin.html` (linked as *Teacher dashboard* on the course hub) shows every course with its
+number of students, average progress and badges. Choose a course to see every student registered in
+**Access**: overall progress, steps done in each unit, badges, when they were last active (amber after
+7 days) and ⚠ for 3 or more wrong check answers. Click a student to see the step each unit is up to
+and what is still to do in it. Search, filter by group, sort, and download the table as a CSV.
+
+Only Google accounts listed in the **Admins** tab get any data back from the script; anyone else
+sees an error. Teachers sign in with the same Google sign-in as students.
 
 ### Extra support and extension tasks for particular students
 
