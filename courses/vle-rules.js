@@ -459,6 +459,36 @@ function myCourses(email, data) {
   });
 }
 
+/**
+ * A student's notifications: every review their teacher has asked for, on any course.
+ * Open ones first (oldest first), then ones done in the last doneDays days (newest first).
+ */
+function notificationsFor(email, data, doneDays) {
+  const keep = (doneDays == null ? 30 : doneDays) * 86400000;
+  const now = Date.now();
+  const ids = [];
+  (data.access || []).forEach(row => {
+    const course = norm(row.course);
+    if (norm(row.email) === norm(email) && course && !ids.includes(course)) ids.push(course);
+  });
+  const list = [];
+  ids.forEach(course => courseView(email, course, data).forEach(u => u.steps.forEach(st => {
+    if (!st.review || st.state === 'locked') return;
+    const r = st.review;
+    if (!r.open && r.done && now - new Date(r.done).getTime() > keep) return;
+    list.push({ course: course, unit: u.unit, step: st.step, section: st.section, focus: st.focus || '', note: r.note, asked: r.asked,
+      open: r.open, todo: r.todo.length, text: r.text, done: r.done, rating: r.open ? null : st.confidence });
+  })));
+  const open = list.filter(n => n.open).sort((a, b) => (a.asked || '').localeCompare(b.asked || ''));
+  const done = list.filter(n => !n.open).sort((a, b) => (b.done || '').localeCompare(a.done || ''));
+  return open.concat(done);
+}
+
+/** How many reviews the student still has to do, on any course. */
+function openReviewCount(email, data) {
+  return notificationsFor(email, data).filter(n => n.open).length;
+}
+
 /** Codes are compared ignoring case, spaces and dashes, so "ah-7kq4 x9pm" matches "AH-7KQ4-X9PM". */
 function normCode(value) {
   return String(value == null ? '' : value).toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -859,4 +889,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

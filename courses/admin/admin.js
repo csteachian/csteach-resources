@@ -116,8 +116,7 @@
   async function demoData() {
     const course = await courseInfo('higher');
     const lessons = lessonRows(course, new URL('../../', location.href).href);
-    // The demo course has no focus names, so each step borrows its first lesson's title.
-    lessons.forEach(l => { if (!l.focus) l.focus = (lessons.find(x => x.unit === l.unit && x.step === l.step) || l).title.replace(/^(Lesson|SDD)\s*\d+\w*\s*[-–:]\s*/i, ''); });
+    demoFocus(lessons);
     let seed = 7;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const names = ['amy.b', 'ben.c', 'chloe.d', 'daniel.e', 'erin.f', 'finlay.g', 'grace.h', 'harris.i', 'isla.j', 'jack.k', 'katie.l', 'lewis.m'];

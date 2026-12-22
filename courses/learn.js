@@ -62,8 +62,7 @@
 
   // Examples of extras given to one student (by email) or a group, as they would be in the Lessons sheet.
   const DEMO_EXTRAS = [
-    { course: 'higher', unit: 'cs', step: 1, type: 'practice', kind: 'support', students: 'demo.student@example.org',
-      title: 'Binary practice from our group session', link: new URL('../', location.href).href },
+    demoReviewExtra(new URL('../', location.href).href),
     { course: 'higher', unit: 'cs', step: 3, type: 'video', kind: 'support', students: 'demo.student@example.org',
       title: 'Another floating point worked example', link: 'https://www.youtube.com/watch?v=SePugYnzCPw' },
     { course: 'higher', unit: 'cs', step: 2, type: 'task', kind: 'extension', students: 'demo group',
@@ -78,23 +77,21 @@
     { course: 'higher', unit: 'cs', step: 2, question: 'Write −5 as an 8-bit two\'s complement number.', answer: '11111011' }
   ];
 
+  let jumpedToReview = false;
   let demoRows = null;
   async function demoApi(body) {
     const email = 'demo.student@example.org';
     if (!demoRows) {
-      demoRows = lessonRows(course, new URL('../', location.href).href);
-      // The demo course has no focus names, so each step borrows its first lesson's title.
-      demoRows.forEach(l => { if (!l.focus) l.focus = (demoRows.find(x => x.unit === l.unit && x.step === l.step) || l).title.replace(/^(Lesson|SDD)\s*\d+\w*\s*[-–:]\s*/i, ''); });
+      demoRows = demoFocus(lessonRows(course, new URL('../', location.href).href));
     }
     const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}');
     const data = {
       access: [{ email, course: courseId, units: 'all', groups: 'demo group' }],
       lessons: demoRows.concat(DEMO_EXTRAS),
       checks: DEMO_CHECKS,
-      progress: Array.isArray(saved.progress) ? saved.progress : [],
       // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
-      activity: Array.isArray(saved.activity) ? saved.activity : [{ email, course: courseId, unit: 'cs', step: 1, item: 'Review', event: 'review-request',
-        detail: 'Binary group: we worked through conversions on the whiteboard', time: new Date(Date.now() - 86400000).toISOString() }]
+      progress: demoSaved(courseId).progress,
+      activity: demoSaved(courseId).activity
     };
     if (body.action === 'streak-answer') return Streak.demo(email, data.progress, body, '');
     const result = handleRequest(email, courseId, body, data);
@@ -106,6 +103,8 @@
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
     localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, scores }));
     const reply = { ok: true, email, correct: result.correct, badge: result.badge, units: courseView(email, courseId, data) };
+    reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0);
+    keepSession(reply);
     if (body.action === 'course') reply.streak = await Streak.demo(email, data.progress, body, '');
     return reply;
   }
@@ -251,6 +250,13 @@
       tabs.appendChild(tab);
     });
     render();
+    // From the notifications page: go straight to the step to review.
+    const target = params.get('review');
+    if (target && !jumpedToReview) {
+      jumpedToReview = true;
+      const card = document.getElementById('review-' + target);
+      if (card) setTimeout(() => card.scrollIntoView({ block: 'start' }), 50);
+    }
   }
 
   function itemFromRow(row) {

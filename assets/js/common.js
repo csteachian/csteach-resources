@@ -180,10 +180,26 @@ function keepSession(result) {
     else if (before.toLowerCase() === String(result.email).toLowerCase()) localStorage.removeItem('csteach-admin');
     if ((localStorage.getItem('csteach-admin') || '') !== before) window.dispatchEvent(new Event('csteach-admin-change'));
   }
+  // How many reviews the student's teacher is waiting for, for the sidebar's Notifications badge.
+  if (result && typeof result.notifications === 'number' && result.email) {
+    localStorage.setItem(NOTIFY_KEY, JSON.stringify({ email: String(result.email).toLowerCase(), count: result.notifications }));
+    window.dispatchEvent(new Event('csteach-notifications-change'));
+  }
+}
+
+const NOTIFY_KEY = 'csteach-notifications';
+
+/** Open review requests for the signed-in student, as last reported by the course sheet. */
+function notificationCount(email) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(NOTIFY_KEY) || '{}');
+    return saved.email && saved.email === String(email || '').toLowerCase() ? Number(saved.count) || 0 : 0;
+  } catch (err) { return 0; }
 }
 
 function forgetSignIn() {
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(NOTIFY_KEY);
   localStorage.removeItem(GOOGLE_TOKEN_KEY);
 }
 

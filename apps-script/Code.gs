@@ -200,6 +200,7 @@ function doGet(e) {
  *                                                            and sets the course's name in the Courses tab
  *   { action: 'review-request', token, requests: [{ email, course, unit, step }], note }   admins: asks students to review a step
  *   { action: 'review', token, course, unit, step, text, rating }   a student's review of that step
+ *   { action: 'notifications', token }   the student's review requests on every course
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
@@ -253,7 +254,16 @@ function doPost(e) {
     if (request.action === 'mycourses') {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), courses: myCourses(email, withStudent(shared, mine)), streak: streakFor(email, shared, mine) });
+      const data = withStudent(shared, mine);
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data), courses: myCourses(email, data), streak: streakFor(email, shared, mine) });
+    }
+
+    // Everything the student's teacher has asked them to do (courses/notifications.html).
+    if (request.action === 'notifications') {
+      const shared = sharedData();
+      const data = withStudent(shared, studentData(email, shared, false));
+      const list = notificationsFor(email, data);
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: list.filter(n => n.open).length, list: list });
     }
 
     if (request.action === 'streak-answer') {
@@ -271,7 +281,8 @@ function doPost(e) {
     if (request.action === 'course') {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), units: courseView(email, course, withStudent(shared, mine)), streak: streakFor(email, shared, mine) });
+      const data = withStudent(shared, mine);
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data), units: courseView(email, course, data), streak: streakFor(email, shared, mine) });
     }
 
     // Saving: one request at a time, so a step is never finished twice or half saved.
@@ -308,7 +319,7 @@ function doPost(e) {
         });
       });
       if (changed) saveStudent(mine);
-      return json({ ok: true, email: email, correct: result.correct, badge: result.badge, units: courseView(email, course, data) });
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data), correct: result.correct, badge: result.badge, units: courseView(email, course, data) });
     } finally {
       lock.releaseLock();
     }

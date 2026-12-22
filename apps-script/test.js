@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, reviewRequestRows, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -325,6 +325,16 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   const hist = adminView(d)[0].students.find(x => x.email === 'amy@s.org').units.cs.reviews;
   assert.strictEqual(JSON.stringify(hist.map(h => [h.note, h.open, h.rating, Boolean(h.text)])), JSON.stringify([["Two's complement group, Tuesday", false, 3, true], ['Again', true, null, false]]), 'history kept');
   assert.strictEqual(adminView(d)[0].students.find(x => x.email === 'amy@s.org').reviewsOpen, 1);
+  // Notifications: the open one only (the done one was replaced by asking again)
+  let notes = notificationsFor('amy@s.org', d);
+  assert.strictEqual(JSON.stringify(notes.map(n => [n.unit, n.step, n.open, n.note, n.focus])), JSON.stringify([['cs', 1, true, 'Again', 'Binary']]));
+  assert.strictEqual(openReviewCount('amy@s.org', d), 1); assert.strictEqual(openReviewCount('bob@s.org', d), 0);
+  // a done review shows for 30 days
+  d.activity.push({ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Review', event: 'review', detail: 'Second look at it today', time: new Date().toISOString() },
+    { email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Confidence', event: 'confidence', detail: '4', time: new Date().toISOString() });
+  notes = notificationsFor('amy@s.org', d);
+  assert.strictEqual(notes.length, 1); assert.strictEqual(notes[0].open, false); assert.strictEqual(notes[0].rating, 4);
+  assert.strictEqual(notificationsFor('amy@s.org', d, -1).length, 0, 'older than the window');
 }
 
 // Practice pages opened on their own
