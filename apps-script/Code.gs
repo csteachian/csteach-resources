@@ -70,6 +70,10 @@ function onOpen() {
     .addItem('Set Google client ID…', 'promptClientId')
     .addItem('Make course codes…', 'promptCodes')
     .addItem('Refresh site data now', 'refreshSiteData')
+    .addSeparator()
+    .addItem('Daily support email: turn on (6pm)', 'turnOnSupportEmail')
+    .addItem('Daily support email: turn off', 'turnOffSupportEmail')
+    .addItem('Send the support email now', 'sendSupportEmailNow')
     .addToUi();
 }
 
@@ -116,6 +120,103 @@ function refreshSiteData() {
   forget('students');
   forget('streaks');
   SpreadsheetApp.getActive().toast('Students will see the latest sheet on their next click.', 'CSTeach');
+}
+
+/* ── Daily support email ──
+ * At about 6pm (UK time) every day, everyone in the Admins tab gets an email listing the students
+ * who rated a step 😟 or 😕 and haven't been asked to review it since, so nobody waits unnoticed.
+ * Nothing is sent on a day when there is nobody waiting. Turn it on from the CSTeach menu.
+ */
+const SUPPORT_EMAIL_HOUR = 18;
+const SITE_URL = 'https://csteachian.github.io/csteach-resources/'; // where the website is published
+
+function turnOnSupportEmail() {
+  turnOffSupportEmail(true);
+  ScriptApp.newTrigger('sendSupportEmail').timeBased().atHour(SUPPORT_EMAIL_HOUR).everyDays(1).inTimezone(TIME_ZONE).create();
+  SpreadsheetApp.getUi().alert('Daily support email is on',
+    `Every day between ${SUPPORT_EMAIL_HOUR}:00 and ${SUPPORT_EMAIL_HOUR + 1}:00 (UK time), everyone in the Admins tab gets an email listing students who rated a step 😟 or 😕 and haven't been asked to review it yet. No email is sent on days when nobody is waiting.\n\nUse "Send the support email now" to see what it looks like.`,
+    SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+function turnOffSupportEmail(quiet) {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sendSupportEmail').forEach(t => ScriptApp.deleteTrigger(t));
+  if (quiet !== true) SpreadsheetApp.getActive().toast('The daily support email is off.', 'CSTeach');
+}
+
+function sendSupportEmailNow() {
+  const sent = sendSupportEmail({ always: true });
+  SpreadsheetApp.getActive().toast(sent ? `Sent to ${sent} administrator${sent === 1 ? '' : 's'}.` : 'Nobody to send it to: add emails to the Admins tab.', 'CSTeach');
+}
+
+/** Builds and sends the email. Returns how many administrators it went to. */
+function sendSupportEmail(options) {
+  const always = Boolean(options && options.always);
+  const admins = readTab('Admins').map(r => String(r.email || '').trim()).filter(e => /^[^@\s]+@[^@\s]+$/.test(e));
+  if (!admins.length) return 0;
+  const data = { access: readTab('Access'), lessons: readTab('Lessons'), checks: readTab('Checks'), progress: readTab('Progress'), activity: readTab('Activity') };
+  const digest = supportDigest(adminView(data), Date.now());
+  if (!digest.steps.length && !always) return 0;
+  const names = siteNames();
+  const day = Utilities.formatDate(new Date(), TIME_ZONE, 'EEE d MMM');
+  const subject = digest.students
+    ? `CSTeach: ${digest.students} student${digest.students === 1 ? '' : 's'} waiting for support (${day})`
+    : `CSTeach: nobody waiting for support (${day})`;
+  const mail = supportEmailBody(digest, names);
+  MailApp.sendEmail({ to: admins.join(','), subject: subject, body: mail.text, htmlBody: mail.html, name: 'CSTeach' });
+  return admins.length;
+}
+
+/** Course and unit names from the website's course files, and the Courses tab. Falls back to ids. */
+function siteNames() {
+  const names = { courses: courseNameMap(readCourses()), units: {} };
+  try {
+    const hub = JSON.parse(UrlFetchApp.fetch(SITE_URL + 'courses/data/courses.json', { muteHttpExceptions: true }).getContentText());
+    const all = (hub.groups || []).flatMap(g => g.courses || []).concat(hub.hidden || []);
+    all.forEach(c => {
+      if (!names.courses[c.id]) names.courses[c.id] = { title: c.title, emoji: c.emoji || '' };
+      if (!c.data) return;
+      try {
+        const file = JSON.parse(UrlFetchApp.fetch(SITE_URL + 'courses/' + c.data, { muteHttpExceptions: true }).getContentText());
+        (file.units || []).forEach(u => { names.units[c.id + '|' + u.id] = { title: u.title, emoji: u.emoji || '' }; });
+      } catch (err) { /* unit ids instead */ }
+    });
+  } catch (err) { /* ids instead */ }
+  return names;
+}
+
+function supportEmailBody(digest, names) {
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const levels = { 1: '😟 Not confident', 2: '😕 A bit unsure' };
+  const dashboard = SITE_URL + 'courses/admin/';
+  const course = id => (names.courses[id] && names.courses[id].title) || id;
+  const unit = (c, u) => { const n = names.units[c + '|' + u]; return n ? `${n.emoji ? n.emoji + ' ' : ''}${n.title}` : u; };
+  const stepName = s => s.focus ? `${s.focus} (step ${s.step})` : `Step ${s.step}${s.section ? ' · ' + s.section : ''}`;
+  const waited = d => d == null ? '' : d === 0 ? 'today' : d === 1 ? '1 day ago' : `${d} days ago`;
+  if (!digest.steps.length) {
+    const text = `Nobody is waiting for support today: every 😟 or 😕 rating has a review asked for.\n\nDashboard: ${dashboard}`;
+    return { text: text, html: `<p>Nobody is waiting for support today: every 😟 or 😕 rating has a review asked for.</p><p><a href="${dashboard}">Open the dashboard</a></p>` };
+  }
+  const intro = `${digest.students} student${digest.students === 1 ? '' : 's'} rated a step 😟 or 😕 and ${digest.students === 1 ? "hasn't" : "haven't"} been asked to review it yet` +
+    (digest.fresh ? ` (${digest.fresh} rating${digest.fresh === 1 ? '' : 's'} in the last 24 hours)` : '') + '.';
+  const text = [intro, ''];
+  const html = [`<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">`, `<p>${esc(intro)}</p>`];
+  digest.steps.forEach(s => {
+    const where = `${course(s.course)} · ${unit(s.course, s.unit)} · ${stepName(s)}`;
+    text.push(`${where}: ${s.students.length} student${s.students.length === 1 ? '' : 's'}`);
+    html.push(`<h3 style="font-size:15px;margin:16px 0 4px">${esc(where)} <span style="font-weight:normal;color:#666">(${s.students.length})</span></h3><ul style="margin:0;padding-left:20px">`);
+    s.students.forEach(x => {
+      const line = `${x.email}: ${levels[x.rating] || x.rating}${x.days == null ? '' : ', rated ' + waited(x.days)}`;
+      text.push('  - ' + line);
+      html.push(`<li>${esc(line)}</li>`);
+    });
+    html.push('</ul>');
+    text.push('');
+  });
+  text.push(`On the dashboard, open "Low confidence" and press "Ask for a review" once you've worked with them: ${dashboard}`);
+  html.push(`<p style="margin-top:18px">Once you've worked with them, open <b>Low confidence</b> on the dashboard and press <b>Ask for a review</b>.</p>`,
+    `<p><a href="${dashboard}" style="background:#6b46c1;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none">Open the dashboard</a></p>`,
+    `<p style="color:#888;font-size:12px">Sent by the CSTeach course sheet every day at about ${SUPPORT_EMAIL_HOUR}:00. Turn it off from the CSTeach menu in the sheet.</p></div>`);
+  return { text: text.join('\n'), html: html.join('') };
 }
 
 /**

@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -335,6 +335,31 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   notes = notificationsFor('amy@s.org', d);
   assert.strictEqual(notes.length, 1); assert.strictEqual(notes[0].open, false); assert.strictEqual(notes[0].rating, 4);
   assert.strictEqual(notificationsFor('amy@s.org', d, -1).length, 0, 'older than the window');
+}
+
+// Daily support email: low ratings nobody has responded to yet
+{
+  const now = Date.parse('2026-12-22T18:00:00Z');
+  const lessons = [1, 2].map(step => ({ course: 'higher', unit: 'cs', step, type: 'slides', title: 'S' + step, link: 'https://s' + step, focus: step === 1 ? 'Binary' : '' }));
+  const d = { access: ['amy', 'bob', 'cat'].map(n => ({ email: n + '@s.org', course: 'higher', units: 'all' })), lessons, checks: [],
+    progress: ['amy', 'bob', 'cat'].map(n => ({ email: n + '@s.org', course: 'higher', unit: 'cs', step: 1 })),
+    activity: [
+      { email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, event: 'confidence', detail: '1', time: '2026-12-22T10:00:00Z' },
+      { email: 'bob@s.org', course: 'higher', unit: 'cs', step: 1, event: 'confidence', detail: '2', time: '2026-12-18T10:00:00Z' },
+      { email: 'cat@s.org', course: 'higher', unit: 'cs', step: 1, event: 'confidence', detail: '2', time: '2026-12-18T10:00:00Z' },
+      { email: 'cat@s.org', course: 'higher', unit: 'cs', step: 1, event: 'review-request', detail: '', time: '2026-12-19T10:00:00Z' },
+      { email: 'amy@s.org', course: 'higher', unit: 'cs', step: 2, event: 'confidence', detail: '4', time: '2026-12-22T10:00:00Z' }] };
+  let dg = supportDigest(adminView(d), now);
+  assert.strictEqual(dg.students, 2, 'cat has been asked to review');
+  assert.strictEqual(JSON.stringify(dg.steps.map(x => [x.unit, x.step, x.focus, x.students.map(y => [y.email, y.rating, y.days])])),
+    JSON.stringify([['cs', 1, 'Binary', [['amy@s.org', 1, 0], ['bob@s.org', 2, 4]]]]));
+  assert.strictEqual(dg.fresh, 1);
+  // cat reviews but is still unsure: waiting again
+  d.activity.push({ email: 'cat@s.org', course: 'higher', unit: 'cs', step: 1, event: 'review', detail: 'We went over it', time: '2026-12-20T10:00:00Z' },
+    { email: 'cat@s.org', course: 'higher', unit: 'cs', step: 1, event: 'confidence', detail: '2', time: '2026-12-20T10:00:00Z' });
+  assert.strictEqual(supportDigest(adminView(d), now).students, 3);
+  d.activity = d.activity.filter(r => r.detail !== '1' && r.detail !== '2');
+  assert.strictEqual(supportDigest(adminView(d), now).steps.length, 0);
 }
 
 // Practice pages opened on their own
