@@ -79,6 +79,9 @@
 .b-count { font-size: 0.75rem; color: var(--muted); flex: 1; }
 .b-step { border: 1px solid var(--purple-border); border-radius: 12px; padding: 0.8rem 0.9rem; margin-bottom: 0.8rem; background: rgba(var(--surface-rgb),0.5); }
 .b-step-head { display: flex; align-items: center; gap: 10px; margin-bottom: 0.6rem; }
+.b-focus { display: flex; align-items: center; gap: 10px; margin-bottom: 0.6rem; }
+.b-focus .b-label { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--muted); min-width: 3.2rem; }
+.b-focus .check-input { flex: 1 1 auto; height: auto; min-width: 0; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.6rem; }
 .b-step-no { font-family: 'DM Mono', monospace; font-size: 0.8rem; color: var(--purple-light); white-space: nowrap; }
 .b-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
 .b-row .check-input, .b-step-head .check-input { min-width: 0; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.6rem; }
@@ -120,3 +123,29 @@
 .support-step { font-size: 0.82rem; font-weight: 600; color: var(--heading); min-width: 260px; }
 .support-who { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .support-count { font-size: 0.72rem; color: var(--muted); margin-right: 4px; }
+
+/* ── Asking for reviews after group work, and the reviews that came back ── */
+.support-row.addressed { opacity: 0.75; }
+.support-done { margin-left: 0.6rem; font-weight: 500; font-size: 0.75rem; color: var(--green); }
+.conf-chip.asked { border-style: dashed; opacity: 0.85; }
+.support-ask { padding: 0.25rem 0.75rem; font-size: 0.75rem; margin-left: 4px; }
+.review-form { flex-basis: 100%; margin: 0.4rem 0 0.2rem; padding: 0.7rem 0.8rem; border: 1px solid var(--purple-border); border-radius: 10px; background: rgba(var(--surface-rgb),0.6); }
+.review-help { font-size: 0.75rem; color: var(--muted); margin: 0 0 0.5rem; }
+.review-people { border: 0; padding: 0; margin: 0 0 0.5rem; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.review-people legend { font-size: 0.72rem; color: var(--muted); padding: 0; margin-bottom: 4px; }
+.review-person { font-size: 0.8rem; color: var(--text); display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.review-note { width: 100%; box-sizing: border-box; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.45rem 0.6rem; resize: vertical; min-height: 0; height: auto; }
+.review-buttons { display: flex; gap: 8px; margin-top: 0.5rem; }
+.review-buttons .btn { padding: 0.35rem 0.9rem; font-size: 0.8rem; }
+.review-msg { font-size: 0.75rem; color: var(--orange); margin: 0.4rem 0 0; min-height: 1em; }
+.review-rounds { border-color: rgba(var(--info-rgb),0.45); background: rgba(var(--info-rgb),0.06); }
+#reviewList { padding: 0 1rem 0.8rem; }
+.review-round { padding-top: 0.6rem; margin-top: 0.2rem; border-top: 1px solid var(--purple-border); }
+.review-head { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: baseline; font-size: 0.78rem; }
+.review-teacher-note { font-size: 0.78rem; color: var(--text); margin: 0.3rem 0; font-style: italic; }
+.review-answers { list-style: none; margin: 0.3rem 0 0; padding: 0; display: grid; gap: 4px; }
+.review-answers li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 0.78rem; }
+.review-name { font-weight: 600; color: var(--heading); min-width: 6rem; }
+.review-text { color: var(--text); flex: 1 1 260px; }
+.review-archive { margin-top: 0.8rem; }
+.review-archive summary { font-size: 0.78rem; color: var(--muted); padding: 0.3rem 0; }

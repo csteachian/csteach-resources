@@ -112,9 +112,12 @@
   }
 
   // Made-up students for the demo, built with the same rules as the real sheet.
+  let demoState = null;
   async function demoData() {
     const course = await courseInfo('higher');
     const lessons = lessonRows(course, new URL('../../', location.href).href);
+    // The demo course has no focus names, so each step borrows its first lesson's title.
+    lessons.forEach(l => { if (!l.focus) l.focus = (lessons.find(x => x.unit === l.unit && x.step === l.step) || l).title.replace(/^(Lesson|SDD)\s*\d+\w*\s*[-–:]\s*/i, ''); });
     let seed = 7;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const names = ['amy.b', 'ben.c', 'chloe.d', 'daniel.e', 'erin.f', 'finlay.g', 'grace.h', 'harris.i', 'isla.j', 'jack.k', 'katie.l', 'lewis.m'];
@@ -132,13 +135,21 @@
         steps.slice(0, done).forEach((step, k) => progress.push({ email, course: 'higher', unit, step, completed: new Date(Date.now() - (daysAgo + done - k) * day).toISOString() }));
         // Made-up confidence ratings for the steps this student has reached.
         steps.slice(0, done + 1).forEach(step => {
-          if (rand() < 0.6) activity.push({ email, course: 'higher', unit, step, item: 'Confidence', event: 'confidence', detail: String(1 + Math.floor(rand() * 4)) });
+          if (rand() < 0.6) activity.push({ email, course: 'higher', unit, step, item: 'Confidence', event: 'confidence', detail: String(1 + Math.floor(rand() * 4)), time: new Date(Date.now() - Math.floor(rand() * 14) * day).toISOString() });
         });
         if (rand() < 0.3) for (let a = 0; a < 1 + Math.floor(rand() * 4); a++) activity.push({ email, course: 'higher', unit, step: done + 1, item: 'Check', event: 'attempt', time: new Date(Date.now() - daysAgo * day).toISOString() });
       });
     });
-    const data = { access, lessons, progress, activity, checks: [] };
-    return { ok: true, email: 'demo.teacher@example.org', courses: adminView(data) };
+    // Two made-up rounds of reviews: one last week (in the archive), one this week.
+    const at = days => new Date(Date.now() - days * day).toISOString();
+    const row = (who, event, detail, days) => activity.push({ email: who + '@demo-school.org', course: 'higher', unit: 'cs', step: 1, item: event === 'confidence' ? 'Confidence' : 'Review', event, detail, time: at(days) });
+    ['amy.b', 'ben.c'].forEach(who => row(who, 'review-request', 'Binary group at lunchtime', 10));
+    row('amy.b', 'review', 'We practised converting numbers with the place value table.', 9); row('amy.b', 'confidence', '3', 9);
+    row('ben.c', 'review', 'Went over how to count in binary using fingers.', 8); row('ben.c', 'confidence', '4', 8);
+    ['chloe.d', 'daniel.e'].forEach(who => row(who, 'review-request', 'Worked through examples on the whiteboard', 2));
+    row('chloe.d', 'review', 'Did more examples and checked them with a partner.', 1); row('chloe.d', 'confidence', '3', 1);
+    demoState = { access, lessons, progress, activity, checks: [] };
+    return { ok: true, email: 'demo.teacher@example.org', courses: adminView(demoState) };
   }
 
   async function load() {
@@ -245,6 +256,7 @@
       (students.length !== selected.students.length ? ` · showing ${students.length}` : '');
 
     renderSupport(students);
+    renderReviews(students);
     table.innerHTML = '';
     const head = table.createTHead().insertRow();
     ['Student', 'Overall', 'Confidence'].forEach(h => head.appendChild(el('th', null, h)));
@@ -332,7 +344,7 @@
         const when = typeof p.badge === 'string' ? ` on ${new Date(p.badge).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
         item.appendChild(el('div', null, `🏅 Badge earned${when}`));
       } else if (p.current) {
-        item.appendChild(el('div', null, `Up next: step ${p.current.step}${p.current.section ? ' · ' + p.current.section : ''}`));
+        item.appendChild(el('div', null, `Up next: ${stepName(p.current).replace(/^Step/, 'step')}`));
         const t = p.current.todo;
         if (t && (t.open || t.watch || t.answer)) {
           const needs = [];
@@ -351,8 +363,8 @@
           rated.appendChild(el('span', 'muted', 'Low confidence: '));
           low.forEach(r => {
             const level = CONFIDENCE_LEVELS[r.rating - 1];
-            const chip = el('span', 'conf-chip level-' + r.rating, `${level.emoji} Step ${r.step}${r.section ? ' · ' + r.section : ''}`);
-            chip.title = level.label;
+            const chip = el('span', 'conf-chip level-' + r.rating, `${level.emoji} ${stepName(r)}`);
+            chip.title = level.label + (ratedWhen(r.time) ? `, rated ${ratedWhen(r.time)}` : '');
             rated.appendChild(chip);
           });
         }
@@ -367,8 +379,19 @@
     cell.appendChild(list);
   }
 
+  // A step as the teacher sees it: its focus (set in the course builder) if it has one, else its section.
+  function stepName(r) {
+    return r.focus ? `${r.focus} (step ${r.step})` : `Step ${r.step}${r.section ? ' · ' + r.section : ''}`;
+  }
+
+  function ratedWhen(time) {
+    const date = time ? new Date(time) : null;
+    return date && !isNaN(date) ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  }
+
   // Steps that students (those shown, after search and group filter) rated 😟 or 😕, with who,
-  // so the teacher can see at a glance who to group together for support.
+  // so the teacher can see at a glance who to group together for support. A student the teacher
+  // has asked to review that step (and who hasn't yet) counts as addressed.
   function renderSupport(students) {
     const box = document.getElementById('supportGroups');
     const groups = new Map();
@@ -376,33 +399,185 @@
       const p = s.units[u];
       (p && p.confidence || []).filter(r => r.rating <= 2).forEach(r => {
         const key = u + '|' + r.step;
-        if (!groups.has(key)) groups.set(key, { unit: u, step: r.step, section: r.section, students: [] });
-        groups.get(key).students.push({ email: s.email, rating: r.rating });
+        if (!groups.has(key)) groups.set(key, { unit: u, step: r.step, section: r.section, focus: r.focus, students: [] });
+        const asked = (p.reviews || []).find(rv => rv.step === r.step && rv.open);
+        groups.get(key).students.push({ email: s.email, rating: r.rating, time: r.time, asked: asked ? asked.asked : '' });
       });
     }));
     box.hidden = !groups.size;
     if (!groups.size) return;
     const order = selected.units;
-    const list = Array.from(groups.values()).sort((a, b) => (b.students.length - a.students.length) || (order.indexOf(a.unit) - order.indexOf(b.unit)) || (a.step - b.step));
-    const people = new Set(list.flatMap(g => g.students.map(x => x.email))).size;
-    document.getElementById('supportSummary').textContent =
-      `😟 Low confidence: ${list.length} step${list.length === 1 ? '' : 's'}, ${people} student${people === 1 ? '' : 's'}. Show who to group for support`;
+    const waiting = g => g.students.filter(x => !x.asked).length;
+    const list = Array.from(groups.values()).sort((a, b) => (Boolean(!waiting(a)) - Boolean(!waiting(b))) || (waiting(b) - waiting(a)) ||
+      (order.indexOf(a.unit) - order.indexOf(b.unit)) || (a.step - b.step));
+    const todo = list.filter(waiting);
+    const people = new Set(todo.flatMap(g => g.students.filter(x => !x.asked).map(x => x.email))).size;
+    const addressed = list.length - todo.length;
+    document.getElementById('supportSummary').textContent = todo.length
+      ? `😟 Low confidence: ${todo.length} step${todo.length === 1 ? '' : 's'}, ${people} student${people === 1 ? '' : 's'}` +
+        (addressed ? ` (${addressed} more addressed)` : '') + '. Show who to group for support'
+      : `✅ Low confidence: all ${list.length} step${list.length === 1 ? '' : 's'} addressed, waiting for reviews`;
     const holder = document.getElementById('supportList');
     holder.innerHTML = '';
     list.forEach(g => {
       const info = unitInfo(selected.course, g.unit);
-      const row = el('div', 'support-row');
-      row.appendChild(el('div', 'support-step', `${info.emoji || ''} ${info.title} · Step ${g.step}${g.section ? ' · ' + g.section : ''}`.trim()));
+      const row = el('div', 'support-row' + (waiting(g) ? '' : ' addressed'));
+      const title = el('div', 'support-step', `${info.emoji || ''} ${info.title} · ${stepName(g)}`.trim());
+      if (!waiting(g)) {
+        const when = g.students.map(x => x.asked).sort().pop();
+        title.appendChild(el('span', 'support-done', `✓ Addressed${ratedWhen(when) ? ', reviews asked ' + ratedWhen(when) : ''}`));
+      }
+      row.appendChild(title);
       const who = el('div', 'support-who');
       who.appendChild(el('span', 'support-count', `${g.students.length} student${g.students.length === 1 ? '' : 's'}`));
       g.students.forEach(x => {
-        const chip = el('span', 'conf-chip level-' + x.rating, `${CONFIDENCE_LEVELS[x.rating - 1].emoji} ${x.email.split('@')[0]}`);
-        chip.title = `${x.email}: ${CONFIDENCE_LEVELS[x.rating - 1].label}`;
+        const chip = el('span', 'conf-chip level-' + x.rating + (x.asked ? ' asked' : ''), `${x.asked ? '⏳' : CONFIDENCE_LEVELS[x.rating - 1].emoji} ${x.email.split('@')[0]}`);
+        chip.title = `${x.email}: ${CONFIDENCE_LEVELS[x.rating - 1].label}` + (ratedWhen(x.time) ? `, rated ${ratedWhen(x.time)}` : '') +
+          (x.asked ? `. Asked to review ${ratedWhen(x.asked)}, not done yet.` : '');
         who.appendChild(chip);
       });
+      if (waiting(g)) {
+        const ask = el('button', 'btn btn-secondary support-ask', 'Ask for a review…');
+        ask.type = 'button';
+        ask.addEventListener('click', () => { ask.hidden = true; row.appendChild(reviewForm(g, () => { ask.hidden = false; })); });
+        who.appendChild(ask);
+      }
       row.appendChild(who);
       holder.appendChild(row);
     });
+  }
+
+  // After working with a group: choose who, say what you did, and send it back to them.
+  function reviewForm(g, onCancel) {
+    const form = el('form', 'review-form');
+    form.appendChild(el('p', 'review-help', 'Each student writes a sentence about what you did and rates this step again. ' +
+      'Any 🤝 items you have given them in this step (in the course builder) must be opened first.'));
+    const people = el('fieldset', 'review-people');
+    people.appendChild(el('legend', null, 'Students'));
+    g.students.filter(x => !x.asked).forEach(x => {
+      const label = el('label', 'review-person');
+      const box = el('input');
+      box.type = 'checkbox'; box.checked = true; box.value = x.email;
+      label.append(box, ` ${x.email.split('@')[0]}`);
+      label.title = x.email;
+      people.appendChild(label);
+    });
+    const note = el('textarea', 'check-input review-note');
+    note.rows = 2; note.maxLength = 300;
+    note.placeholder = 'What you did together (students see this), e.g. Worked through examples on the whiteboard';
+    note.setAttribute('aria-label', 'What you did together');
+    const msg = el('p', 'review-msg');
+    msg.setAttribute('role', 'status');
+    const send = el('button', 'btn', 'Send to students');
+    send.type = 'submit';
+    const cancel = el('button', 'btn btn-secondary', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => { form.remove(); onCancel(); });
+    const buttons = el('div', 'review-buttons');
+    buttons.append(send, cancel);
+    form.append(people, note, buttons, msg);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const chosen = [...people.querySelectorAll('input:checked')].map(b => b.value);
+      if (!chosen.length) { msg.textContent = 'Choose at least one student.'; return; }
+      send.disabled = true;
+      msg.textContent = 'Sending…';
+      try {
+        const result = await askForReviews(chosen.map(email => ({ email, course: selected.course, unit: g.unit, step: g.step })), note.value);
+        courses = result.courses;
+        selectCourse(selected.course);
+        document.getElementById('supportGroups').open = true;
+        document.getElementById('reviewRounds').open = true;
+      } catch (err) {
+        send.disabled = false;
+        msg.textContent = err.message;
+      }
+    });
+    setTimeout(() => note.focus(), 0);
+    return form;
+  }
+
+  async function askForReviews(requests, note) {
+    if (demo) {
+      const made = reviewRequestRows(requests, note, demoState);
+      if (!made.ok) throw new Error(made.error);
+      const now = new Date().toISOString();
+      made.rows.forEach(row => demoState.activity.push(Object.assign({ time: now }, row)));
+      return { ok: true, courses: adminView(demoState) };
+    }
+    const response = await fetch(config.scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'review-request', token: getToken(), requests, note })
+    });
+    const result = await response.json();
+    keepSession(result);
+    if (!result.ok) throw new Error(result.error || 'Something went wrong.');
+    return result;
+  }
+
+  // Reviews the teacher asked for, grouped by step and request: the last week's on show,
+  // older ones in the archive.
+  const ARCHIVE_DAYS = 7;
+  function renderReviews(students) {
+    const box = document.getElementById('reviewRounds');
+    const rounds = new Map();
+    students.forEach(s => selected.units.forEach(u => {
+      ((s.units[u] || {}).reviews || []).forEach(rv => {
+        const key = [u, rv.step, rv.asked, rv.note].join('|');
+        if (!rounds.has(key)) rounds.set(key, { unit: u, step: rv.step, section: rv.section, focus: rv.focus, note: rv.note, asked: rv.asked, students: [] });
+        rounds.get(key).students.push(Object.assign({ email: s.email }, rv));
+      });
+    }));
+    box.hidden = !rounds.size;
+    if (!rounds.size) return;
+    const cutoff = Date.now() - ARCHIVE_DAYS * 86400000;
+    const all = Array.from(rounds.values()).sort((a, b) => (b.asked || '').localeCompare(a.asked || ''));
+    const recent = all.filter(r => !r.asked || new Date(r.asked).getTime() >= cutoff);
+    const old = all.filter(r => !recent.includes(r));
+    const waitingCount = recent.reduce((n, r) => n + r.students.filter(x => x.open).length, 0);
+    document.getElementById('reviewSummary').textContent = `📝 Reviews: ${recent.length} this week` +
+      (waitingCount ? `, ${waitingCount} still to do` : '') + (old.length ? ` · ${old.length} in the archive` : '');
+    const holder = document.getElementById('reviewList');
+    holder.innerHTML = '';
+    if (!recent.length) holder.appendChild(el('p', 'muted', `No reviews asked for in the last ${ARCHIVE_DAYS} days.`));
+    recent.forEach(r => holder.appendChild(reviewRound(r)));
+    if (old.length) {
+      const archive = el('details', 'review-archive');
+      archive.appendChild(el('summary', null, `Archive: ${old.length} older review${old.length === 1 ? '' : 's'}`));
+      old.forEach(r => archive.appendChild(reviewRound(r)));
+      holder.appendChild(archive);
+    }
+  }
+
+  function reviewRound(r) {
+    const info = unitInfo(selected.course, r.unit);
+    const card = el('div', 'review-round');
+    const done = r.students.filter(x => x.text).length;
+    const head = el('div', 'review-head');
+    head.append(el('span', 'support-step', `${info.emoji || ''} ${info.title} · ${stepName(r)}`.trim()),
+      el('span', 'muted', `asked ${ratedWhen(r.asked) || ''} · ${done} of ${r.students.length} reviewed`));
+    card.appendChild(head);
+    if (r.note) card.appendChild(el('p', 'review-teacher-note', `What we did: ${r.note}`));
+    const list = el('ul', 'review-answers');
+    r.students.forEach(x => {
+      const li = el('li', x.text ? 'reviewed' : 'waiting');
+      li.appendChild(el('span', 'review-name', x.email.split('@')[0]));
+      li.title = x.email;
+      if (x.text) {
+        const level = CONFIDENCE_LEVELS[(x.rating || 0) - 1];
+        if (level) li.appendChild(el('span', 'conf-chip level-' + level.rating, `${level.emoji} ${level.label}`));
+        li.appendChild(el('span', 'review-text', `“${x.text}”`));
+        if (ratedWhen(x.done)) li.appendChild(el('span', 'muted', ratedWhen(x.done)));
+      } else if (x.replaced) {
+        li.appendChild(el('span', 'muted', 'Not done before you asked again'));
+      } else {
+        li.appendChild(el('span', 'muted', x.waitingOn ? `⏳ Waiting: ${x.waitingOn} assigned item${x.waitingOn === 1 ? '' : 's'} to finish first` : '⏳ Not reviewed yet'));
+      }
+      list.appendChild(li);
+    });
+    card.appendChild(list);
+    return card;
   }
 
   // The student's average confidence as an emoji and number, with a count of steps rated 1–2.

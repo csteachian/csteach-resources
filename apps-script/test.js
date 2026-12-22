@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, reviewRequestRows, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -180,7 +180,7 @@ let built = cleanCourse('Games-Club', [
   { unit: 'intro-unit', step: 2, type: 'weird', title: 'More', link: 'https://e.org', kind: 'Extension', students: 'Set A' }
 ], [{ unit: 'intro-unit', step: 2, question: 'Q?', answer: 'a|b' }, { unit: 'intro-unit', step: 1, question: '', answer: '' }]);
 assert.ok(built.ok, built.error);
-assert.deepStrictEqual(built.lessons[0], { course: 'games-club', unit: 'intro-unit', step: 1, section: 'Start', type: 'slides', title: 'Welcome', link: 'https://docs.google.com/x', kind: '', students: '' });
+assert.deepStrictEqual(built.lessons[0], { course: 'games-club', unit: 'intro-unit', step: 1, section: 'Start', focus: '', type: 'slides', title: 'Welcome', link: 'https://docs.google.com/x', kind: '', students: '' });
 assert.strictEqual(built.lessons[2].type, 'link'); assert.strictEqual(built.lessons[2].kind, 'extension');
 assert.strictEqual(built.checks.length, 1, 'empty check rows are dropped');
 assert.ok(!cleanCourse('Bad Id!', [], []).ok);
@@ -248,7 +248,7 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   let r = rate(1, 2); assert.ok(r.ok, r.error);
   assert.deepStrictEqual(r.add.Activity, [{ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Confidence', event: 'confidence', detail: '2' }]);
   d.activity.push(...r.add.Activity);
-  assert.strictEqual(rate(1, 2).add.Activity.length, 0, 'same rating again adds nothing');
+  assert.strictEqual(rate(1, 2).add.Activity.length, 1, 'rating the same again is saved, so the date is fresh');
   r = rate(2, 4); assert.ok(r.ok); d.activity.push(...r.add.Activity);
   assert.strictEqual(rate(3, 3).ok, false, 'locked step');
   assert.strictEqual(rate(1, 5).ok, false); assert.strictEqual(rate(1, 0).ok, false);
@@ -263,6 +263,68 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.strictEqual(again.lowConfidence, 1); assert.strictEqual(again.units.cs.lowConfidence, 1);
   assert.deepStrictEqual(again.units.cs.confidence.map(x => [x.step, x.rating]), [[1, 3], [2, 1]]);
   assert.strictEqual(CONFIDENCE_LEVELS.length, 4);
+  // When it was rated, and the step's focus
+  d.lessons[0].focus = "  Two's complement ";
+  d.activity.push({ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Confidence', event: 'confidence', detail: '2', time: new Date('2026-12-01T10:00:00Z') });
+  view = courseView('amy@s.org', 'higher', d)[0];
+  assert.strictEqual(view.steps[0].focus, "Two's complement");
+  assert.strictEqual(view.steps[0].confidence, 2);
+  assert.strictEqual(view.steps[0].ratedAt, '2026-12-01T10:00:00.000Z');
+  assert.strictEqual(view.steps[1].ratedAt, '', 'no time known');
+  assert.strictEqual(view.steps[2].focus, '', 'locked steps still have a focus field');
+  const low = adminView(d)[0].students[0].units.cs.confidence[0];
+  assert.strictEqual(JSON.stringify(low), JSON.stringify({ step: 1, section: '', focus: "Two's complement", rating: 2, time: '2026-12-01T10:00:00.000Z' }));
+  assert.strictEqual(cleanCourse('higher', [{ unit: 'cs', step: 1, type: 'task', title: 'T', focus: ' Binary ' }], []).lessons[0].focus, 'Binary');
+}
+
+// Reviews after group work
+{
+  const lessons = [
+    { course: 'higher', unit: 'cs', step: 1, type: 'slides', title: 'A', link: 'https://a', focus: 'Binary' },
+    { course: 'higher', unit: 'cs', step: 1, type: 'video', title: 'Help video', link: 'https://youtu.be/abcdefghijk', kind: 'support', students: 'set b' },
+    { course: 'higher', unit: 'cs', step: 1, type: 'sheet', title: 'Help sheet', link: 'https://h', kind: 'support', students: 'amy@s.org' },
+    { course: 'higher', unit: 'cs', step: 1, type: 'task', title: 'Talk it through', link: '', kind: 'support', students: 'amy@s.org' },
+    { course: 'higher', unit: 'cs', step: 2, type: 'slides', title: 'B', link: 'https://b' },
+    { course: 'higher', unit: 'cs', step: 3, type: 'slides', title: 'C', link: 'https://c' }];
+  const d = { access: [{ email: 'amy@s.org', course: 'higher', units: 'all', groups: 'Set B' }, { email: 'bob@s.org', course: 'higher', units: 'all' }], lessons, checks: [],
+    progress: [{ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1 }], activity: [
+      { email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Confidence', event: 'confidence', detail: '1', time: '2026-12-01T09:00:00Z' }] };
+  const review = (text, rating, who = 'amy@s.org', step = 1) => handleRequest(who, 'higher', { action: 'review', unit: 'cs', step, text, rating }, d);
+  assert.strictEqual(review('We went over it together', 3).ok, false, 'nothing asked yet');
+  // the teacher asks
+  let made = reviewRequestRows([{ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1 }], '  Two\'s complement group, Tuesday ', d);
+  assert.ok(made.ok, made.error); assert.strictEqual(made.rows[0].event, 'review-request'); assert.strictEqual(made.rows[0].detail, "Two's complement group, Tuesday");
+  assert.strictEqual(reviewRequestRows([{ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 3 }], '', d).ok, false, 'locked step');
+  assert.strictEqual(reviewRequestRows([{ email: 'zed@s.org', course: 'higher', unit: 'cs', step: 1 }], '', d).ok, false, 'not on the course');
+  assert.strictEqual(reviewRequestRows([], '', d).ok, false);
+  assert.strictEqual(reviewRequestRows([{ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1 }], 'x'.repeat(301), d).ok, false);
+  d.activity.push(Object.assign({ time: '2026-12-02T09:00:00Z' }, made.rows[0]));
+  let st = courseView('amy@s.org', 'higher', d)[0].steps[0];
+  assert.strictEqual(st.review.open, true); assert.strictEqual(st.review.note, "Two's complement group, Tuesday");
+  assert.strictEqual(JSON.stringify(st.review.todo), JSON.stringify([{ title: 'Help video', need: 'watch' }, { title: 'Help sheet', need: 'open' }]), 'assigned items with links, not core or the task');
+  assert.strictEqual(courseView('bob@s.org', 'higher', d)[0].steps[0].review, null, 'only for amy');
+  assert.strictEqual(myCourses('amy@s.org', d)[0].reviews, 1);
+  let r = review('We went over it together', 3); assert.strictEqual(r.ok, false); assert.ok(/Help video, Help sheet/.test(r.error), r.error);
+  d.activity.push({ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Help video', event: 'watched' }, { email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Help sheet', event: 'opened' });
+  assert.strictEqual(review('too short', 3).ok, false);
+  assert.strictEqual(review('We went over it together', 0).ok, false);
+  r = review('  We went over   it together with the whiteboard. ', 3); assert.ok(r.ok, r.error);
+  assert.strictEqual(JSON.stringify(r.add.Activity.map(a => [a.event, a.detail])), JSON.stringify([['review', 'We went over it together with the whiteboard.'], ['confidence', '3']]));
+  d.activity.push(...r.add.Activity.map(a => Object.assign({ time: '2026-12-03T09:00:00Z' }, a)));
+  st = courseView('amy@s.org', 'higher', d)[0].steps[0];
+  assert.strictEqual(st.review.open, false); assert.strictEqual(st.review.text, 'We went over it together with the whiteboard.'); assert.strictEqual(st.confidence, 3);
+  assert.strictEqual(st.review.done, '2026-12-03T09:00:00.000Z');
+  assert.strictEqual(review('Another go at the review', 4).ok, false, 'done once');
+  const a = adminView(d)[0].students.find(x => x.email === 'amy@s.org');
+  assert.strictEqual(a.reviewsOpen, 0); assert.strictEqual(a.units.cs.reviews[0].text, 'We went over it together with the whiteboard.'); assert.strictEqual(a.units.cs.reviews[0].rating, 3);
+  assert.strictEqual(a.units.cs.reviews[0].focus, 'Binary');
+  // asked again: a fresh review
+  d.activity.push({ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Review', event: 'review-request', detail: 'Again', time: '2026-12-04T09:00:00Z' });
+  st = courseView('amy@s.org', 'higher', d)[0].steps[0];
+  assert.strictEqual(st.review.open, true); assert.strictEqual(st.review.note, 'Again'); assert.strictEqual(st.review.todo.length, 0, 'already opened');
+  const hist = adminView(d)[0].students.find(x => x.email === 'amy@s.org').units.cs.reviews;
+  assert.strictEqual(JSON.stringify(hist.map(h => [h.note, h.open, h.rating, Boolean(h.text)])), JSON.stringify([["Two's complement group, Tuesday", false, 3, true], ['Again', true, null, false]]), 'history kept');
+  assert.strictEqual(adminView(d)[0].students.find(x => x.email === 'amy@s.org').reviewsOpen, 1);
 }
 
 // Practice pages opened on their own

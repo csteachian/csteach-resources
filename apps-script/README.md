@@ -17,7 +17,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | Sheet | Columns | What it does |
 | --- | --- | --- |
 | **Access** | `email`, `course`, `units`, `groups` | One row per student and course. `units` is a list of unit ids, e.g. `cs, sdd`, or `all`. `groups` is optional, e.g. `Set B, needs support`. |
-| **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). |
+| **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students`, `focus` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). `focus` names what the step is about (only the first one in a step is used); the course builder fills it in. |
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
 | **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
@@ -59,11 +59,16 @@ badge away again (the old **Badges** row stays as a record).
 
 Under every step a student has reached, the lessons page asks *How confident do you feel about this
 step?* with four buttons: 😟 Not confident, 😕 A bit unsure, 🙂 Fairly confident and 😄 Very
-confident. Students can change their answer at any time; the latest one counts. Choosing one of the
-first two thanks them and points them to the step's 🤝 support items, if it has any.
+confident. Once they have rated a step, it shows their last rating and when they gave it (for
+example *😕 A bit unsure · rated 3 Dec 2026*) with a *Rate again* button, so they can check in
+again at any time, such as before a test. The latest rating counts, and rating the same again still
+saves, so the date stays fresh. Choosing one of the first two thanks them and points them to the
+step's 🤝 support items, if it has any.
 
 Each rating is saved as a row in **Activity** with `event` *confidence* and the rating (1 to 4) in
-`detail`, so every change is kept. The dashboard (below) shows them.
+`detail` and the date in `time`, so every change is kept. The dashboard (below) shows them, named
+by each step's **focus** (see the course builder) where it has one, such as *Two's complement
+(step 2)*, so you can see exactly what a student is unsure about. Hover over a name chip for the date.
 
 ### Admin dashboard
 
@@ -77,6 +82,28 @@ low rating. *Sort: least confident* puts the students who may need help first. A
 list of every step someone rated 😟 or 😕, most students first, with who they are, so you can see
 who to group for support. It follows the search and group filter. Search, filter by group,
 sort, and download the table as a CSV (with average confidence and low ratings).
+
+#### Reviews after group work
+
+When you have worked with a group on a step from the *Low confidence* list, press **Ask for a
+review…** on that step. Tick the students you worked with, add a short note on what you did (they
+see it), and press *Send to students*. Each student then sees *📝 Review from your teacher* on that
+step (with a 📝 on the unit tab, a note at the top of the unit and on *My courses*). They write a
+sentence about what you did and what helped, and rate the step again.
+
+If you want them to do something first, give them 🤝 support items in that step in the course
+builder (put their email or group in *Only for*). Every one of those items with a link must be
+opened (videos watched) before the review box appears.
+
+On the dashboard, a step where everyone you asked is still to review shows **✓ Addressed** and
+moves to the bottom of the *Low confidence* list; their name chips show ⏳. If a student's new
+rating is still 😟 or 😕, they appear in the list again. **📝 Reviews** lists each request from the
+last 7 days with every student's sentence and new rating, or what they're still waiting on. After
+7 days a request moves to the *Archive* inside it. Asking the same students again about the same
+step starts a new review; the earlier one stays in the history.
+
+Requests and reviews are rows in **Activity** (`event` *review-request* with your note, and
+*review* with the student's sentence, followed by their new *confidence* row).
 
 Only Google accounts listed in the **Admins** tab get any data back from the script; anyone else
 sees an error. Teachers sign in with the same Google sign-in as students.
@@ -92,7 +119,8 @@ Hiding the link is only for tidiness: the script refuses anyone not in **Admins*
 *Course builder* on the dashboard (`courses/admin/builder.html`) edits a course's rows in
 **Lessons** and **Checks** without opening the sheet. Choose a course (or *➕ New course…* and type
 an id such as `games-club`) and press *Open*. Each unit has its steps in order; each step has a
-section title, its items (type, title, link, main/support/extension, and who it is for) and any
+section title, a **focus** (what the step is about, such as *Two's complement*; students see it
+in the step's heading and the dashboard uses it for confidence ratings), its items (type, title, link, main/support/extension, and who it is for) and any
 check questions. Use ↑ ↓ ✕ to reorder or remove, then *Save to sheet*. *Start from a course file*
 fills the builder from `courses/data/higher.json` or `ah.json`.
 

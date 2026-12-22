@@ -186,6 +186,7 @@
       const parts = [`${c.done} of ${c.total} steps`, `${c.units} unit${c.units === 1 ? '' : 's'}`];
       if (c.badges) parts.push(`🏅 ${c.badges} badge${c.badges === 1 ? '' : 's'}`);
       card.appendChild(el('p', 'progress-label', parts.join(' · ')));
+      if (c.reviews) card.appendChild(el('p', 'my-course-review', `📝 Your teacher has asked you to review ${c.reviews === 1 ? 'a step' : c.reviews + ' steps'}`));
       card.appendChild(el('span', 'my-course-go', c.done ? 'Carry on →' : 'Start →'));
       list.appendChild(card);
     });
