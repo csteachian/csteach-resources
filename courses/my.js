@@ -3,21 +3,11 @@
 // and lets them type a course code (from the Codes sheet) to add another course.
 (async function () {
   const page = document.getElementById('page');
-  const TOKEN_KEY = 'csteach-id-token';
   const DEMO_KEY = 'csteach-demo-codes';
   const DEMO_EMAIL = 'demo.student@example.org';
 
   // Same sign-in token as the lessons page, so signing in on one signs in on both.
-  function getToken() {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) return null;
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      if (payload.exp * 1000 > Date.now() + 60000) return token;
-    } catch (err) { /* not a valid token */ }
-    localStorage.removeItem(TOKEN_KEY);
-    return null;
-  }
+  function getToken() { return currentToken(); } // courses.js: a session or Google token
 
   let config, hub;
   try {
@@ -48,6 +38,7 @@
       body: JSON.stringify(Object.assign({ token }, body))
     });
     const result = await response.json();
+    keepSession(result);
     if (!result.ok) throw new Error(result.error || 'Something went wrong.');
     return result;
   }
@@ -107,7 +98,7 @@
       window.google.accounts.id.initialize({
         client_id: config.clientId,
         callback: response => {
-          localStorage.setItem(TOKEN_KEY, response.credential);
+          newGoogleSignIn(response.credential);
           demo = false;
           load();
         },
@@ -119,9 +110,19 @@
     document.head.appendChild(script);
   }
 
+  // A tab left open after the sign-in runs out says so, instead of looking signed in.
+  function checkStillSignedIn() {
+    if (demo || mineBox.hidden || getToken()) return;
+    mineBox.hidden = true;
+    showSignIn('Your sign-in has run out. Please sign in again.');
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkStillSignedIn(); });
+  window.addEventListener('focus', checkStillSignedIn);
+  setInterval(checkStillSignedIn, 60000);
+
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
   document.getElementById('signOut').addEventListener('click', () => {
-    localStorage.removeItem(TOKEN_KEY);
+    forgetSignIn();
     if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
     demo = false;
     showSignIn('You have signed out.');
@@ -142,7 +143,7 @@
     try {
       show(await api({ action: 'mycourses' }));
     } catch (err) {
-      localStorage.removeItem(TOKEN_KEY);
+      forgetSignIn();
       showSignIn(err.message);
     } finally {
       loadingBox.hidden = true;
@@ -207,7 +208,7 @@
       codeMsg.textContent = result.already ? `You already have ${title}.` : `${title} has been added to your courses.`;
       input.value = '';
     } catch (err) {
-      if (!demo && /sign in/i.test(err.message)) { localStorage.removeItem(TOKEN_KEY); showSignIn(err.message); return; }
+      if (!demo && /sign in/i.test(err.message)) { forgetSignIn(); showSignIn(err.message); return; }
       codeMsg.className = 'code-msg bad';
       codeMsg.textContent = err.message;
     } finally {

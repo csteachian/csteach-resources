@@ -6,7 +6,6 @@
 
 (async function () {
   const page = document.getElementById('page');
-  const TOKEN_KEY = 'csteach-id-token'; // shared with the student page, so one sign-in works for both
   const ADMIN_KEY = 'csteach-admin';    // the email that last opened this dashboard as an administrator
 
   const signInBox = document.getElementById('signIn');
@@ -44,16 +43,7 @@
 
   /* ── Sign in (same Google sign-in as the student page) ── */
 
-  function getToken() {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) return null;
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      if (payload.exp * 1000 > Date.now() + 60000) return token;
-    } catch (err) { /* not a valid token */ }
-    localStorage.removeItem(TOKEN_KEY);
-    return null;
-  }
+  function getToken() { return currentToken(); } // courses.js: a session or Google token
 
   function showLoading(text) {
     signInBox.hidden = true;
@@ -84,7 +74,7 @@
         client_id: config.clientId,
         callback: response => {
           showLoading('Signing you in…');
-          localStorage.setItem(TOKEN_KEY, response.credential);
+          newGoogleSignIn(response.credential);
           demo = false;
           load();
         },
@@ -99,7 +89,7 @@
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
   document.getElementById('refresh').addEventListener('click', () => load());
   document.getElementById('signOut').addEventListener('click', () => {
-    localStorage.removeItem(TOKEN_KEY);
+    forgetSignIn();
     localStorage.removeItem(ADMIN_KEY);
     if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
     demo = false;
@@ -116,6 +106,7 @@
       body: JSON.stringify({ action: 'admin', token: getToken() })
     });
     const result = await response.json();
+    keepSession(result);
     if (!result.ok) throw new Error(result.error || 'Something went wrong.');
     return result;
   }
@@ -164,7 +155,7 @@
       if (fromHash || selected) selectCourse((fromHash || courses.find(c => c.course === selected.course) || courses[0]).course);
       else if (courses.length === 1) selectCourse(courses[0].course);
     } catch (err) {
-      if (/sign in/i.test(err.message)) localStorage.removeItem(TOKEN_KEY);
+      if (/sign in/i.test(err.message)) forgetSignIn();
       if (/not an administrator/i.test(err.message)) localStorage.removeItem(ADMIN_KEY);
       showSignIn(err.message);
     }

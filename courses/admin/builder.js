@@ -5,7 +5,6 @@
 
 (async function () {
   const page = document.getElementById('page');
-  const TOKEN_KEY = 'csteach-id-token';
   const ADMIN_KEY = 'csteach-admin';
   const DEMO_KEY = 'csteach-demo-builder';
   const NEW = '__new__';
@@ -34,16 +33,7 @@
 
   /* ── Sign in ── */
 
-  function getToken() {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) return null;
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      if (payload.exp * 1000 > Date.now() + 60000) return token;
-    } catch (err) { /* not a valid token */ }
-    localStorage.removeItem(TOKEN_KEY);
-    return null;
-  }
+  function getToken() { return currentToken(); } // courses.js: a session or Google token
 
   function showLoading(text) {
     signInBox.hidden = true;
@@ -72,7 +62,7 @@
       googleReady = true;
       window.google.accounts.id.initialize({
         client_id: config.clientId,
-        callback: response => { localStorage.setItem(TOKEN_KEY, response.credential); demo = false; start(); },
+        callback: response => { newGoogleSignIn(response.credential); demo = false; start(); },
         auto_select: true
       });
       window.google.accounts.id.renderButton(document.getElementById('googleButton'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
@@ -83,7 +73,7 @@
 
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; start(); });
   document.getElementById('signOut').addEventListener('click', () => {
-    localStorage.removeItem(TOKEN_KEY);
+    forgetSignIn();
     localStorage.removeItem(ADMIN_KEY);
     if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
     demo = false;
@@ -103,6 +93,7 @@
       body: JSON.stringify(Object.assign({ token }, body))
     });
     const result = await response.json();
+    keepSession(result);
     if (!result.ok) throw new Error(result.error || 'Something went wrong.');
     return result;
   }
@@ -206,7 +197,7 @@
       setDirty(false);
       show(result.email);
     } catch (err) {
-      if (/sign in/i.test(err.message)) localStorage.removeItem(TOKEN_KEY);
+      if (/sign in/i.test(err.message)) forgetSignIn();
       showSignIn(err.message);
     }
   }
