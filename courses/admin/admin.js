@@ -130,6 +130,10 @@
         const done = Math.floor(rand() * rand() * (steps.length + 1) * 1.6) % (steps.length + 1);
         const daysAgo = Math.floor(rand() * 20);
         steps.slice(0, done).forEach((step, k) => progress.push({ email, course: 'higher', unit, step, completed: new Date(Date.now() - (daysAgo + done - k) * day).toISOString() }));
+        // Made-up confidence ratings for the steps this student has reached.
+        steps.slice(0, done + 1).forEach(step => {
+          if (rand() < 0.6) activity.push({ email, course: 'higher', unit, step, item: 'Confidence', event: 'confidence', detail: String(1 + Math.floor(rand() * 4)) });
+        });
         if (rand() < 0.3) for (let a = 0; a < 1 + Math.floor(rand() * 4); a++) activity.push({ email, course: 'higher', unit, step: done + 1, item: 'Check', event: 'attempt', time: new Date(Date.now() - daysAgo * day).toISOString() });
       });
     });
@@ -224,7 +228,9 @@
       progress: (a, b) => pct(b.done, b.total) - pct(a.done, a.total),
       least: (a, b) => pct(a.done, a.total) - pct(b.done, b.total),
       active: (a, b) => (b.lastActive || '').localeCompare(a.lastActive || ''),
-      inactive: (a, b) => (a.lastActive || '').localeCompare(b.lastActive || '')
+      inactive: (a, b) => (a.lastActive || '').localeCompare(b.lastActive || ''),
+      // Most steps rated 1–2 first, then lowest average; students who haven't rated go last.
+      confidence: (a, b) => (b.lowConfidence - a.lowConfidence) || ((a.confidence || 9) - (b.confidence || 9))
     }[sortBy.value];
     return list.sort(by);
   }
@@ -240,7 +246,7 @@
 
     table.innerHTML = '';
     const head = table.createTHead().insertRow();
-    ['Student', 'Overall'].forEach(h => head.appendChild(el('th', null, h)));
+    ['Student', 'Overall', 'Confidence'].forEach(h => head.appendChild(el('th', null, h)));
     units.forEach(u => {
       const info = unitInfo(selected.course, u);
       const th = el('th', 'unit-col', `${info.emoji || ''} ${info.title}`.trim());
@@ -253,7 +259,7 @@
     if (!students.length) {
       const row = body.insertRow();
       const cell = row.insertCell();
-      cell.colSpan = units.length + 4;
+      cell.colSpan = units.length + 5;
       cell.className = 'no-students';
       cell.textContent = selected.students.length ? 'No students match.' : 'Nobody is registered for this course yet. Add them to the Access tab.';
       return;
@@ -275,6 +281,7 @@
       bar.appendChild(fill);
       wrap.append(bar, el('span', null, pct(s.done, s.total) + '%'));
       overall.appendChild(wrap);
+      row.insertCell().appendChild(confidenceBadge(s));
 
       units.forEach(u => {
         const cell = row.insertCell();
@@ -283,12 +290,14 @@
         cell.className = 'unit-cell' + (p.badge ? ' complete' : '');
         cell.append(p.badge ? `🏅 ${p.done}/${p.total}` : `${p.done}/${p.total}`);
         if (p.attempts >= 3) cell.appendChild(el('span', 'warn', '⚠'));
+        if (p.lowConfidence) cell.appendChild(el('span', 'low-conf', '😟'));
         const mini = el('span', 'mini');
         const m = el('i');
         m.style.width = pct(p.done, p.total) + '%';
         mini.appendChild(m);
         cell.appendChild(mini);
-        cell.title = p.current ? `Up next: step ${p.current.step}${p.current.section ? ' (' + p.current.section + ')' : ''}` : 'Unit complete';
+        cell.title = (p.current ? `Up next: step ${p.current.step}${p.current.section ? ' (' + p.current.section + ')' : ''}` : 'Unit complete') +
+          (p.lowConfidence ? `\nNot confident about ${p.lowConfidence} step${p.lowConfidence === 1 ? '' : 's'}` : '');
       });
 
       row.insertCell().textContent = `${s.badges}`;
@@ -310,7 +319,7 @@
     const row = body.insertRow();
     row.className = 'detail';
     const cell = row.insertCell();
-    cell.colSpan = units.length + 4;
+    cell.colSpan = units.length + 5;
     const list = el('ul', 'detail-list');
     units.forEach(u => {
       const p = s.units[u];
@@ -333,19 +342,42 @@
         }
       }
       if (p.attempts) item.appendChild(el('div', p.attempts >= 3 ? 'warn' : 'muted', `${p.attempts} wrong check answer${p.attempts === 1 ? '' : 's'}`));
+      if (p.confidence && p.confidence.length) {
+        const rated = el('div', 'conf-list');
+        rated.appendChild(el('span', 'muted', 'Confidence: '));
+        p.confidence.forEach(r => {
+          const level = CONFIDENCE_LEVELS[r.rating - 1];
+          const chip = el('span', 'conf-chip level-' + r.rating, `${level.emoji} Step ${r.step}${r.section ? ' · ' + r.section : ''}`);
+          chip.title = level.label;
+          rated.appendChild(chip);
+        });
+        item.appendChild(rated);
+      }
       list.appendChild(item);
     });
     cell.appendChild(list);
   }
 
+  // The student's average confidence as an emoji and number, with a count of steps rated 1–2.
+  function confidenceBadge(s) {
+    const box = el('span', 'conf-badge');
+    if (!s.rated) { box.textContent = '—'; box.title = 'Not rated yet'; box.classList.add('muted'); return box; }
+    const level = CONFIDENCE_LEVELS[Math.min(3, Math.max(0, Math.round(s.confidence) - 1))];
+    box.append(`${level.emoji} ${s.confidence.toFixed(1)}`);
+    if (s.lowConfidence) box.appendChild(el('span', 'conf-low', `${s.lowConfidence} low`));
+    box.title = `Average of ${s.rated} rated step${s.rated === 1 ? '' : 's'} (1 = not confident, 4 = very confident)` +
+      (s.lowConfidence ? `. ${s.lowConfidence} step${s.lowConfidence === 1 ? '' : 's'} rated not confident or a bit unsure.` : '');
+    return box;
+  }
+
   function downloadCsv() {
     const units = selected.units;
-    const header = ['email', 'groups', 'overall %', 'steps done', 'steps total', 'badges', 'last active']
+    const header = ['email', 'groups', 'overall %', 'steps done', 'steps total', 'badges', 'last active', 'average confidence', 'steps rated low']
       .concat(units.flatMap(u => [`${unitInfo(selected.course, u).title} done`, `${unitInfo(selected.course, u).title} total`, `${unitInfo(selected.course, u).title} badge`]));
     const cell = v => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const lines = [header.map(cell).join(',')];
     visibleStudents().forEach(s => {
-      const row = [s.email, s.groups.join('; '), pct(s.done, s.total), s.done, s.total, s.badges, s.lastActive];
+      const row = [s.email, s.groups.join('; '), pct(s.done, s.total), s.done, s.total, s.badges, s.lastActive, s.confidence == null ? '' : s.confidence, s.lowConfidence];
       units.forEach(u => {
         const p = s.units[u];
         row.push(p ? p.done : '', p ? p.total : '', p && p.badge ? 'yes' : '');

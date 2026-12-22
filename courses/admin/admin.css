@@ -101,3 +101,14 @@
 #saveState.good { color: var(--green); }
 #saveState.bad { color: var(--red); }
 .b-savebar .btn { text-decoration: none; }
+
+/* Confidence ratings */
+.conf-badge { white-space: nowrap; font-size: 0.8rem; }
+.conf-low { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 600; color: var(--red); background: rgba(var(--bad-rgb),0.14); border: 1px solid rgba(var(--bad-rgb),0.45); }
+.low-conf { margin-left: 3px; font-size: 0.8rem; }
+.conf-list { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 4px; }
+.conf-chip { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--purple-border); background: var(--surface2); }
+.conf-chip.level-1 { border-color: var(--red); background: rgba(var(--bad-rgb),0.14); }
+.conf-chip.level-2 { border-color: var(--orange); background: rgba(var(--orange-rgb),0.14); }
+.conf-chip.level-3 { border-color: var(--info); }
+.conf-chip.level-4 { border-color: var(--green); }

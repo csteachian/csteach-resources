@@ -396,6 +396,7 @@
       });
 
       if (step.checks && step.checks.length) body.appendChild(checksBox(current.unit, step));
+      if (step.state !== 'locked') body.appendChild(confidenceBox(current.unit, step));
       if (step.state === 'open') body.appendChild(finishBox(current.unit, step));
       card.append(marker, body);
       content.appendChild(card);
@@ -408,13 +409,14 @@
     event: 'Saving…',
     answer: 'Checking your answer…',
     complete: 'Saving your progress and unlocking the next step…',
-    score: 'Saving your score…'
+    score: 'Saving your score…',
+    confidence: 'Saving your rating…'
   };
 
   let lastSendError = '';
   async function send(body) {
     lastSendError = '';
-    const dim = body.action !== 'event' && body.action !== 'score';
+    const dim = !['event', 'score', 'confidence'].includes(body.action);
     setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
       const result = await api(body);
@@ -656,6 +658,42 @@
       });
       box.appendChild(row);
     });
+    return box;
+  }
+
+  /* ── Confidence: how sure the student feels about a step (seen by the teacher) ── */
+  function confidenceBox(unit, step) {
+    const box = el('div', 'confidence');
+    const question = el('div', 'confidence-q', 'How confident do you feel about this step?');
+    question.id = `conf-${unit}-${step.step}`;
+    const options = el('div', 'confidence-options');
+    options.setAttribute('role', 'radiogroup');
+    options.setAttribute('aria-labelledby', question.id);
+    CONFIDENCE_LEVELS.forEach(level => {
+      const chosen = step.confidence === level.rating;
+      const b = el('button', 'confidence-btn level-' + level.rating + (chosen ? ' chosen' : ''));
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(chosen));
+      b.append(el('span', 'confidence-emoji', level.emoji), el('span', null, level.label));
+      b.addEventListener('click', async () => {
+        if (step.confidence === level.rating) return;
+        const before = step.confidence;
+        step.confidence = level.rating; // show the choice straight away
+        box.replaceWith(confidenceBox(unit, step));
+        const result = await send({ action: 'confidence', unit, step: step.step, rating: level.rating });
+        if (!result) { step.confidence = before; render(); }
+      });
+      options.appendChild(b);
+    });
+    box.append(question, options);
+    if (step.confidence && step.confidence <= 2) {
+      const hasSupport = step.items.some(row => row.kind === 'support');
+      box.appendChild(el('p', 'confidence-note', 'Thanks for being honest. Your teacher can see this and can help.' +
+        (hasSupport ? ' The 🤝 extra support in this step may help too.' : ' Try the notes and videos again, or ask in class.')));
+    } else if (step.confidence) {
+      box.appendChild(el('p', 'confidence-note', 'Thanks! You can change this any time.'));
+    }
     return box;
   }
 

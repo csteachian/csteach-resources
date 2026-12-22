@@ -580,7 +580,7 @@ function studentData(email, shared, haveLock) {
     });
     readTab('Activity').forEach(row => {
       const who = norm(row.email);
-      if (packs[who] && norm(row.event) !== 'attempt') packs[who].a.push([row.course, row.unit, row.step, row.item, row.event]);
+      if (packs[who] && norm(row.event) !== 'attempt') packs[who].a.push(packActivity(row));
     });
     const entries = {};
     Object.keys(packs).forEach(who => addBig(entries, 'stu:' + gen + ':' + who, packs[who]));
@@ -596,15 +596,22 @@ function unpackStudent(email, gen, pack) {
     email: email,
     gen: gen,
     progress: pack.p.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], completed: r[3] })),
-    activity: pack.a.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], item: r[3], event: r[4] }))
+    activity: pack.a.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], item: r[3], event: r[4], detail: r[5] == null ? '' : r[5] }))
   };
+}
+
+/** One Activity row for a student's saved copy. Only confidence ratings need their detail (the rating). */
+function packActivity(row) {
+  const packed = [row.course, row.unit, row.step, row.item, row.event];
+  if (norm(row.event) === 'confidence') packed.push(String(row.detail));
+  return packed;
 }
 
 /** Saves a student's copy after the script added rows for them (call while holding the lock). */
 function saveStudent(mine) {
   const pack = {
     p: mine.progress.map(r => [r.course, r.unit, r.step, r.completed]),
-    a: mine.activity.filter(r => norm(r.event) !== 'attempt').map(r => [r.course, r.unit, r.step, r.item, r.event])
+    a: mine.activity.filter(r => norm(r.event) !== 'attempt').map(packActivity)
   };
   const entries = {};
   addBig(entries, 'stu:' + mine.gen + ':' + mine.email, pack);
