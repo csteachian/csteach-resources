@@ -85,7 +85,7 @@ The course hub doesn't link to the dashboard for students. When someone in **Adm
 on any device (phone included), the script tells the site, and the sidebar and hub show the
 *Teacher dashboard* and *Course builder* links while that Google account is signed in. If you add
 someone to Admins, they see the links the next time a page loads their courses.
-admins is cached for up to the usual few minutes). Hiding the link is only for tidiness: the script refuses anyone not in **Admins**.
+Hiding the link is only for tidiness: the script refuses anyone not in **Admins**.
 
 ### Course builder
 
