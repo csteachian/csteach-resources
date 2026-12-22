@@ -1,7 +1,7 @@
 // Sidebar navigation for the course pages (courses/ and courses/admin/) and the practice
 // pages (the site's front page, twos/, floatingpoint/). Load it after courses.js. It adds a sidebar on the left of wide screens, which can be
 // folded to icons, and a top bar with a menu button on phones. Nothing here is secret:
-// the teacher links only show in a browser where an administrator has signed in, and the
+// the teacher links only show for an account the course sheet says is in Admins, and the
 // course sheet still refuses anyone who isn't in the Admins tab.
 (function () {
   const root = document.documentElement;
@@ -50,7 +50,7 @@
   /* ── Who is signed in (read from the sign-in token by courses.js; nothing is sent anywhere) ── */
   const user = typeof signedInUser === 'function' ? signedInUser() : null;
   const admin = (localStorage.getItem('csteach-admin') || '').toLowerCase();
-  const isAdmin = Boolean(demo && /^(admin|builder)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
+  let isAdmin = Boolean(demo && /^(admin|builder)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
   const lastCourse = localStorage.getItem(LAST_KEY) || '';
 
   /* ── Building the sidebar ── */
@@ -154,12 +154,17 @@
   });
   nav.appendChild(display);
 
-  if (isAdmin) {
-    nav.appendChild(rule());
-    nav.appendChild(make('div', 'sb-section', 'Teachers'));
-    nav.appendChild(link('Teacher dashboard', 'dashboard', at('admin/' + demo), { active: pageName === 'admin' }));
-    nav.appendChild(link('Course builder', 'builder', at('admin/builder.html' + demo), { active: pageName === 'builder' }));
+  let teacherLinks = [];
+  function showTeacherLinks(show) {
+    teacherLinks.forEach(node => node.remove());
+    teacherLinks = [];
+    if (!show) return;
+    teacherLinks = [rule(), make('div', 'sb-section', 'Teachers'),
+      link('Teacher dashboard', 'dashboard', at('admin/' + demo), { active: pageName === 'admin' }),
+      link('Course builder', 'builder', at('admin/builder.html' + demo), { active: pageName === 'builder' })];
+    teacherLinks.forEach(node => nav.appendChild(node));
   }
+  showTeacherLinks(isAdmin);
 
   // Who is signed in, like an account row.
   const foot = make('div', 'sb-foot');
@@ -170,6 +175,13 @@
   avatar.setAttribute('aria-hidden', 'true');
   const who = make('span', 'sb-who');
   who.append(make('span', 'sb-name', user ? user.name : 'Not signed in'), make('span', 'sb-role', user ? (isAdmin ? 'Teacher' : 'Student') : 'Sign in to save progress'));
+  window.addEventListener('csteach-admin-change', () => {
+    const now = (localStorage.getItem('csteach-admin') || '').toLowerCase();
+    isAdmin = Boolean(user && now && user.email === now);
+    showTeacherLinks(isAdmin);
+    const role = who.querySelector('.sb-role');
+    if (role && user) role.textContent = isAdmin ? 'Teacher' : 'Student';
+  });
   me.append(avatar, who, icon('chevron', 'sb-end'));
   foot.append(rule(), me);
 

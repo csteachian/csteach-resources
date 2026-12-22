@@ -105,7 +105,7 @@ function setupSheets() {
  */
 function onEdit(e) {
   const name = e && e.range ? e.range.getSheet().getName() : '';
-  if (!name || ['Access', 'Lessons', 'Checks', 'Challenges', 'Courses'].includes(name)) forget('static');
+  if (!name || ['Access', 'Lessons', 'Checks', 'Challenges', 'Courses', 'Admins'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity'].includes(name)) forget('students');
 }
@@ -227,7 +227,7 @@ function doPost(e) {
     if (request.action === 'mycourses') {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
-      return json({ ok: true, email: email, courses: myCourses(email, withStudent(shared, mine)), streak: streakFor(email, shared, mine) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), courses: myCourses(email, withStudent(shared, mine)), streak: streakFor(email, shared, mine) });
     }
 
     if (request.action === 'streak-answer') {
@@ -245,7 +245,7 @@ function doPost(e) {
     if (request.action === 'course') {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
-      return json({ ok: true, email: email, units: courseView(email, course, withStudent(shared, mine)), streak: streakFor(email, shared, mine) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), units: courseView(email, course, withStudent(shared, mine)), streak: streakFor(email, shared, mine) });
     }
 
     // Saving: one request at a time, so a step is never finished twice or half saved.
@@ -540,14 +540,15 @@ function getBig(key) {
   return JSON.parse(keys.map(k => found[k]).join(''));
 }
 
-/** Access, Lessons, Checks, Challenges and Courses: from the cache, or read from the sheet and saved there. */
+/** Access, Lessons, Checks, Challenges, Courses and Admins: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared3:' + generation('static');
+  const key = 'shared4:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
   const data = { access: readTab('Access'), lessons: readTab('Lessons'), checks: readTab('Checks'),
-    challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [], courses: readCourses() };
+    challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [], courses: readCourses(),
+    admins: readTab('Admins') };
   const entries = {};
   addBig(entries, key, data);
   putAll(entries, SHARED_SECONDS);

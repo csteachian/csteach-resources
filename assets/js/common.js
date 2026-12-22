@@ -172,6 +172,14 @@ function newGoogleSignIn(credential) {
 /** Keeps the long session token the course sheet sends back. */
 function keepSession(result) {
   if (result && typeof result.session === 'string') localStorage.setItem(SESSION_KEY, result.session);
+  // The server says whether this person is in the Admins tab, so the teacher links show on any device.
+  if (result && typeof result.admin === 'boolean' && result.email) {
+    const before = localStorage.getItem('csteach-admin') || '';
+    const after = result.admin ? String(result.email).toLowerCase() : '';
+    if (after) localStorage.setItem('csteach-admin', after);
+    else if (before.toLowerCase() === String(result.email).toLowerCase()) localStorage.removeItem('csteach-admin');
+    if ((localStorage.getItem('csteach-admin') || '') !== before) window.dispatchEvent(new Event('csteach-admin-change'));
+  }
 }
 
 function forgetSignIn() {
