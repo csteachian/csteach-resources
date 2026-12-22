@@ -79,7 +79,11 @@
   let demoRows = null;
   async function demoApi(body) {
     const email = 'demo.student@example.org';
-    if (!demoRows) demoRows = lessonRows(course, new URL('../', location.href).href);
+    if (!demoRows) {
+      demoRows = lessonRows(course, new URL('../', location.href).href);
+      // The demo course has no focus names, so each step borrows its first lesson's title.
+      demoRows.forEach(l => { if (!l.focus) l.focus = (demoRows.find(x => x.unit === l.unit && x.step === l.step) || l).title.replace(/^(Lesson|SDD)\s*\d+\w*\s*[-–:]\s*/i, ''); });
+    }
     const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}');
     const data = {
       access: [{ email, course: courseId, units: 'all', groups: 'demo group' }],
@@ -92,6 +96,8 @@
     const result = handleRequest(email, courseId, body, data);
     if (!result.ok) throw new Error(result.error);
     data.progress.push(...result.add.Progress);
+    const now = new Date().toISOString();
+    result.add.Activity.forEach(row => { row.time = now; });
     data.activity.push(...result.add.Activity);
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
     localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, scores }));
@@ -378,7 +384,7 @@
       const card = el('section', `step step-${step.state}`);
       const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'locked' ? '🔒' : String(step.step));
       const body = el('div', 'step-body');
-      body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : '')));
+      body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.focus ? ` · ${step.focus}` : '') + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : '')));
       const tileFor = row => step.state === 'locked' ? lockedTile(row) : trackedTile(row, current.unit, step);
       [
         ['core', null],
@@ -664,7 +670,31 @@
   /* ── Confidence: how sure the student feels about a step (seen by the teacher) ── */
   function confidenceBox(unit, step) {
     const box = el('div', 'confidence');
-    const question = el('div', 'confidence-q', 'How confident do you feel about this step?');
+    const last = CONFIDENCE_LEVELS.find(level => level.rating === step.confidence);
+
+    // Already rated: show the last rating and when, with a button to rate again.
+    if (last && !step.rerating) {
+      const summary = el('div', 'confidence-last');
+      const when = ratedWhen(step.ratedAt);
+      summary.append(el('span', 'confidence-q', 'Your confidence:'),
+        el('span', 'confidence-chip level-' + last.rating, `${last.emoji} ${last.label}`),
+        el('span', 'confidence-when', when ? `rated ${when}` : ''));
+      const again = el('button', 'confidence-again', 'Rate again');
+      again.type = 'button';
+      again.addEventListener('click', () => {
+        step.rerating = true;
+        const fresh = confidenceBox(unit, step);
+        box.replaceWith(fresh);
+        const first = fresh.querySelector('.confidence-btn');
+        if (first) first.focus();
+      });
+      summary.appendChild(again);
+      box.appendChild(summary);
+      box.appendChild(confidenceNote(step));
+      return box;
+    }
+
+    const question = el('div', 'confidence-q', last ? 'How confident do you feel about this step now?' : 'How confident do you feel about this step?');
     question.id = `conf-${unit}-${step.step}`;
     const options = el('div', 'confidence-options');
     options.setAttribute('role', 'radiogroup');
@@ -677,24 +707,46 @@
       b.setAttribute('aria-checked', String(chosen));
       b.append(el('span', 'confidence-emoji', level.emoji), el('span', null, level.label));
       b.addEventListener('click', async () => {
-        if (step.confidence === level.rating) return;
-        const before = step.confidence;
+        // Choosing the same rating again still saves, so the date shows when they last checked.
+        const before = { confidence: step.confidence, ratedAt: step.ratedAt };
         step.confidence = level.rating; // show the choice straight away
+        step.ratedAt = new Date().toISOString();
+        step.rerating = false;
         box.replaceWith(confidenceBox(unit, step));
         const result = await send({ action: 'confidence', unit, step: step.step, rating: level.rating });
-        if (!result) { step.confidence = before; render(); }
+        if (!result) { Object.assign(step, before); render(); }
       });
       options.appendChild(b);
     });
     box.append(question, options);
-    if (step.confidence && step.confidence <= 2) {
-      const hasSupport = step.items.some(row => row.kind === 'support');
-      box.appendChild(el('p', 'confidence-note', 'Thanks for being honest. Your teacher can see this and can help.' +
-        (hasSupport ? ' The 🤝 extra support in this step may help too.' : ' Try the notes and videos again, or ask in class.')));
-    } else if (step.confidence) {
-      box.appendChild(el('p', 'confidence-note', 'Thanks! You can change this any time.'));
+    if (last) {
+      const cancel = el('button', 'confidence-again', 'Keep my last rating');
+      cancel.type = 'button';
+      cancel.addEventListener('click', () => { step.rerating = false; box.replaceWith(confidenceBox(unit, step)); });
+      box.appendChild(cancel);
     }
     return box;
+  }
+
+  function confidenceNote(step) {
+    if (step.confidence <= 2) {
+      const hasSupport = step.items.some(row => row.kind === 'support');
+      return el('p', 'confidence-note', 'Thanks for being honest. Your teacher can see this and can help.' +
+        (hasSupport ? ' The 🤝 extra support in this step may help too.' : ' Try the notes and videos again, or ask in class.') +
+        ' Rate it again whenever you feel more sure.');
+    }
+    return el('p', 'confidence-note', 'Thanks! You can rate it again any time, for example before a test.');
+  }
+
+  /** "22 Dec 2026", or "today" / "yesterday". */
+  function ratedWhen(time) {
+    const date = time ? new Date(time) : null;
+    if (!date || isNaN(date)) return '';
+    const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const ago = Math.round((day(new Date()) - day(date)) / 86400000);
+    if (ago === 0) return 'today';
+    if (ago === 1) return 'yesterday';
+    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   function finishBox(unit, step) {

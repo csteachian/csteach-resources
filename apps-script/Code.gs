@@ -3,7 +3,7 @@
  *
  * The sheet has these tabs (Extensions → Apps Script → run setupSheets once to create them):
  *   Access    email | course | units | groups         which units each student may open
- *   Lessons   course | unit | step | section | type | title | link | kind | students
+ *   Lessons   course | unit | step | section | type | title | link | kind | students | focus
  *             kind is blank for the main lessons, or "support" / "extension" for extras;
  *             students is blank for everyone, or emails and/or group names (comma-separated)
  *   Progress  email | course | unit | step | completed   one row per finished step
@@ -36,7 +36,7 @@
 
 const SHEETS = {
   Access:   ['email', 'course', 'units', 'groups'],
-  Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students'],
+  Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students', 'focus'],
   Progress: ['email', 'course', 'unit', 'step', 'completed'],
   Checks:   ['course', 'unit', 'step', 'question', 'answer', 'students'],
   Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time'],
@@ -275,7 +275,8 @@ function doPost(e) {
       Object.keys(result.add).forEach(name => {
         result.add[name].forEach(row => {
           const columns = SHEETS[name];
-          book.getSheetByName(name).appendRow(columns.map(col => ['completed', 'time', 'earned'].includes(col) ? now : row[col]));
+          ['completed', 'time', 'earned'].forEach(col => { if (columns.includes(col)) row[col] = now; });
+          book.getSheetByName(name).appendRow(columns.map(col => row[col]));
           if (name === 'Progress') { mine.progress.push(row); changed = true; }
           if (name === 'Activity') { mine.activity.push(row); changed = true; }
         });
@@ -353,6 +354,7 @@ function saveCourse(course, request) {
     if (request.stamp !== now.stamp) {
       return { ok: false, error: 'Someone changed this course in the sheet since you opened it. Copy anything you need, then press Reload.' };
     }
+    addMissingColumns('Lessons'); // so a step's focus is kept even if Set up sheets hasn't been run since it was added
     replaceRows('Lessons', norm(course), clean.lessons);
     replaceRows('Checks', norm(course), clean.checks);
     if (request.title !== undefined) saveCourseName(norm(course), name);
@@ -376,13 +378,21 @@ function saveCourseName(course, name) {
   replaceRows('Courses', course, name.title || name.emoji ? [{ course: course, title: name.title, emoji: name.emoji }] : []);
 }
 
+/** Adds any header columns this version of the script expects to one tab. */
+function addMissingColumns(name) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(name);
+  if (!sheet) return;
+  const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+  SHEETS[name].filter(col => !head.includes(col)).forEach(col => sheet.getRange(1, sheet.getLastColumn() + 1).setValue(col));
+}
+
 function replaceRows(name, course, rows) {
   const sheet = SpreadsheetApp.getActive().getSheetByName(name);
   if (!sheet) throw new Error(`The "${name}" sheet is missing. Run CSTeach → Set up sheets.`);
   const values = sheet.getDataRange().getValues();
   const head = values[0].map(h => String(h).trim().toLowerCase());
   const at = head.indexOf('course');
-  const kept = values.slice(1).filter(row => norm(row[at]) !== course && row.some(v => v !== ''));
+  const kept = values.slice(1).filter(row => norm(row[at]) !== course && row.some(v => v !== '')).map(row => head.map((h, i) => (i < row.length ? row[i] : '')));
   const all = kept.concat(rows.map(row => head.map(h => (h in row ? row[h] : ''))));
   if (values.length > 1) sheet.getRange(2, 1, values.length - 1, head.length).clearContent();
   if (all.length) sheet.getRange(2, 1, all.length, head.length).setValues(all);
@@ -562,7 +572,7 @@ function sharedData() {
  */
 function studentData(email, shared, haveLock) {
   const gen = generation('students');
-  const key = 'stu:' + gen + ':' + email;
+  const key = 'stu2:' + gen + ':' + email;
   const saved = getBig(key);
   if (saved) return unpackStudent(email, gen, saved);
   // Someone who isn't in Access has no lessons, so there is nothing to read.
@@ -584,7 +594,7 @@ function studentData(email, shared, haveLock) {
       if (packs[who] && norm(row.event) !== 'attempt') packs[who].a.push(packActivity(row));
     });
     const entries = {};
-    Object.keys(packs).forEach(who => addBig(entries, 'stu:' + gen + ':' + who, packs[who]));
+    Object.keys(packs).forEach(who => addBig(entries, 'stu2:' + gen + ':' + who, packs[who]));
     putAll(entries, STUDENT_SECONDS);
     return unpackStudent(email, gen, packs[email]);
   } finally {
@@ -597,14 +607,14 @@ function unpackStudent(email, gen, pack) {
     email: email,
     gen: gen,
     progress: pack.p.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], completed: r[3] })),
-    activity: pack.a.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], item: r[3], event: r[4], detail: r[5] == null ? '' : r[5] }))
+    activity: pack.a.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], item: r[3], event: r[4], detail: r[5] == null ? '' : r[5], time: r[6] || '' }))
   };
 }
 
 /** One Activity row for a student's saved copy. Only confidence ratings need their detail (the rating). */
 function packActivity(row) {
   const packed = [row.course, row.unit, row.step, row.item, row.event];
-  if (norm(row.event) === 'confidence') packed.push(String(row.detail));
+  if (norm(row.event) === 'confidence') packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
   return packed;
 }
 
@@ -615,7 +625,7 @@ function saveStudent(mine) {
     a: mine.activity.filter(r => norm(r.event) !== 'attempt').map(packActivity)
   };
   const entries = {};
-  addBig(entries, 'stu:' + mine.gen + ':' + mine.email, pack);
+  addBig(entries, 'stu2:' + mine.gen + ':' + mine.email, pack);
   putAll(entries, STUDENT_SECONDS);
 }
 

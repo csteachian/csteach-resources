@@ -17,7 +17,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | Sheet | Columns | What it does |
 | --- | --- | --- |
 | **Access** | `email`, `course`, `units`, `groups` | One row per student and course. `units` is a list of unit ids, e.g. `cs, sdd`, or `all`. `groups` is optional, e.g. `Set B, needs support`. |
-| **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). |
+| **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students`, `focus` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). `focus` names what the step is about (only the first one in a step is used); the course builder fills it in. |
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
 | **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
@@ -59,11 +59,16 @@ badge away again (the old **Badges** row stays as a record).
 
 Under every step a student has reached, the lessons page asks *How confident do you feel about this
 step?* with four buttons: 😟 Not confident, 😕 A bit unsure, 🙂 Fairly confident and 😄 Very
-confident. Students can change their answer at any time; the latest one counts. Choosing one of the
-first two thanks them and points them to the step's 🤝 support items, if it has any.
+confident. Once they have rated a step, it shows their last rating and when they gave it (for
+example *😕 A bit unsure · rated 3 Dec 2026*) with a *Rate again* button, so they can check in
+again at any time, such as before a test. The latest rating counts, and rating the same again still
+saves, so the date stays fresh. Choosing one of the first two thanks them and points them to the
+step's 🤝 support items, if it has any.
 
 Each rating is saved as a row in **Activity** with `event` *confidence* and the rating (1 to 4) in
-`detail`, so every change is kept. The dashboard (below) shows them.
+`detail` and the date in `time`, so every change is kept. The dashboard (below) shows them, named
+by each step's **focus** (see the course builder) where it has one, such as *Two's complement
+(step 2)*, so you can see exactly what a student is unsure about. Hover over a name chip for the date.
 
 ### Admin dashboard
 
@@ -92,7 +97,8 @@ Hiding the link is only for tidiness: the script refuses anyone not in **Admins*
 *Course builder* on the dashboard (`courses/admin/builder.html`) edits a course's rows in
 **Lessons** and **Checks** without opening the sheet. Choose a course (or *➕ New course…* and type
 an id such as `games-club`) and press *Open*. Each unit has its steps in order; each step has a
-section title, its items (type, title, link, main/support/extension, and who it is for) and any
+section title, a **focus** (what the step is about, such as *Two's complement*; students see it
+in the step's heading and the dashboard uses it for confidence ratings), its items (type, title, link, main/support/extension, and who it is for) and any
 check questions. Use ↑ ↓ ✕ to reorder or remove, then *Save to sheet*. *Start from a course file*
 fills the builder from `courses/data/higher.json` or `ah.json`.
 

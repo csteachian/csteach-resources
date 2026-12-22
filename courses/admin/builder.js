@@ -139,12 +139,13 @@
       return u;
     };
     const stepOf = (u, no) => {
-      if (!u.steps[no]) { u.steps[no] = { section: '', items: [], checks: [] }; u.stepNos.push(no); }
+      if (!u.steps[no]) { u.steps[no] = { section: '', focus: '', items: [], checks: [] }; u.stepNos.push(no); }
       return u.steps[no];
     };
     lessons.forEach(r => {
       const st = stepOf(unitOf(norm(r.unit)), Number(r.step) || 1);
       if (r.section && !st.section) st.section = String(r.section);
+      if (r.focus && !st.focus) st.focus = String(r.focus);
       st.items.push({ type: norm(r.type) || 'link', title: String(r.title || ''), link: String(r.link || ''), kind: kindOf(r) === 'core' ? '' : kindOf(r), students: String(r.students || '') });
     });
     checks.forEach(r => {
@@ -157,7 +158,7 @@
   function toRows() {
     const lessons = [], checks = [];
     state.units.forEach(u => u.steps.forEach((st, i) => {
-      st.items.forEach(item => lessons.push(Object.assign({ unit: u.unit, step: i + 1, section: st.section }, item)));
+      st.items.forEach(item => lessons.push(Object.assign({ unit: u.unit, step: i + 1, section: st.section, focus: st.focus || '' }, item)));
       st.checks.forEach(c => checks.push(Object.assign({ unit: u.unit, step: i + 1 }, c)));
     }));
     return { lessons, checks };
@@ -177,7 +178,7 @@
   }
 
   const blankItem = () => ({ type: 'slides', title: '', link: '', kind: '', students: '' });
-  const blankStep = () => ({ section: '', items: [blankItem()], checks: [] });
+  const blankStep = () => ({ section: '', focus: '', items: [blankItem()], checks: [] });
 
   /* ── Loading and saving ── */
 
@@ -379,6 +380,12 @@
         const top = el('div', 'b-step-head');
         top.append(el('span', 'b-step-no', `Step ${si + 1}`), input(st.section, 'Section title, e.g. Data Representation', v => { st.section = v; }, 'b-grow'), tools(u.steps, si, 'step'));
         step.appendChild(top);
+        const focus = el('label', 'b-focus');
+        const focusBox = input(st.focus || '', "Focus of this step, e.g. Two's complement", v => { st.focus = v; }, 'b-grow');
+        focusBox.setAttribute('aria-label', `Step ${si + 1} focus`);
+        focusBox.maxLength = 120;
+        focus.append(el('span', 'b-label', 'Focus'), focusBox);
+        step.appendChild(focus);
 
         st.items.forEach((item, ii) => {
           const row = el('div', 'b-row');

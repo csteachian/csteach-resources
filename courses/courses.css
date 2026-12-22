@@ -541,3 +541,15 @@
 .confidence-btn.level-3.chosen { background: rgba(var(--info-rgb),0.18); border-color: var(--info); }
 .confidence-btn.level-4.chosen { background: rgba(var(--ok-rgb),0.18); border-color: var(--green); }
 .confidence-note { font-size: 0.78rem; color: var(--muted); margin-top: 0.5rem; }
+.confidence-last { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.confidence-last .confidence-q { margin: 0; }
+.confidence-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: var(--heading); border: 1px solid var(--purple-border); }
+.confidence-chip.level-1 { background: rgba(var(--bad-rgb),0.18); border-color: var(--red); }
+.confidence-chip.level-2 { background: rgba(var(--orange-rgb),0.18); border-color: var(--orange); }
+.confidence-chip.level-3 { background: rgba(var(--info-rgb),0.18); border-color: var(--info); }
+.confidence-chip.level-4 { background: rgba(var(--ok-rgb),0.18); border-color: var(--green); }
+.confidence-when { font-size: 0.78rem; color: var(--muted); }
+.confidence-again { background: none; border: 1px solid var(--purple-border); border-radius: 999px; padding: 0.3rem 0.8rem; font: inherit; font-size: 0.78rem; color: var(--purple-light); cursor: pointer; }
+.confidence > .confidence-again { margin-top: 0.5rem; }
+.confidence-again:hover { border-color: var(--purple-light); color: var(--heading); }
+.confidence-again:focus-visible { outline: 3px solid var(--purple-light); outline-offset: 2px; }

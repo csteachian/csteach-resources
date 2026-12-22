@@ -79,6 +79,9 @@
 .b-count { font-size: 0.75rem; color: var(--muted); flex: 1; }
 .b-step { border: 1px solid var(--purple-border); border-radius: 12px; padding: 0.8rem 0.9rem; margin-bottom: 0.8rem; background: rgba(var(--surface-rgb),0.5); }
 .b-step-head { display: flex; align-items: center; gap: 10px; margin-bottom: 0.6rem; }
+.b-focus { display: flex; align-items: center; gap: 10px; margin-bottom: 0.6rem; }
+.b-focus .b-label { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--muted); min-width: 3.2rem; }
+.b-focus .check-input { flex: 1 1 auto; height: auto; min-width: 0; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.6rem; }
 .b-step-no { font-family: 'DM Mono', monospace; font-size: 0.8rem; color: var(--purple-light); white-space: nowrap; }
 .b-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
 .b-row .check-input, .b-step-head .check-input { min-width: 0; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.6rem; }

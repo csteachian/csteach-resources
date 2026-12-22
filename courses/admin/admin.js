@@ -115,6 +115,8 @@
   async function demoData() {
     const course = await courseInfo('higher');
     const lessons = lessonRows(course, new URL('../../', location.href).href);
+    // The demo course has no focus names, so each step borrows its first lesson's title.
+    lessons.forEach(l => { if (!l.focus) l.focus = (lessons.find(x => x.unit === l.unit && x.step === l.step) || l).title.replace(/^(Lesson|SDD)\s*\d+\w*\s*[-–:]\s*/i, ''); });
     let seed = 7;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const names = ['amy.b', 'ben.c', 'chloe.d', 'daniel.e', 'erin.f', 'finlay.g', 'grace.h', 'harris.i', 'isla.j', 'jack.k', 'katie.l', 'lewis.m'];
@@ -132,7 +134,7 @@
         steps.slice(0, done).forEach((step, k) => progress.push({ email, course: 'higher', unit, step, completed: new Date(Date.now() - (daysAgo + done - k) * day).toISOString() }));
         // Made-up confidence ratings for the steps this student has reached.
         steps.slice(0, done + 1).forEach(step => {
-          if (rand() < 0.6) activity.push({ email, course: 'higher', unit, step, item: 'Confidence', event: 'confidence', detail: String(1 + Math.floor(rand() * 4)) });
+          if (rand() < 0.6) activity.push({ email, course: 'higher', unit, step, item: 'Confidence', event: 'confidence', detail: String(1 + Math.floor(rand() * 4)), time: new Date(Date.now() - Math.floor(rand() * 14) * day).toISOString() });
         });
         if (rand() < 0.3) for (let a = 0; a < 1 + Math.floor(rand() * 4); a++) activity.push({ email, course: 'higher', unit, step: done + 1, item: 'Check', event: 'attempt', time: new Date(Date.now() - daysAgo * day).toISOString() });
       });
@@ -332,7 +334,7 @@
         const when = typeof p.badge === 'string' ? ` on ${new Date(p.badge).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
         item.appendChild(el('div', null, `🏅 Badge earned${when}`));
       } else if (p.current) {
-        item.appendChild(el('div', null, `Up next: step ${p.current.step}${p.current.section ? ' · ' + p.current.section : ''}`));
+        item.appendChild(el('div', null, `Up next: ${stepName(p.current).replace(/^Step/, 'step')}`));
         const t = p.current.todo;
         if (t && (t.open || t.watch || t.answer)) {
           const needs = [];
@@ -351,8 +353,8 @@
           rated.appendChild(el('span', 'muted', 'Low confidence: '));
           low.forEach(r => {
             const level = CONFIDENCE_LEVELS[r.rating - 1];
-            const chip = el('span', 'conf-chip level-' + r.rating, `${level.emoji} Step ${r.step}${r.section ? ' · ' + r.section : ''}`);
-            chip.title = level.label;
+            const chip = el('span', 'conf-chip level-' + r.rating, `${level.emoji} ${stepName(r)}`);
+            chip.title = level.label + (ratedWhen(r.time) ? `, rated ${ratedWhen(r.time)}` : '');
             rated.appendChild(chip);
           });
         }
@@ -367,6 +369,16 @@
     cell.appendChild(list);
   }
 
+  // A step as the teacher sees it: its focus (set in the course builder) if it has one, else its section.
+  function stepName(r) {
+    return r.focus ? `${r.focus} (step ${r.step})` : `Step ${r.step}${r.section ? ' · ' + r.section : ''}`;
+  }
+
+  function ratedWhen(time) {
+    const date = time ? new Date(time) : null;
+    return date && !isNaN(date) ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  }
+
   // Steps that students (those shown, after search and group filter) rated 😟 or 😕, with who,
   // so the teacher can see at a glance who to group together for support.
   function renderSupport(students) {
@@ -376,8 +388,8 @@
       const p = s.units[u];
       (p && p.confidence || []).filter(r => r.rating <= 2).forEach(r => {
         const key = u + '|' + r.step;
-        if (!groups.has(key)) groups.set(key, { unit: u, step: r.step, section: r.section, students: [] });
-        groups.get(key).students.push({ email: s.email, rating: r.rating });
+        if (!groups.has(key)) groups.set(key, { unit: u, step: r.step, section: r.section, focus: r.focus, students: [] });
+        groups.get(key).students.push({ email: s.email, rating: r.rating, time: r.time });
       });
     }));
     box.hidden = !groups.size;
@@ -392,12 +404,12 @@
     list.forEach(g => {
       const info = unitInfo(selected.course, g.unit);
       const row = el('div', 'support-row');
-      row.appendChild(el('div', 'support-step', `${info.emoji || ''} ${info.title} · Step ${g.step}${g.section ? ' · ' + g.section : ''}`.trim()));
+      row.appendChild(el('div', 'support-step', `${info.emoji || ''} ${info.title} · ${stepName(g)}`.trim()));
       const who = el('div', 'support-who');
       who.appendChild(el('span', 'support-count', `${g.students.length} student${g.students.length === 1 ? '' : 's'}`));
       g.students.forEach(x => {
         const chip = el('span', 'conf-chip level-' + x.rating, `${CONFIDENCE_LEVELS[x.rating - 1].emoji} ${x.email.split('@')[0]}`);
-        chip.title = `${x.email}: ${CONFIDENCE_LEVELS[x.rating - 1].label}`;
+        chip.title = `${x.email}: ${CONFIDENCE_LEVELS[x.rating - 1].label}` + (ratedWhen(x.time) ? `, rated ${ratedWhen(x.time)}` : '');
         who.appendChild(chip);
       });
       row.appendChild(who);

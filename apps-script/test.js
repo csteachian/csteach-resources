@@ -180,7 +180,7 @@ let built = cleanCourse('Games-Club', [
   { unit: 'intro-unit', step: 2, type: 'weird', title: 'More', link: 'https://e.org', kind: 'Extension', students: 'Set A' }
 ], [{ unit: 'intro-unit', step: 2, question: 'Q?', answer: 'a|b' }, { unit: 'intro-unit', step: 1, question: '', answer: '' }]);
 assert.ok(built.ok, built.error);
-assert.deepStrictEqual(built.lessons[0], { course: 'games-club', unit: 'intro-unit', step: 1, section: 'Start', type: 'slides', title: 'Welcome', link: 'https://docs.google.com/x', kind: '', students: '' });
+assert.deepStrictEqual(built.lessons[0], { course: 'games-club', unit: 'intro-unit', step: 1, section: 'Start', focus: '', type: 'slides', title: 'Welcome', link: 'https://docs.google.com/x', kind: '', students: '' });
 assert.strictEqual(built.lessons[2].type, 'link'); assert.strictEqual(built.lessons[2].kind, 'extension');
 assert.strictEqual(built.checks.length, 1, 'empty check rows are dropped');
 assert.ok(!cleanCourse('Bad Id!', [], []).ok);
@@ -248,7 +248,7 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   let r = rate(1, 2); assert.ok(r.ok, r.error);
   assert.deepStrictEqual(r.add.Activity, [{ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Confidence', event: 'confidence', detail: '2' }]);
   d.activity.push(...r.add.Activity);
-  assert.strictEqual(rate(1, 2).add.Activity.length, 0, 'same rating again adds nothing');
+  assert.strictEqual(rate(1, 2).add.Activity.length, 1, 'rating the same again is saved, so the date is fresh');
   r = rate(2, 4); assert.ok(r.ok); d.activity.push(...r.add.Activity);
   assert.strictEqual(rate(3, 3).ok, false, 'locked step');
   assert.strictEqual(rate(1, 5).ok, false); assert.strictEqual(rate(1, 0).ok, false);
@@ -263,6 +263,18 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.strictEqual(again.lowConfidence, 1); assert.strictEqual(again.units.cs.lowConfidence, 1);
   assert.deepStrictEqual(again.units.cs.confidence.map(x => [x.step, x.rating]), [[1, 3], [2, 1]]);
   assert.strictEqual(CONFIDENCE_LEVELS.length, 4);
+  // When it was rated, and the step's focus
+  d.lessons[0].focus = "  Two's complement ";
+  d.activity.push({ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Confidence', event: 'confidence', detail: '2', time: new Date('2026-12-01T10:00:00Z') });
+  view = courseView('amy@s.org', 'higher', d)[0];
+  assert.strictEqual(view.steps[0].focus, "Two's complement");
+  assert.strictEqual(view.steps[0].confidence, 2);
+  assert.strictEqual(view.steps[0].ratedAt, '2026-12-01T10:00:00.000Z');
+  assert.strictEqual(view.steps[1].ratedAt, '', 'no time known');
+  assert.strictEqual(view.steps[2].focus, '', 'locked steps still have a focus field');
+  const low = adminView(d)[0].students[0].units.cs.confidence[0];
+  assert.strictEqual(JSON.stringify(low), JSON.stringify({ step: 1, section: '', focus: "Two's complement", rating: 2, time: '2026-12-01T10:00:00.000Z' }));
+  assert.strictEqual(cleanCourse('higher', [{ unit: 'cs', step: 1, type: 'task', title: 'T', focus: ' Binary ' }], []).lessons[0].focus, 'Binary');
 }
 
 // Practice pages opened on their own
