@@ -151,6 +151,12 @@
     document.getElementById('finalLabel').textContent = 'Floating point complete';
     document.getElementById('finalCongrats').textContent = congratsFor(score, max);
     document.getElementById('finalScreen').className = 'final show';
+    reportScore({
+      resource: 'floatingpoint',
+      score,
+      max,
+      detail: `${score} of ${max} sections right over ${questions.length} questions`
+    });
   }
 
   document.getElementById('btnCheck').addEventListener('click', checkAnswer);

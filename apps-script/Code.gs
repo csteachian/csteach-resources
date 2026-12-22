@@ -20,6 +20,9 @@
  *   Streaks   email | streak | best | last_day | state | challenge | updated   written by the script
  *   Activity  email | course | unit | step | item | event | detail | time
  *             written by the script: opened, watched (90% of a video), answered, attempt (wrong answer)
+ *   Scores    email | course | unit | step | item | resource | score | max | percent | detail | time
+ *             written by the script: one row for each finished attempt at a practice page
+ *             (two's complement, floating point, pseudocode → Python) opened from the lessons page
  *
  * A step can only be finished once its main items have been opened, its YouTube videos
  * watched to 90%, and its check questions answered correctly.
@@ -42,8 +45,13 @@ const SHEETS = {
   Codes:    ['code', 'course', 'units', 'groups', 'email', 'used_by', 'used_at', 'note'],
   Challenges: ['course', 'unit', 'step', 'question', 'answer', 'students'],
   Streaks:  ['email', 'streak', 'best', 'last_day', 'state', 'challenge', 'updated'],
-  Courses:  ['course', 'title', 'emoji']
+  Courses:  ['course', 'title', 'emoji'],
+  Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time']
 };
+
+// Tabs the script writes to on its own. If one is missing it is made on the spot, so a
+// new feature works before the teacher has run CSTeach → Set up sheets again.
+const SELF_MADE = ['Scores'];
 
 // A streak day starts at 8am UK time, so students can catch their streak before school.
 const DAY_START_HOUR = 8;
@@ -175,6 +183,7 @@ function doGet(e) {
  *   { action: 'course',   token, course }
  *   { action: 'event',    token, course, unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer',   token, course, unit, step, question, answer }
+ *   { action: 'score',    token, course, unit, step, item, resource, score, max, detail }
  *   { action: 'complete', token, course, unit, step }
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
  *   { action: 'mycourses', token }        the student's courses and progress (courses/my.html)
@@ -245,6 +254,12 @@ function doPost(e) {
       const now = new Date();
       // Check every tab exists before writing anything, so a step is never half saved.
       Object.keys(result.add).forEach(name => {
+        if (result.add[name].length && !book.getSheetByName(name) && SELF_MADE.includes(name)) {
+          const sheet = book.insertSheet(name);
+          sheet.appendRow(SHEETS[name]);
+          sheet.setFrozenRows(1);
+          sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
+        }
         if (result.add[name].length && !book.getSheetByName(name)) {
           throw new Error(`The "${name}" sheet is missing. Ask your teacher to run CSTeach → Set up sheets.`);
         }

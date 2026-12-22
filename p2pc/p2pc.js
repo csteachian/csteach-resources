@@ -190,6 +190,15 @@
     save();
     render();
     showFeedback(result, problem);
+
+    // Each check is one attempt: score is the lines right out of the lines in the solution.
+    const level = levelById[problem.level];
+    reportScore({
+      resource: 'p2pc',
+      score: result.feedback.filter(item => item.ok).length,
+      max: meaningful(problem.solution).length,
+      detail: `${level.label} · ${problem.topic} · ${result.correct ? 'correct' : 'not yet correct'}`
+    });
   });
 
   $('btnSkip').addEventListener('click', () => {

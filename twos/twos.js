@@ -121,6 +121,12 @@
     document.getElementById('finalLabel').textContent = 'Two\'s complement complete';
     document.getElementById('finalCongrats').textContent = congratsFor(score, max);
     document.getElementById('finalScreen').className = 'final show';
+    reportScore({
+      resource: 'twos',
+      score,
+      max,
+      detail: `${score} of ${max} rows right over ${questions.length} questions`
+    });
   }
 
   document.getElementById('btnCheck').addEventListener('click', checkAnswer);

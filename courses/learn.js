@@ -105,7 +105,8 @@
     if (!result.ok) throw new Error(result.error);
     data.progress.push(...result.add.Progress);
     data.activity.push(...result.add.Activity);
-    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity }));
+    const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
+    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, scores }));
     const reply = { ok: true, email, correct: result.correct, badge: result.badge, units: courseView(email, courseId, data) };
     if (body.action === 'course') reply.streak = await Streak.demo(email, data.progress, body, '');
     return reply;
@@ -410,11 +411,12 @@
   const SAVING_TEXT = {
     event: 'Saving…',
     answer: 'Checking your answer…',
-    complete: 'Saving your progress and unlocking the next step…'
+    complete: 'Saving your progress and unlocking the next step…',
+    score: 'Saving your score…'
   };
 
   async function send(body) {
-    const dim = body.action !== 'event';
+    const dim = body.action !== 'event' && body.action !== 'score';
     setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
       const result = await api(body);
@@ -476,6 +478,31 @@
     } catch (err) { /* the error is already showing */ }
   }
 
+  /* ── Practice scores ── */
+
+  // The practice page open in the pop-up, if any. Practice pages on this site send a message
+  // when an attempt is finished (reportScore in assets/js/common.js); it is saved to the
+  // Scores tab against this item.
+  let viewerItem = null;
+  document.addEventListener('viewerclosed', () => { viewerItem = null; });
+
+  window.addEventListener('message', async e => {
+    const data = e.data;
+    if (e.origin !== location.origin || !data || data.source !== 'csteach-practice' || !viewerItem) return;
+    const frame = document.querySelector('#viewerFrame iframe');
+    if (!frame || e.source !== frame.contentWindow) return;
+    const { unit, step, title } = viewerItem;
+    const label = document.getElementById('viewerProgress');
+    label.textContent = 'Saving your score…';
+    const result = await send({
+      action: 'score', unit, step, item: title,
+      resource: data.resource, score: data.score, max: data.max, detail: data.detail
+    });
+    if (viewerItem && viewerItem.title === title) {
+      label.textContent = result ? `✓ Score saved: ${data.score} / ${data.max}` : 'Score not saved';
+    }
+  });
+
   function showError(message) {
     const box = document.getElementById('learnError');
     box.textContent = message;
@@ -493,6 +520,7 @@
         else {
           document.getElementById('viewerProgress').textContent = '';
           openViewer(it.title, target.embed, target.href);
+          viewerItem = { unit, step: step.step, title: row.title };
         }
       }
     });

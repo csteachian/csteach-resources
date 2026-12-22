@@ -27,6 +27,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
+| **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page (below). Made automatically the first time a score is saved. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
 For Advanced Higher (course `ah`) they are `home`, `analysis`, `sdd`, `dbdd`, `wdd`, `testing`, `project` and `revision`.
@@ -205,6 +206,27 @@ The demo shows one of each.
    ```
 
    Neither value is secret, so it is fine for them to be in the public repository.
+
+## Practice scores
+
+When a student opens one of the practice pages from their lessons (Two's complement, Floating
+point or Pseudocode → Python), each attempt is saved as a row in the **Scores** tab:
+
+| resource | What counts as one attempt | score / max |
+| --- | --- | --- |
+| `twos` | A full round of questions, when the final score shows | Rows right / rows asked (3 per question) |
+| `floatingpoint` | A full round of questions, when the final score shows | Sections right / sections asked (3 per question) |
+| `p2pc` | Each press of *Check Solution* | Lines right / lines in the model solution; `detail` gives the level, topic and whether it was correct |
+
+`item`, `unit` and `step` say which lesson item the page was opened from, so the same practice page
+in two units is kept apart. Every attempt gets its own row, so you can see improvement over time;
+a pivot table gives a summary, or `=MAXIFS(Scores!I:I, Scores!A:A, "amy@school.org", Scores!F:F, "twos")`
+gives one student's best two's complement percentage.
+The pop-up shows "✓ Score saved" once the row is in the Sheet.
+
+Scores are only saved when the page is opened from the lessons page while signed in. The same pages
+opened from the public practice menu work as before but save nothing. The score is worked out in the
+student's browser, so treat it as a record of practice rather than a secure test mark.
 
 When you change `Code.gs` or `Rules` later (for example after this site gets a new feature such as badges),
 copy both files in again (replace the whole contents of each), run *CSTeach → Set up sheets* again (it adds

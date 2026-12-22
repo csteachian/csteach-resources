@@ -55,3 +55,16 @@ function congratsFor(score, max) {
   if (score / max > 0.6) return 'Good effort — keep practising!';
   return 'Keep going — you\'ll get there!';
 }
+
+/**
+ * Tell the lessons page about a finished attempt, so it can save the score in the
+ * student's progress spreadsheet. Only does anything when this page is open inside the
+ * lessons pop-up (a frame on the same site); on its own the page just works as before.
+ *   reportScore({ resource: 'twos', score: 7, max: 9, detail: '...' })
+ */
+function reportScore(result) {
+  if (window.parent === window) return;
+  try {
+    window.parent.postMessage(Object.assign({ source: 'csteach-practice' }, result), location.origin);
+  } catch (err) { /* the page around us is not on this site */ }
+}
