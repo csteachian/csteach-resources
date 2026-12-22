@@ -71,9 +71,11 @@ Each rating is saved as a row in **Activity** with `event` *confidence* and the 
 number of students, average progress and badges. Choose a course to see every student registered in
 **Access**: overall progress, steps done in each unit, badges, when they were last active (amber after
 7 days) and ⚠ for 3 or more wrong check answers. Click a student to see the step each unit is up to
-and what is still to do in it, plus each step's confidence rating. The **Confidence** column shows a
+and what is still to do in it, plus the steps they rated 😟 or 😕 (the rest are just counted). The **Confidence** column shows a
 student's average rating and how many steps they rated 😟 or 😕 (*3 low*), and 😟 marks each unit with a
-low rating. *Sort: least confident* puts the students who may need help first. Search, filter by group,
+low rating. *Sort: least confident* puts the students who may need help first. Above the table, *Low confidence* opens a
+list of every step someone rated 😟 or 😕, most students first, with who they are, so you can see
+who to group for support. It follows the search and group filter. Search, filter by group,
 sort, and download the table as a CSV (with average confidence and low ratings).
 
 Only Google accounts listed in the **Admins** tab get any data back from the script; anyone else

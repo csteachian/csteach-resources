@@ -244,6 +244,7 @@
       `${selected.students.length} student${selected.students.length === 1 ? '' : 's'} registered · ${pct(done, total)}% of all steps done` +
       (students.length !== selected.students.length ? ` · showing ${students.length}` : '');
 
+    renderSupport(students);
     table.innerHTML = '';
     const head = table.createTHead().insertRow();
     ['Student', 'Overall', 'Confidence'].forEach(h => head.appendChild(el('th', null, h)));
@@ -342,20 +343,66 @@
         }
       }
       if (p.attempts) item.appendChild(el('div', p.attempts >= 3 ? 'warn' : 'muted', `${p.attempts} wrong check answer${p.attempts === 1 ? '' : 's'}`));
+      // Only the low ratings (😟 / 😕), so a long unit stays short; the rest are summed up.
       if (p.confidence && p.confidence.length) {
+        const low = p.confidence.filter(r => r.rating <= 2);
         const rated = el('div', 'conf-list');
-        rated.appendChild(el('span', 'muted', 'Confidence: '));
-        p.confidence.forEach(r => {
-          const level = CONFIDENCE_LEVELS[r.rating - 1];
-          const chip = el('span', 'conf-chip level-' + r.rating, `${level.emoji} Step ${r.step}${r.section ? ' · ' + r.section : ''}`);
-          chip.title = level.label;
-          rated.appendChild(chip);
-        });
+        if (low.length) {
+          rated.appendChild(el('span', 'muted', 'Low confidence: '));
+          low.forEach(r => {
+            const level = CONFIDENCE_LEVELS[r.rating - 1];
+            const chip = el('span', 'conf-chip level-' + r.rating, `${level.emoji} Step ${r.step}${r.section ? ' · ' + r.section : ''}`);
+            chip.title = level.label;
+            rated.appendChild(chip);
+          });
+        }
+        const fine = p.confidence.length - low.length;
+        const steps = n => `${n} rated step${n === 1 ? '' : 's'}`;
+        if (!low.length) rated.appendChild(el('span', 'muted', `Confidence: no low ratings (${steps(fine)})`));
+        else if (fine) rated.appendChild(el('span', 'muted', fine === 1 ? 'Confident about the other rated step' : `Confident about the other ${steps(fine)}`));
         item.appendChild(rated);
       }
       list.appendChild(item);
     });
     cell.appendChild(list);
+  }
+
+  // Steps that students (those shown, after search and group filter) rated 😟 or 😕, with who,
+  // so the teacher can see at a glance who to group together for support.
+  function renderSupport(students) {
+    const box = document.getElementById('supportGroups');
+    const groups = new Map();
+    students.forEach(s => selected.units.forEach(u => {
+      const p = s.units[u];
+      (p && p.confidence || []).filter(r => r.rating <= 2).forEach(r => {
+        const key = u + '|' + r.step;
+        if (!groups.has(key)) groups.set(key, { unit: u, step: r.step, section: r.section, students: [] });
+        groups.get(key).students.push({ email: s.email, rating: r.rating });
+      });
+    }));
+    box.hidden = !groups.size;
+    if (!groups.size) return;
+    const order = selected.units;
+    const list = Array.from(groups.values()).sort((a, b) => (b.students.length - a.students.length) || (order.indexOf(a.unit) - order.indexOf(b.unit)) || (a.step - b.step));
+    const people = new Set(list.flatMap(g => g.students.map(x => x.email))).size;
+    document.getElementById('supportSummary').textContent =
+      `😟 Low confidence: ${list.length} step${list.length === 1 ? '' : 's'}, ${people} student${people === 1 ? '' : 's'}. Show who to group for support`;
+    const holder = document.getElementById('supportList');
+    holder.innerHTML = '';
+    list.forEach(g => {
+      const info = unitInfo(selected.course, g.unit);
+      const row = el('div', 'support-row');
+      row.appendChild(el('div', 'support-step', `${info.emoji || ''} ${info.title} · Step ${g.step}${g.section ? ' · ' + g.section : ''}`.trim()));
+      const who = el('div', 'support-who');
+      who.appendChild(el('span', 'support-count', `${g.students.length} student${g.students.length === 1 ? '' : 's'}`));
+      g.students.forEach(x => {
+        const chip = el('span', 'conf-chip level-' + x.rating, `${CONFIDENCE_LEVELS[x.rating - 1].emoji} ${x.email.split('@')[0]}`);
+        chip.title = `${x.email}: ${CONFIDENCE_LEVELS[x.rating - 1].label}`;
+        who.appendChild(chip);
+      });
+      row.appendChild(who);
+      holder.appendChild(row);
+    });
   }
 
   // The student's average confidence as an emoji and number, with a count of steps rated 1–2.
