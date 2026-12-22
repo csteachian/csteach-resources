@@ -109,6 +109,18 @@ to the step. Reviews they have done in the last 30 days are listed below with wh
 sidebar shows how many are still to do (on phones, on the menu button too), updated whenever a page
 talks to the course sheet.
 
+#### Daily support email
+
+In the sheet, choose **CSTeach → Daily support email: turn on (6pm)**. The first time, Google asks
+you to allow the script to send email and run on a timer; say yes. From then on, every day between
+6pm and 7pm (UK time; Google picks the minute), everyone in the **Admins** tab gets an email
+listing the students who rated a step 😟 or 😕 and haven't been asked to review it yet, grouped by
+step with how long ago they rated it, and a button to the dashboard. A student who reviewed a step
+but still rated it low counts as waiting again. On a day when nobody is waiting, no email is sent.
+**Send the support email now** sends one straight away (even if nobody is waiting) so you can see
+it, and **Daily support email: turn off** stops it. Course and unit names come from the website;
+if it can't be reached the email uses the ids.
+
 Requests and reviews are rows in **Activity** (`event` *review-request* with your note, and
 *review* with the student's sentence, followed by their new *confidence* row).
 

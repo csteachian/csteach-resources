@@ -865,6 +865,34 @@ function adminView(data) {
 }
 
 /**
+ * For the teachers' daily email: steps students rated 😟 or 😕 that the teacher hasn't
+ * responded to yet (no review asked for since). courses is adminView's answer. Returns
+ * { students, steps: [{ course, unit, step, focus, section, students: [{ email, rating, time, days }] }], fresh }
+ * where fresh counts the ratings from the last 24 hours. Most students first.
+ */
+function supportDigest(courses, now) {
+  now = now || Date.now();
+  const steps = new Map();
+  const people = new Set();
+  let fresh = 0;
+  courses.forEach(c => c.students.forEach(s => Object.keys(s.units).forEach(unit => {
+    const p = s.units[unit];
+    (p.confidence || []).filter(r => r.rating <= 2).forEach(r => {
+      if ((p.reviews || []).some(rv => rv.step === r.step && rv.open)) return; // already asked to review
+      const key = [c.course, unit, r.step].join('|');
+      if (!steps.has(key)) steps.set(key, { course: c.course, unit: unit, step: r.step, focus: r.focus || '', section: r.section || '', students: [] });
+      const at = r.time ? new Date(r.time).getTime() : NaN;
+      const days = isNaN(at) ? null : Math.max(0, Math.floor((now - at) / 86400000));
+      if (!isNaN(at) && now - at < 86400000) fresh++;
+      steps.get(key).students.push({ email: s.email, rating: r.rating, time: r.time || '', days: days });
+      people.add(c.course + '|' + s.email);
+    });
+  })));
+  const list = Array.from(steps.values()).sort((a, b) => (b.students.length - a.students.length) || a.course.localeCompare(b.course) || a.unit.localeCompare(b.unit) || (a.step - b.step));
+  return { students: people.size, steps: list, fresh: fresh };
+}
+
+/**
  * Turns a course file (courses/data/higher.json) into rows for the Lessons sheet.
  * Each slide deck starts a new step; notes, videos, quizzes and practice after it
  * join that step. siteUrl is where the site is published, for notes and practice links.
@@ -889,4 +917,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
