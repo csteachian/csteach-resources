@@ -198,6 +198,8 @@ function doGet(e) {
  *   { action: 'builder-load', token, course }                  admins: one course's Lessons and Checks rows
  *   { action: 'builder-save', token, course, stamp, lessons, checks, title, emoji }   admins: replaces those rows
  *                                                            and sets the course's name in the Courses tab
+ *   { action: 'review-request', token, requests: [{ email, course, unit, step }], note }   admins: asks students to review a step
+ *   { action: 'review', token, course, unit, step, text, rating }   a student's review of that step
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
@@ -213,6 +215,30 @@ function doPost(e) {
       const shared = sharedData();
       const data = { access: shared.access, lessons: shared.lessons, checks: shared.checks, progress: readTab('Progress'), activity: readTab('Activity') };
       return json({ ok: true, email: email, courses: adminView(data) });
+    }
+
+    // The teacher asks students to review a step they rated low (after working with them).
+    if (request.action === 'review-request') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      const lock = LockService.getScriptLock();
+      lock.waitLock(30000);
+      try {
+        const shared = sharedData();
+        const data = { access: shared.access, lessons: shared.lessons, checks: shared.checks, progress: readTab('Progress'), activity: readTab('Activity') };
+        const made = reviewRequestRows(request.requests, request.note, data);
+        if (!made.ok) return json({ ok: false, error: made.error });
+        const sheet = SpreadsheetApp.getActive().getSheetByName('Activity');
+        const now = new Date();
+        made.rows.forEach(row => {
+          row.time = now;
+          sheet.appendRow(SHEETS.Activity.map(col => row[col]));
+          data.activity.push(row);
+        });
+        forget('students'); // each student's saved copy is rebuilt with the request in it
+        return json({ ok: true, email: email, asked: made.rows.length, courses: adminView(data) });
+      } finally {
+        lock.releaseLock();
+      }
     }
 
     if (request.action === 'builder-load' || request.action === 'builder-save') {
@@ -614,7 +640,7 @@ function unpackStudent(email, gen, pack) {
 /** One Activity row for a student's saved copy. Only confidence ratings need their detail (the rating). */
 function packActivity(row) {
   const packed = [row.course, row.unit, row.step, row.item, row.event];
-  if (norm(row.event) === 'confidence') packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
+  if (['confidence', 'review', 'review-request'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
   return packed;
 }
 

@@ -439,6 +439,7 @@
 }
 .badge-tile.earned .badge-sub { color: var(--amber); }
 .tab-badge { margin-left: 2px; }
+.tab-review { margin-left: 2px; }
 
 .badge-modal .badge-box {
   position: relative;
@@ -476,6 +477,7 @@
 /* ── My courses (my.html) ── */
 .my-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
 .my-course { display: block; margin: 0; padding: 1.2rem 1.3rem; color: var(--text); text-decoration: none; transition: border-color 0.2s, transform 0.2s; }
+.my-course-review { margin: 0.4rem 0 0; font-size: 0.82rem; font-weight: 600; color: var(--heading); }
 .my-course:hover { border-color: var(--purple-light); transform: translateY(-2px); }
 .my-course.just-added { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(var(--teal-rgb),0.18); }
 .my-course-top { display: flex; align-items: center; gap: 0.6rem; }
@@ -553,3 +555,24 @@
 .confidence > .confidence-again { margin-top: 0.5rem; }
 .confidence-again:hover { border-color: var(--purple-light); color: var(--heading); }
 .confidence-again:focus-visible { outline: 3px solid var(--purple-light); outline-offset: 2px; }
+
+/* ── Reviews the teacher asked for after group work (learn.js reviewBox) ── */
+.review-notice { margin: 0 0 1rem; padding: 0.8rem 1rem; border: 1px solid rgba(var(--info-rgb),0.5); border-radius: 12px; background: rgba(var(--info-rgb),0.08); }
+.review-notice-title { margin: 0 0 0.5rem; font-weight: 600; color: var(--heading); font-size: 0.9rem; }
+.review-notice-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.review-jump { font: 500 0.8rem 'DM Sans', sans-serif; color: var(--heading); background: var(--surface2); border: 1px solid var(--purple-border); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; }
+.review-jump:hover { border-color: var(--purple-light); }
+.review-jump:focus-visible { outline: 3px solid var(--purple-light); outline-offset: 2px; }
+.review-box { margin-top: 0.9rem; padding: 0.8rem 0.9rem; border: 1px solid rgba(var(--info-rgb),0.5); border-radius: 12px; background: rgba(var(--info-rgb),0.07); }
+.review-box-title { font-weight: 600; color: var(--heading); font-size: 0.88rem; margin-bottom: 0.4rem; }
+.review-teacher { font-size: 0.82rem; color: var(--text); margin: 0 0 0.4rem; font-style: italic; }
+.review-todo { font-size: 0.82rem; color: var(--text); }
+.review-todo p { margin: 0.3rem 0; }
+.review-todo ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
+.review-form-student { display: grid; gap: 0.5rem; margin-top: 0.4rem; }
+.review-form-student .confidence-q { margin: 0.2rem 0 0; }
+.review-input { width: 100%; box-sizing: border-box; font: 0.85rem 'DM Sans', sans-serif; padding: 0.5rem 0.7rem; resize: vertical; height: auto; min-height: 0; }
+.review-send { justify-self: start; padding: 0.45rem 1.1rem; font-size: 0.82rem; }
+.review-error { font-size: 0.78rem; color: var(--orange); margin: 0; min-height: 1em; }
+.review-error:empty { display: none; }
+.review-done { font-size: 0.8rem; color: var(--text); margin: 0 0 0.5rem; }

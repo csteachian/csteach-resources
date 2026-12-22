@@ -62,6 +62,8 @@
 
   // Examples of extras given to one student (by email) or a group, as they would be in the Lessons sheet.
   const DEMO_EXTRAS = [
+    { course: 'higher', unit: 'cs', step: 1, type: 'practice', kind: 'support', students: 'demo.student@example.org',
+      title: 'Binary practice from our group session', link: new URL('../', location.href).href },
     { course: 'higher', unit: 'cs', step: 3, type: 'video', kind: 'support', students: 'demo.student@example.org',
       title: 'Another floating point worked example', link: 'https://www.youtube.com/watch?v=SePugYnzCPw' },
     { course: 'higher', unit: 'cs', step: 2, type: 'task', kind: 'extension', students: 'demo group',
@@ -90,7 +92,9 @@
       lessons: demoRows.concat(DEMO_EXTRAS),
       checks: DEMO_CHECKS,
       progress: Array.isArray(saved.progress) ? saved.progress : [],
-      activity: Array.isArray(saved.activity) ? saved.activity : []
+      // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
+      activity: Array.isArray(saved.activity) ? saved.activity : [{ email, course: courseId, unit: 'cs', step: 1, item: 'Review', event: 'review-request',
+        detail: 'Binary group: we worked through conversions on the whiteboard', time: new Date(Date.now() - 86400000).toISOString() }]
     };
     if (body.action === 'streak-answer') return Streak.demo(email, data.progress, body, '');
     const result = handleRequest(email, courseId, body, data);
@@ -239,6 +243,11 @@
       tab.dataset.unit = u.unit;
       tab.append(el('span', null, info.emoji || ''), el('span', null, info.title));
       if (u.badge) tab.appendChild(el('span', 'tab-badge', '🏅'));
+      if (u.steps.some(st => st.review && st.review.open)) {
+        const mark = el('span', 'tab-review', '📝');
+        mark.title = 'Your teacher has asked you to review a step';
+        tab.appendChild(mark);
+      }
       tabs.appendChild(tab);
     });
     render();
@@ -361,7 +370,12 @@
   function render() {
     renderShelf();
     const current = units.find(u => '#' + u.unit === location.hash) || units[0];
-    tabs.querySelectorAll('.unit-tab').forEach(t => t.classList.toggle('active', t.dataset.unit === current.unit));
+    tabs.querySelectorAll('.unit-tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.unit === current.unit);
+      const u = units.find(x => x.unit === t.dataset.unit);
+      const mark = t.querySelector('.tab-review');
+      if (mark && u && !u.steps.some(st => st.review && st.review.open)) mark.remove();
+    });
     const info = unitInfo(current.unit);
     const done = current.steps.filter(s => s.state === 'done').length;
 
@@ -374,6 +388,7 @@
     bar.appendChild(fill);
     head.append(bar, el('p', 'progress-label', `${done} of ${current.steps.length} steps done`));
     content.appendChild(head);
+    content.appendChild(reviewsNotice(current));
 
     let lastSection = '';
     current.steps.forEach(step => {
@@ -402,7 +417,9 @@
       });
 
       if (step.checks && step.checks.length) body.appendChild(checksBox(current.unit, step));
-      if (step.state !== 'locked') body.appendChild(confidenceBox(current.unit, step));
+      if (step.review && step.review.open && step.state !== 'locked') body.appendChild(reviewBox(current.unit, step));
+      else if (step.state !== 'locked') body.appendChild(confidenceBox(current.unit, step));
+      if (step.review) card.id = `review-${current.unit}-${step.step}`;
       if (step.state === 'open') body.appendChild(finishBox(current.unit, step));
       card.append(marker, body);
       content.appendChild(card);
@@ -416,7 +433,8 @@
     answer: 'Checking your answer…',
     complete: 'Saving your progress and unlocking the next step…',
     score: 'Saving your score…',
-    confidence: 'Saving your rating…'
+    confidence: 'Saving your rating…',
+    review: 'Sending your review…'
   };
 
   let lastSendError = '';
@@ -456,6 +474,7 @@
     if (!row || row[event]) return;
     row[event] = true;
     const need = event === 'opened' ? 'open' : 'watch';
+    if (st.review && st.review.todo) st.review.todo = st.review.todo.filter(t => !(t.title === title && t.need === need));
     if (st.todo && row.need === need && st.todo[need] > 0) {
       st.todo[need]--;
       st.ready = !st.todo.open && !st.todo.watch && !st.todo.answer;
@@ -561,10 +580,11 @@
         }
       }
     });
-    if (row.need) {
+    const reviewNeed = step.review && step.review.open && row.assigned && row.link ? (row.type === 'video' && /youtu/.test(row.link) ? 'watch' : 'open') : null;
+    if (row.need || reviewNeed) {
       const text = tile.querySelector('.item-text');
       let label, ok;
-      if (row.need === 'watch') { ok = row.watched; label = ok ? '✓ Watched' : 'Watch at least 90%'; }
+      if ((row.need || reviewNeed) === 'watch') { ok = row.watched; label = ok ? '✓ Watched' : 'Watch at least 90%'; }
       else { ok = row.opened; label = ok ? '✓ Opened' : 'Not opened yet'; }
       text.appendChild(el('span', 'item-status' + (ok ? ' ok' : ''), label));
     }
@@ -667,10 +687,101 @@
     return box;
   }
 
+  /* ── Reviews: the teacher worked with the student on a step and asks them to look back ── */
+
+  // At the top of a unit: the steps the teacher has asked this student to review.
+  function reviewsNotice(unit) {
+    const box = el('div', 'review-notice');
+    const open = unit.steps.filter(st => st.review && st.review.open && st.state !== 'locked');
+    if (!open.length) { box.hidden = true; return box; }
+    box.appendChild(el('p', 'review-notice-title', `📝 Your teacher has asked you to review ${open.length === 1 ? 'a step' : open.length + ' steps'}`));
+    const links = el('div', 'review-notice-links');
+    open.forEach(st => {
+      const b = el('button', 'review-jump', `Step ${st.step}${st.focus ? ' · ' + st.focus : ''}`);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        const card = document.getElementById(`review-${unit.unit}-${st.step}`);
+        if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); const box = card.querySelector('textarea, .review-todo'); if (box) setTimeout(() => box.focus({ preventScroll: true }), 400); }
+      });
+      links.appendChild(b);
+    });
+    box.appendChild(links);
+    return box;
+  }
+
+  function reviewBox(unit, step) {
+    const review = step.review;
+    const box = el('div', 'review-box');
+    box.appendChild(el('div', 'review-box-title', '📝 Review from your teacher'));
+    if (review.note) box.appendChild(el('p', 'review-teacher', `What we did: ${review.note}`));
+    const last = CONFIDENCE_LEVELS.find(level => level.rating === step.confidence);
+    if (last) box.appendChild(el('p', 'confidence-note', `You rated this step ${last.emoji} ${last.label}${ratedWhen(step.ratedAt) ? ' (' + ratedWhen(step.ratedAt) + ')' : ''}.`));
+
+    // Work the teacher set for this student in the step comes first.
+    if (review.todo && review.todo.length) {
+      const todo = el('div', 'review-todo');
+      todo.tabIndex = -1;
+      todo.appendChild(el('p', null, 'First finish the work your teacher set you in this step:'));
+      const list = el('ul');
+      review.todo.forEach(t => list.appendChild(el('li', null, `${t.title} (${t.need === 'watch' ? 'watch it' : 'open it'})`)));
+      todo.appendChild(list);
+      box.appendChild(todo);
+      return box;
+    }
+
+    const form = el('form', 'review-form-student');
+    const label = el('label', 'confidence-q', 'In a sentence, what did you do with your teacher, and what helped?');
+    const text = el('textarea', 'check-input review-input');
+    text.id = `review-text-${unit}-${step.step}`;
+    label.htmlFor = text.id;
+    text.rows = 2; text.maxLength = 600;
+    text.value = review.draft || '';
+    text.addEventListener('input', () => { review.draft = text.value; msg.textContent = ''; });
+    const question = el('div', 'confidence-q', 'How confident do you feel about this step now?');
+    question.id = `review-q-${unit}-${step.step}`;
+    const options = el('div', 'confidence-options');
+    options.setAttribute('role', 'radiogroup');
+    options.setAttribute('aria-labelledby', question.id);
+    CONFIDENCE_LEVELS.forEach(level => {
+      const chosen = review.rating === level.rating;
+      const b = el('button', 'confidence-btn level-' + level.rating + (chosen ? ' chosen' : ''));
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(chosen));
+      b.append(el('span', 'confidence-emoji', level.emoji), el('span', null, level.label));
+      b.addEventListener('click', () => {
+        review.rating = level.rating;
+        msg.textContent = '';
+        options.querySelectorAll('.confidence-btn').forEach(x => { const on = x === b; x.classList.toggle('chosen', on); x.setAttribute('aria-checked', String(on)); });
+      });
+      options.appendChild(b);
+    });
+    const msg = el('p', 'review-error');
+    msg.setAttribute('role', 'alert');
+    const submit = el('button', 'btn review-send', 'Send my review');
+    submit.type = 'submit';
+    form.append(label, text, question, options, submit, msg);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const words = text.value.replace(/\s+/g, ' ').trim();
+      if (words.length < REVIEW_MIN) { msg.textContent = 'Write a sentence about what you did, so your teacher can see.'; text.focus(); return; }
+      if (!review.rating) { msg.textContent = 'Choose how confident you feel now.'; return; }
+      submit.disabled = true;
+      const result = await send({ action: 'review', unit, step: step.step, text: words, rating: review.rating });
+      if (!result) submit.disabled = false;
+    });
+    box.appendChild(form);
+    return box;
+  }
+
   /* ── Confidence: how sure the student feels about a step (seen by the teacher) ── */
   function confidenceBox(unit, step) {
     const box = el('div', 'confidence');
     const last = CONFIDENCE_LEVELS.find(level => level.rating === step.confidence);
+
+    if (step.review && !step.review.open && step.review.text) {
+      box.appendChild(el('p', 'review-done', `✅ You reviewed this step${ratedWhen(step.review.done) ? ' ' + ratedWhen(step.review.done) : ''}: “${step.review.text}”`));
+    }
 
     // Already rated: show the last rating and when, with a button to rate again.
     if (last && !step.rerating) {

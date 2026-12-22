@@ -90,7 +90,8 @@ function courseView(email, course, data) {
     const entry = steps.get(step);
     if (row.section && !entry.section) entry.section = String(row.section);
     if (row.focus && !entry.focus) entry.focus = String(row.focus).trim();
-    entry.items.push({ kind: kindOf(row), type: norm(row.type) || 'link', title: String(row.title || ''), link: String(row.link || '') });
+    entry.items.push({ kind: kindOf(row), type: norm(row.type) || 'link', title: String(row.title || ''), link: String(row.link || ''),
+      assigned: Boolean(String(row.students || '').trim()) });
   });
 
   // Exit-ticket questions from the Checks sheet, by unit and step. Answers stay on the server.
@@ -107,6 +108,7 @@ function courseView(email, course, data) {
     const done = completedSteps(email, course, unit, data.progress);
     const log = activityFor(email, course, unit, data.activity || []);
     const rated = confidenceFor(email, course, unit, data.activity || []);
+    const reviews = reviewsFor(email, course, unit, data.activity || []);
     let open = true; // the first step not yet done is open; everything after it is locked
     const steps = Array.from(stepMap.values()).sort((a, b) => a.step - b.step).map(s => {
       let state;
@@ -137,7 +139,8 @@ function courseView(email, course, data) {
       };
       const rating = rated.get(s.step);
       return { step: s.step, section: s.section, focus: s.focus, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer,
-        confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null };
+        confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
+        review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
     });
     // A unit's badge is earned once every step in it is done. Its date is when the last step was finished.
     const complete = steps.length > 0 && steps.every(st => st.state === 'done');
@@ -191,6 +194,71 @@ function isoTime(value) {
   if (value == null || value === '') return '';
   const date = value instanceof Date ? value : new Date(value);
   return isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
+/* ── Confidence reviews ──
+ * After working with a group, the teacher asks students to review a step (an Activity row with
+ * event "review-request" and the teacher's note in detail). The student writes a sentence about
+ * what they did and rates the step again (event "review", their sentence in detail, plus a new
+ * confidence row). Items given to particular students in that step (the students column) must be
+ * opened or watched first. Asking again starts a new review.
+ */
+const REVIEW_MIN = 10, REVIEW_MAX = 600, REVIEW_NOTE_MAX = 300;
+
+/**
+ * Map of step number → every review { note, asked, text, done, rating } for one student and unit,
+ * oldest first. Only the latest can still be open.
+ */
+function reviewsFor(email, course, unit, activity) {
+  const reviews = new Map();
+  const latest = step => { const list = reviews.get(step); return list ? list[list.length - 1] : null; };
+  activity.forEach(row => {
+    if (norm(row.email) !== norm(email) || norm(row.course) !== norm(course) || norm(row.unit) !== unit) return;
+    const event = norm(row.event), step = Number(row.step), last = latest(step);
+    if (event === 'review-request') {
+      if (!reviews.has(step)) reviews.set(step, []);
+      reviews.get(step).push({ note: String(row.detail || ''), asked: isoTime(row.time), text: '', done: '', rating: null });
+    }
+    if (event === 'review' && last && !last.text) Object.assign(last, { text: String(row.detail || ''), done: isoTime(row.time) || 'yes' });
+    // The rating given with the review (the confidence row saved just after it)
+    if (event === 'confidence' && last && last.text && last.rating == null) last.rating = Number(row.detail) || null;
+  });
+  return reviews;
+}
+
+/** What an item given to particular students needs before a review: "watch", "open" or nothing. */
+function reviewNeed(item) {
+  if (!item.assigned || !item.link) return null;
+  return item.type === 'video' && youtubeId(item.link) ? 'watch' : 'open';
+}
+
+/** A step's review for the student: the teacher's note, what's left to do first, and what they wrote. */
+function reviewState(review, items) {
+  if (!review) return null;
+  const todo = review.text ? [] : items.filter(i => {
+    const need = reviewNeed(i);
+    return need === 'watch' ? !i.watched : need === 'open' ? !i.opened : false;
+  }).map(i => ({ title: i.title, need: reviewNeed(i) }));
+  return { note: review.note, asked: review.asked, open: !review.text, todo: todo, text: review.text, done: review.done === 'yes' ? '' : review.done };
+}
+
+/**
+ * Rows for the teacher's "ask for a review": requests is a list of { email, course, unit, step }.
+ * Each student must be on the course and have reached that step. Returns { ok, error?, rows }.
+ */
+function reviewRequestRows(requests, note, data) {
+  if (!Array.isArray(requests) || !requests.length) return { ok: false, error: 'Choose at least one student.' };
+  if (requests.length > 200) return { ok: false, error: 'That is too many students at once.' };
+  note = String(note == null ? '' : note).replace(/\s+/g, ' ').trim();
+  if (note.length > REVIEW_NOTE_MAX) return { ok: false, error: `Keep the note to ${REVIEW_NOTE_MAX} characters or fewer.` };
+  const rows = [];
+  for (const r of requests) {
+    const email = norm(r && r.email), course = norm(r && r.course), unit = norm(r && r.unit), step = Number(r && r.step);
+    const found = findStep(email, course, unit, step, data);
+    if (found.error) return { ok: false, error: `${email}, ${unit} step ${step}: ${found.error}` };
+    rows.push({ email: email, course: course, unit: unit, step: step, item: 'Review', event: 'review-request', detail: note });
+  }
+  return { ok: true, rows: rows };
 }
 
 /** Set of "step|item|event" strings this student has in the Activity sheet for one unit. */
@@ -279,6 +347,23 @@ function handleRequest(email, course, request, data) {
     return { ok: true, add: add };
   }
 
+  // The student's review of a step their teacher asked about: a sentence and a new rating.
+  if (request.action === 'review') {
+    const found = findStep(email, course, unit, step, data);
+    if (found.error) return { ok: false, error: found.error, add: add };
+    const review = found.step.review;
+    if (!review || !review.open) return { ok: false, error: 'There is no review to do for this step.', add: add };
+    if (review.todo.length) return { ok: false, error: `First finish the work your teacher set: ${review.todo.map(t => t.title).join(', ')}.`, add: add };
+    const text = String(request.text == null ? '' : request.text).replace(/\s+/g, ' ').trim();
+    if (text.length < REVIEW_MIN) return { ok: false, error: 'Write a sentence about what you did, so your teacher can see.', add: add };
+    if (text.length > REVIEW_MAX) return { ok: false, error: `Keep your review to ${REVIEW_MAX} characters or fewer.`, add: add };
+    const rating = Number(request.rating);
+    if (![1, 2, 3, 4].includes(rating)) return { ok: false, error: 'Choose how confident you feel now, from 1 to 4.', add: add };
+    add.Activity.push(activityRow('Review', 'review', text));
+    add.Activity.push(activityRow('Confidence', 'confidence', String(rating)));
+    return { ok: true, add: add };
+  }
+
   // A practice page opened on its own (not from a lesson) finished an attempt. Saved for
   // any student in Access, with no lesson attached.
   if (request.action === 'practice-score') {
@@ -363,13 +448,14 @@ function myCourses(email, data) {
   });
   return ids.map(course => {
     const view = courseView(email, course, data);
-    let done = 0, total = 0, badges = 0;
+    let done = 0, total = 0, badges = 0, reviews = 0;
     view.forEach(u => {
+      reviews += u.steps.filter(st => st.review && st.review.open).length;
       done += u.steps.filter(st => st.state === 'done').length;
       total += u.steps.length;
       if (u.badge) badges++;
     });
-    return { course: course, units: view.length, done: done, total: total, badges: badges };
+    return { course: course, units: view.length, done: done, total: total, badges: badges, reviews: reviews };
   });
 }
 
@@ -691,14 +777,24 @@ function adminView(data) {
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
       const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, progress: progress, activity: activity });
-      let done = 0, total = 0, badges = 0, rated = 0, ratingSum = 0, low = 0;
+      let done = 0, total = 0, badges = 0, rated = 0, ratingSum = 0, low = 0, reviewsOpen = 0;
       const perUnit = {};
       view.forEach(u => {
         const stepsDone = u.steps.filter(st => st.state === 'done').length;
         const open = u.steps.find(st => st.state === 'open');
         const attempts = activity.filter(a => norm(a.unit) === u.unit && norm(a.event) === 'attempt').length;
         const ratings = u.steps.filter(st => st.confidence).map(st => ({ step: st.step, section: st.section, focus: st.focus || '', rating: st.confidence, time: st.ratedAt || '' }));
+        // Every review asked for in this unit (oldest first), with what the student wrote.
+        const history = reviewsFor(student.email, course, u.unit, activity);
+        const reviews = [];
+        u.steps.filter(st => history.has(st.step)).forEach(st => history.get(st.step).forEach((rv, i, all) => {
+          const current = i === all.length - 1;
+          reviews.push({ step: st.step, section: st.section, focus: st.focus || '', note: rv.note, asked: rv.asked, open: current && !rv.text, replaced: !current && !rv.text,
+            waitingOn: current && st.review ? st.review.todo.length : 0, text: rv.text, done: rv.done === 'yes' ? '' : rv.done, rating: rv.rating });
+        }));
+        reviewsOpen += reviews.filter(r => r.open).length;
         perUnit[u.unit] = {
+          reviews: reviews,
           confidence: ratings,
           lowConfidence: ratings.filter(r => r.rating <= 2).length,
           done: stepsDone,
@@ -729,6 +825,7 @@ function adminView(data) {
         confidence: rated ? Math.round(ratingSum / rated * 10) / 10 : null, // average rating
         rated: rated,
         lowConfidence: low, // steps rated 1 or 2
+        reviewsOpen: reviewsOpen, // reviews asked for and not yet done
         lastActive: last ? new Date(last).toISOString() : ''
       };
     });
@@ -762,4 +859,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

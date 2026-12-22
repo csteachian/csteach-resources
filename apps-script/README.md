@@ -83,6 +83,28 @@ list of every step someone rated 😟 or 😕, most students first, with who the
 who to group for support. It follows the search and group filter. Search, filter by group,
 sort, and download the table as a CSV (with average confidence and low ratings).
 
+#### Reviews after group work
+
+When you have worked with a group on a step from the *Low confidence* list, press **Ask for a
+review…** on that step. Tick the students you worked with, add a short note on what you did (they
+see it), and press *Send to students*. Each student then sees *📝 Review from your teacher* on that
+step (with a 📝 on the unit tab, a note at the top of the unit and on *My courses*). They write a
+sentence about what you did and what helped, and rate the step again.
+
+If you want them to do something first, give them 🤝 support items in that step in the course
+builder (put their email or group in *Only for*). Every one of those items with a link must be
+opened (videos watched) before the review box appears.
+
+On the dashboard, a step where everyone you asked is still to review shows **✓ Addressed** and
+moves to the bottom of the *Low confidence* list; their name chips show ⏳. If a student's new
+rating is still 😟 or 😕, they appear in the list again. **📝 Reviews** lists each request from the
+last 7 days with every student's sentence and new rating, or what they're still waiting on. After
+7 days a request moves to the *Archive* inside it. Asking the same students again about the same
+step starts a new review; the earlier one stays in the history.
+
+Requests and reviews are rows in **Activity** (`event` *review-request* with your note, and
+*review* with the student's sentence, followed by their new *confidence* row).
+
 Only Google accounts listed in the **Admins** tab get any data back from the script; anyone else
 sees an error. Teachers sign in with the same Google sign-in as students.
 
