@@ -124,17 +124,17 @@ function setupViewer() {
 }
 
 /**
- * The teacher dashboard link on the hub is only shown in a browser where an administrator
- * has opened the dashboard (courses/admin/), and only while the same Google account is the
- * one signed in. This only hides the link: the course sheet refuses anyone not in Admins.
+ * The teacher dashboard link on the hub is only shown when the course sheet has said the
+ * signed-in Google account is in Admins (on signing in, or by opening courses/admin/). This only hides the link: the course sheet refuses anyone not in Admins.
  */
 function showAdminLink() {
   const link = document.getElementById('adminLink');
   const admin = localStorage.getItem('csteach-admin');
   const user = signedInUser();
-  if (!link || !admin || !user) return;
-  link.hidden = user.email !== admin.toLowerCase();
+  if (!link) return;
+  link.hidden = !admin || !user || user.email !== admin.toLowerCase();
 }
+window.addEventListener('csteach-admin-change', () => showAdminLink());
 
 /* ── Course names ──
  * Course names and emoji start in data/courses.json, but a teacher can change them in the

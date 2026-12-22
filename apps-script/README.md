@@ -81,9 +81,11 @@ sort, and download the table as a CSV (with average confidence and low ratings).
 Only Google accounts listed in the **Admins** tab get any data back from the script; anyone else
 sees an error. Teachers sign in with the same Google sign-in as students.
 
-The course hub doesn't link to the dashboard for students. Once an administrator has opened
-the dashboard in a browser, the hub shows a *Teacher dashboard* link there while that same Google
-account is signed in. Hiding the link is only for tidiness: the script refuses anyone not in **Admins**.
+The course hub doesn't link to the dashboard for students. When someone in **Admins** signs in
+on any device (phone included), the script tells the site, and the sidebar and hub show the
+*Teacher dashboard* and *Course builder* links while that Google account is signed in. If you add
+someone to Admins, they see the links the next time a page loads their courses.
+admins is cached for up to the usual few minutes). Hiding the link is only for tidiness: the script refuses anyone not in **Admins**.
 
 ### Course builder
 
