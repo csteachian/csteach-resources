@@ -178,3 +178,33 @@ function forgetSignIn() {
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(GOOGLE_TOKEN_KEY);
 }
+
+/* ── "Not signed in" banner on the practice pages ──
+ * The practice resources page and the practice pages opened from it save each attempt when the
+ * student is signed in (reportScore above). When they aren't, a banner says so before they start.
+ */
+function showPracticeSignInBanner() {
+  if (document.body.dataset.page !== 'practice' || document.documentElement.classList.contains('embedded')) return;
+  let banner = document.getElementById('signInBanner');
+  if (currentToken()) { if (banner) banner.remove(); return; }
+  if (banner) return;
+  banner = document.createElement('div');
+  banner.id = 'signInBanner';
+  banner.setAttribute('role', 'status');
+  banner.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.4rem 1rem;align-items:center;justify-content:space-between;' +
+    'margin:0 0 1.5rem;padding:0.75rem 1rem;border-radius:12px;font:500 0.88rem "DM Sans",sans-serif;line-height:1.4;' +
+    'background:rgba(var(--warn-rgb,251,191,36),0.12);border:1px solid rgba(var(--warn-rgb,251,191,36),0.45);color:var(--text,#3d2e00)';
+  const text = document.createElement('span');
+  text.textContent = "⚠️ You're not signed in, so your practice won't be recorded.";
+  const link = document.createElement('a');
+  link.href = SITE_ROOT + 'courses/my.html';
+  link.textContent = 'Sign in to save your scores →';
+  link.style.cssText = 'color:var(--heading,#3d2e00);font-weight:700;white-space:nowrap;text-decoration:underline';
+  banner.append(text, link);
+  const page = document.getElementById('page') || document.body;
+  page.prepend(banner);
+}
+showPracticeSignInBanner();
+// Signing in or out in another tab, or coming back to this one, updates the banner.
+window.addEventListener('storage', showPracticeSignInBanner);
+window.addEventListener('focus', showPracticeSignInBanner);

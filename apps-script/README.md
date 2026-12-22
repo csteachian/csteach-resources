@@ -227,7 +227,9 @@ The pop-up shows "✓ Score saved" once the row is in the Sheet.
 Opened from the practice resources page instead (not from a lesson), the same pages save each
 attempt too while the student is signed in, with `item` set to *Practice page* and `course`, `unit`
 and `step` left blank. Only students in **Access** are saved. A small note at the bottom of the page
-says "✓ Score saved", or asks the student to sign in on *My courses* if they aren't. The score is worked out in the
+says "✓ Score saved", or asks the student to sign in on *My courses* if they aren't. When a student
+isn't signed in, the practice resources page and each practice page show a banner at the top
+saying their practice won't be recorded, with a link to sign in. The score is worked out in the
 student's browser, so treat it as a record of practice rather than a secure test mark.
 
 When you change `Code.gs` or `Rules` later (for example after this site gets a new feature such as badges),
