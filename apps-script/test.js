@@ -76,6 +76,22 @@ assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 2, data).ok, tr
 assert.strictEqual(run({ action: 'complete', unit: 'cs', step: 2 }).add.Progress.length, 1);
 assert.strictEqual(courseView('amy@school.org', 'higher', data)[0].steps[2].state, 'open');
 
+// Practice scores: every attempt is kept, for open steps and real items only.
+r = run({ action: 'score', unit: 'cs', step: 2, item: "Two's complement", resource: 'twos', score: 7, max: 9, detail: '7 of 9' });
+assert.strictEqual(r.ok, true);
+assert.deepStrictEqual(r.add.Scores, [{ email: 'amy@school.org', course: 'higher', unit: 'cs', step: 2, item: "Two's complement", resource: 'twos', score: 7, max: 9, percent: 78, detail: '7 of 9' }]);
+assert.strictEqual(r.add.Activity.length + r.add.Progress.length, 0, 'a score changes no progress');
+assert.strictEqual(run({ action: 'score', unit: 'cs', step: 2, item: "Two's complement", score: 9, max: 9 }).add.Scores.length, 1, 'a second attempt is kept too');
+assert.strictEqual(run({ action: 'score', unit: 'cs', step: 2, item: 'Extra video', score: 1, max: 1 }).ok, true, 'extras can have scores');
+assert.strictEqual(run({ action: 'score', unit: 'cs', step: 3, item: 'Floating point', score: 1, max: 2 }).ok, true, 'step 3 is open now');
+assert.strictEqual(run({ action: 'score', unit: 'dbdd', step: 1, item: 'SQL', score: 1, max: 2 }).ok, false, 'unit not assigned');
+assert.strictEqual(run({ action: 'score', unit: 'cs', step: 2, item: 'Nope', score: 1, max: 2 }).ok, false, 'unknown item');
+assert.strictEqual(run({ action: 'score', unit: 'cs', step: 2, item: "Two's complement", score: 5, max: 4 }).ok, false, 'score above max');
+assert.strictEqual(run({ action: 'score', unit: 'cs', step: 2, item: "Two's complement", score: 'x', max: 4 }).ok, false, 'not a number');
+assert.strictEqual(run({ action: 'score', unit: 'cs', step: 2, item: "Two's complement", score: 0, max: 0 }).ok, false, 'max must be above 0');
+const bob = handleRequest('ben@school.org', 'higher', { action: 'score', unit: 'cs', step: 3, item: 'Floating point', score: 1, max: 2 }, data);
+assert.strictEqual(bob.ok, false, 'cannot score a locked step');
+
 // Badges: finishing the last step of a unit earns its badge.
 const bdata = {
   access: [{ email: 'b@s.org', course: 'higher', units: 'cs' }],

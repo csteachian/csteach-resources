@@ -212,7 +212,7 @@ function canComplete(email, course, unit, step, data) {
  * Rows are objects keyed by column name; the caller adds the time.
  */
 function handleRequest(email, course, request, data) {
-  const add = { Progress: [], Activity: [], Badges: [] };
+  const add = { Progress: [], Activity: [], Badges: [], Scores: [] };
   const unit = norm(request.unit);
   const step = Number(request.step);
   const activityRow = (item, event, detail) => ({ email: email, course: course, unit: unit, step: step, item: item, event: event, detail: detail || '' });
@@ -228,6 +228,27 @@ function handleRequest(email, course, request, data) {
     if (event !== 'opened' && event !== 'watched') return { ok: false, error: 'Unknown event.', add: add };
     if (event === 'watched' && item.type !== 'video') return { ok: false, error: 'Only videos can be watched.', add: add };
     if (!item[event]) add.Activity.push(activityRow(item.title, event));
+    return { ok: true, add: add };
+  }
+
+  // A practice page in the pop-up finished an attempt (see reportScore in assets/js/common.js).
+  // Every attempt is kept, so the teacher sees each try, not just the best one.
+  if (request.action === 'score') {
+    const found = findStep(email, course, unit, step, data);
+    if (found.error) return { ok: false, error: found.error, add: add };
+    const item = found.step.items.find(i => i.title === String(request.item));
+    if (!item) return { ok: false, error: 'That item is not in this step.', add: add };
+    const score = Number(request.score);
+    const max = Number(request.max);
+    if (!Number.isFinite(score) || !Number.isFinite(max) || max <= 0 || score < 0 || score > max) {
+      return { ok: false, error: 'That score could not be saved.', add: add };
+    }
+    add.Scores.push({
+      email: email, course: course, unit: unit, step: step, item: item.title,
+      resource: String(request.resource || '').slice(0, 40),
+      score: score, max: max, percent: Math.round(score / max * 100),
+      detail: String(request.detail || '').slice(0, 200)
+    });
     return { ok: true, add: add };
   }
 
