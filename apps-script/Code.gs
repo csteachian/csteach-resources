@@ -55,6 +55,10 @@ const SELF_MADE = ['Scores'];
 
 // A streak day starts at 8am UK time, so students can catch their streak before school.
 const DAY_START_HOUR = 8;
+
+// Google's sign-in only lasts an hour, so after checking it once the script gives the
+// browser its own signed session token, which keeps a student signed in for this many days.
+const SESSION_DAYS = 7;
 const TIME_ZONE = 'Europe/London';
 
 /* ── Sheet menu and setup ── */
@@ -72,6 +76,7 @@ function onOpen() {
 /** Creates any missing tabs and header columns. Safe to run more than once. */
 function setupSheets() {
   const book = SpreadsheetApp.getActive();
+  sessionSecret(); // made once, before many students arrive at the same moment
   Object.keys(SHEETS).forEach(name => {
     let sheet = book.getSheetByName(name);
     if (!sheet) sheet = book.insertSheet(name);
@@ -197,6 +202,7 @@ function doGet(e) {
 function doPost(e) {
   try {
     const request = JSON.parse(e.postData.contents);
+    newSession = null;
     const email = verifiedEmail(request.token);
     const course = String(request.course || '').trim().toLowerCase();
 
@@ -382,6 +388,8 @@ function replaceRows(name, course, rows) {
 }
 
 function json(value) {
+  // A browser that signed in with Google gets a session token back with its first answer.
+  if (newSession && value && value.ok) value = Object.assign({ session: newSession }, value);
   return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -392,10 +400,16 @@ function json(value) {
  */
 function verifiedEmail(token) {
   if (!token) throw new Error('Please sign in.');
+  if (String(token).indexOf(SESSION_PREFIX) === 0) return sessionEmail(String(token));
+
   const cache = CacheService.getScriptCache();
-  const key = 'tok:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(token)));
+  const key = 'tok2:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(token)));
   const known = cache.get(key);
-  if (known) return known;
+  if (known) {
+    const saved = JSON.parse(known);
+    newSession = makeSession(saved.email, saved.name, saved.given);
+    return saved.email;
+  }
 
   const clientId = PropertiesService.getScriptProperties().getProperty('CLIENT_ID');
   if (!clientId) throw new Error('The teacher has not set the Google client ID yet.');
@@ -405,9 +419,60 @@ function verifiedEmail(token) {
   if (info.aud !== clientId) throw new Error('This sign-in was not made for this site.');
   if (String(info.email_verified) !== 'true') throw new Error('Your Google email address is not verified.');
   const email = String(info.email).toLowerCase();
+  const saved = { email: email, name: String(info.name || ''), given: String(info.given_name || '') };
   const left = Math.floor(Number(info.exp) - Date.now() / 1000 - 60);
-  if (left > 30) cache.put(key, email, Math.min(left, 21600));
+  if (left > 30) cache.put(key, JSON.stringify(saved), Math.min(left, 21600));
+  newSession = makeSession(saved.email, saved.name, saved.given);
   return email;
+}
+
+/* ── Session tokens ──
+ * "cs1." + the student's email, name and expiry time + "." + a signature made with a secret
+ * kept in this script's properties. Only this script can make one, so checking the signature
+ * and the expiry time is enough: Google isn't asked again until the session runs out.
+ * The browser can read the middle part (to show the name) but can't change it.
+ */
+const SESSION_PREFIX = 'cs1.';
+let newSession = null; // set when this request signed in with Google; json() sends it back
+
+function sessionSecret() {
+  const props = PropertiesService.getScriptProperties();
+  let secret = props.getProperty('SESSION_SECRET');
+  if (secret) return secret;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    secret = props.getProperty('SESSION_SECRET');
+    if (!secret) {
+      secret = Utilities.getUuid() + Utilities.getUuid();
+      props.setProperty('SESSION_SECRET', secret);
+    }
+    return secret;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function sessionSignature(body) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body, sessionSecret())).replace(/=+$/, '');
+}
+
+function makeSession(email, name, given) {
+  const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 24 * 60 * 60;
+  const body = Utilities.base64EncodeWebSafe(JSON.stringify({ email: email, name: name || '', given_name: given || '', exp: exp }), Utilities.Charset.UTF_8).replace(/=+$/, '');
+  return SESSION_PREFIX + body + '.' + sessionSignature(body);
+}
+
+function sessionEmail(token) {
+  const parts = token.slice(SESSION_PREFIX.length).split('.');
+  const expired = 'Your sign-in has expired. Please sign in again.';
+  if (parts.length !== 2 || parts[1] !== sessionSignature(parts[0])) throw new Error(expired);
+  let info;
+  try {
+    info = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0] + '==='.slice((parts[0].length + 3) % 4))).getDataAsString('UTF-8'));
+  } catch (err) { throw new Error(expired); }
+  if (!info.email || !(Number(info.exp) > Date.now() / 1000)) throw new Error(expired);
+  return String(info.email).toLowerCase();
 }
 
 /** One tab as an array of objects keyed by its header names. */

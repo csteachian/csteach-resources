@@ -11,20 +11,7 @@
   const page = document.getElementById('page');
   const courseId = params.get('c') || 'higher';
   localStorage.setItem('csteach-last-course', courseId); // the sidebar's "Continue" button
-  const TOKEN_KEY = 'csteach-id-token';
-
-  // The Google sign-in token is kept in localStorage so other tabs and pages on this site
-  // stay signed in. Google tokens last about an hour; an expired one is thrown away.
-  function getToken() {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) return null;
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      if (payload.exp * 1000 > Date.now() + 60000) return token;
-    } catch (err) { /* not a valid token */ }
-    localStorage.removeItem(TOKEN_KEY);
-    return null;
-  }
+  function getToken() { return currentToken(); } // courses.js: a session or Google token
   const DEMO_KEY = `csteach-demo-progress-${courseId}`;
 
   const signInBox = document.getElementById('signIn');
@@ -68,6 +55,7 @@
       body: JSON.stringify(Object.assign({ token, course: courseId }, body))
     });
     const result = await response.json();
+    keepSession(result);
     if (!result.ok) throw new Error(result.error || 'Something went wrong.');
     return result;
   }
@@ -137,7 +125,7 @@
         client_id: config.clientId,
         callback: response => {
           showLoading('Signing you in…');
-          localStorage.setItem(TOKEN_KEY, response.credential);
+          newGoogleSignIn(response.credential);
           demo = false;
           load();
         },
@@ -149,9 +137,19 @@
     document.head.appendChild(script);
   }
 
+  // If the sign-in runs out while this page is open (for example a tab left open overnight),
+  // say so straight away rather than letting the next save fail quietly.
+  function checkStillSignedIn() {
+    if (demo || learnBox.hidden || getToken()) return;
+    showSignIn('Your sign-in has run out. Sign in again to keep saving your progress.');
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkStillSignedIn(); });
+  window.addEventListener('focus', checkStillSignedIn);
+  setInterval(checkStillSignedIn, 60000);
+
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
   document.getElementById('signOut').addEventListener('click', () => {
-    localStorage.removeItem(TOKEN_KEY);
+    forgetSignIn();
     if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
     demo = false;
     showSignIn('You have signed out.');
@@ -193,8 +191,9 @@
     try {
       const result = await api({ action: 'course' });
       show(result);
+      saveUnsavedScores();
     } catch (err) {
-      localStorage.removeItem(TOKEN_KEY);
+      if (/sign in/i.test(err.message)) forgetSignIn();
       showSignIn(err.message);
     } finally {
       loadingBox.hidden = true;
@@ -302,14 +301,11 @@
     shelf.appendChild(row);
   }
 
-  /** The student's name from their Google sign-in, if Google gave one. */
+  /** The student's full name from their sign-in, if Google gave one. */
   function studentName() {
-    const token = demo ? null : getToken();
-    if (!token) return demo ? 'Demo Student' : '';
-    try {
-      const payload = JSON.parse(decodeURIComponent(escape(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))));
-      return payload.name || '';
-    } catch (err) { return ''; }
+    if (demo) return 'Demo Student';
+    const user = signedInUser();
+    return user ? user.fullName : '';
   }
 
   let shownBadge = null;
@@ -415,7 +411,9 @@
     score: 'Saving your score…'
   };
 
+  let lastSendError = '';
   async function send(body) {
+    lastSendError = '';
     const dim = body.action !== 'event' && body.action !== 'score';
     setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
@@ -425,8 +423,9 @@
       render();
       return result;
     } catch (err) {
+      lastSendError = err.message;
       if (!demo && /sign in/i.test(err.message)) {
-        localStorage.removeItem(TOKEN_KEY);
+        forgetSignIn();
         showSignIn(err.message);
       } else {
         showError(err.message);
@@ -493,15 +492,45 @@
     if (!frame || e.source !== frame.contentWindow) return;
     const { unit, step, title } = viewerItem;
     const label = document.getElementById('viewerProgress');
+    const score = { action: 'score', unit, step, item: title, resource: data.resource, score: data.score, max: data.max, detail: data.detail };
+    if (!demo && !getToken()) {
+      // Signed out while the pop-up was open: keep the score and save it after signing in.
+      keepUnsavedScore(score);
+      label.textContent = 'Not saved yet: your sign-in has run out. Close this and sign in again, and your score will be saved.';
+      showSignIn('Your sign-in has run out. Sign in again to save your score.');
+      return;
+    }
     label.textContent = 'Saving your score…';
-    const result = await send({
-      action: 'score', unit, step, item: title,
-      resource: data.resource, score: data.score, max: data.max, detail: data.detail
-    });
-    if (viewerItem && viewerItem.title === title) {
-      label.textContent = result ? `✓ Score saved: ${data.score} / ${data.max}` : 'Score not saved';
+    const result = await send(score);
+    if (!result && /sign in/i.test(lastSendError)) {
+      keepUnsavedScore(score);
+      label.textContent = 'Not saved yet: your sign-in has run out. Close this and sign in again, and your score will be saved.';
+    } else if (viewerItem && viewerItem.title === title) {
+      label.textContent = result ? `✓ Score saved: ${data.score} / ${data.max}` : `Score not saved: ${scoreProblem(lastSendError)}`;
     }
   });
+
+  // Scores finished while signed out wait in this tab until the student signs in again.
+  const UNSAVED_KEY = `csteach-unsaved-scores-${courseId}`;
+  function keepUnsavedScore(score) {
+    const list = JSON.parse(sessionStorage.getItem(UNSAVED_KEY) || '[]');
+    list.push(score);
+    sessionStorage.setItem(UNSAVED_KEY, JSON.stringify(list.slice(-20)));
+  }
+  async function saveUnsavedScores() {
+    if (demo) return;
+    const list = JSON.parse(sessionStorage.getItem(UNSAVED_KEY) || '[]');
+    sessionStorage.removeItem(UNSAVED_KEY);
+    for (const score of list) {
+      if (!(await send(score))) { keepUnsavedScore(score); break; }
+    }
+  }
+
+  // Says why a score didn't save in words a student (or teacher) can act on.
+  function scoreProblem(message) {
+    if (/unknown action/i.test(message || '')) return 'the course sheet needs updating. Please tell your teacher.';
+    return message || 'the course sheet did not answer. Check your internet connection.';
+  }
 
   function showError(message) {
     const box = document.getElementById('learnError');

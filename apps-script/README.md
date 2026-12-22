@@ -238,7 +238,8 @@ New version* so the same URL keeps working.
 The script keeps saved copies of the sheet in Google's script cache, so most clicks
 don't read the sheet at all:
 
-- **Sign-in** is checked with Google once per sign-in (about an hour), not on every click.
+- **Sign-in** is checked with Google once. After that the browser uses a session token the
+  script signs itself, so no click asks Google again (see *Staying signed in* below).
 - **Access, Lessons and Checks** are saved for up to 10 minutes.
 - **Each student's own Progress and Activity** are saved for up to 6 hours and kept up to
   date as the student works. When the copies are missing (the first click after a change),
@@ -266,6 +267,20 @@ Limits to know about:
   and a student waits at most 30 seconds before being asked to try again.
 - If the Activity tab ever gets very large (well over 100,000 rows), copy old rows to
   another spreadsheet, or use one spreadsheet and script per year group.
+
+## Staying signed in
+
+A Google sign-in only lasts an hour. So the first time the script sees one, it sends the
+browser its own **session token**, which keeps the student signed in on every course and
+practice page for **7 days** (`SESSION_DAYS` at the top of Code.gs). The token holds the
+student's email and name and is signed with a secret the script makes and keeps in its
+Script Properties (`SESSION_SECRET`), so it can't be changed or made up by anyone else.
+*Sign out* forgets it. To sign everyone out at once, delete `SESSION_SECRET` in
+*Project Settings → Script Properties*; the script makes a new one.
+
+If a sign-in still runs out while a page is open (for example a tab left open for a week),
+the page says so as soon as the student comes back to it. A practice score finished at that
+moment isn't lost: it is kept in the tab and saved once the student signs in again.
 
 ## What is and isn't locked
 

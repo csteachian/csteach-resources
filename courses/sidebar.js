@@ -47,17 +47,8 @@
     return node;
   }
 
-  /* ── Who is signed in (read from the Google sign-in token; nothing is sent anywhere) ── */
-  function signedIn() {
-    const token = localStorage.getItem('csteach-id-token');
-    if (!token) return null;
-    try {
-      const p = JSON.parse(decodeURIComponent(escape(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))));
-      if (p.exp * 1000 < Date.now()) return null;
-      return { email: String(p.email || '').toLowerCase(), name: p.given_name || p.name || String(p.email || '').split('@')[0] };
-    } catch (err) { return null; }
-  }
-  const user = signedIn();
+  /* ── Who is signed in (read from the sign-in token by courses.js; nothing is sent anywhere) ── */
+  const user = typeof signedInUser === 'function' ? signedInUser() : null;
   const admin = (localStorage.getItem('csteach-admin') || '').toLowerCase();
   const isAdmin = Boolean(demo && /^(admin|builder)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
   const lastCourse = localStorage.getItem(LAST_KEY) || '';
