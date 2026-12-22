@@ -123,61 +123,6 @@ function setupViewer() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeViewer(); });
 }
 
-/* ── Signing in ──
- * Google's sign-in token only lasts an hour. The first time the course sheet sees one, it
- * sends back its own signed "session" token that lasts SESSION_DAYS (set in Code.gs), so
- * students stay signed in on every page for days. Both are kept in localStorage, so every
- * tab and page on this site shares one sign-in. Signing out forgets both.
- */
-const GOOGLE_TOKEN_KEY = 'csteach-id-token';
-const SESSION_KEY = 'csteach-session';
-
-/** What a token says about the student: { email, name, exp }. Works for both kinds. */
-function tokenPayload(token) {
-  try {
-    const part = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(decodeURIComponent(escape(atob(part))));
-  } catch (err) { return null; }
-}
-
-function freshToken(key) {
-  const token = localStorage.getItem(key);
-  if (!token) return null;
-  const payload = tokenPayload(token);
-  if (payload && payload.exp * 1000 > Date.now() + 60000) return token;
-  localStorage.removeItem(key);
-  return null;
-}
-
-/** The token to send to the course sheet, or null if the student needs to sign in. */
-function currentToken() {
-  return freshToken(SESSION_KEY) || freshToken(GOOGLE_TOKEN_KEY);
-}
-
-/** Who is signed in ({ email, name }), or null. */
-function signedInUser() {
-  const payload = tokenPayload(currentToken());
-  if (!payload || !payload.email) return null;
-  const email = String(payload.email).toLowerCase();
-  return { email, name: payload.given_name || payload.name || email.split('@')[0], fullName: payload.name || '' };
-}
-
-/** A new Google sign-in replaces any older session (it may be a different student). */
-function newGoogleSignIn(credential) {
-  localStorage.removeItem(SESSION_KEY);
-  localStorage.setItem(GOOGLE_TOKEN_KEY, credential);
-}
-
-/** Keeps the long session token the course sheet sends back. */
-function keepSession(result) {
-  if (result && typeof result.session === 'string') localStorage.setItem(SESSION_KEY, result.session);
-}
-
-function forgetSignIn() {
-  localStorage.removeItem(SESSION_KEY);
-  localStorage.removeItem(GOOGLE_TOKEN_KEY);
-}
-
 /**
  * The teacher dashboard link on the hub is only shown in a browser where an administrator
  * has opened the dashboard (courses/admin/), and only while the same Google account is the
