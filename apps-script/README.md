@@ -209,8 +209,8 @@ The demo shows one of each.
 
 ## Practice scores
 
-When a student opens one of the practice pages from their lessons (Two's complement, Floating
-point or Pseudocode → Python), each attempt is saved as a row in the **Scores** tab:
+When a student does one of the practice pages (Two's complement, Floating point or
+Pseudocode → Python), each attempt is saved as a row in the **Scores** tab:
 
 | resource | What counts as one attempt | score / max |
 | --- | --- | --- |
@@ -224,8 +224,10 @@ a pivot table gives a summary, or `=MAXIFS(Scores!I:I, Scores!A:A, "amy@school.o
 gives one student's best two's complement percentage.
 The pop-up shows "✓ Score saved" once the row is in the Sheet.
 
-Scores are only saved when the page is opened from the lessons page while signed in. The same pages
-opened from the public practice menu work as before but save nothing. The score is worked out in the
+Opened from the practice resources page instead (not from a lesson), the same pages save each
+attempt too while the student is signed in, with `item` set to *Practice page* and `course`, `unit`
+and `step` left blank. Only students in **Access** are saved. A small note at the bottom of the page
+says "✓ Score saved", or asks the student to sign in on *My courses* if they aren't. The score is worked out in the
 student's browser, so treat it as a record of practice rather than a secure test mark.
 
 When you change `Code.gs` or `Rules` later (for example after this site gets a new feature such as badges),

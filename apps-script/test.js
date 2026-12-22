@@ -240,6 +240,17 @@ assert.strictEqual(cleanCourseName('x'.repeat(81), '').ok, false);
 assert.strictEqual(cleanCourseName('Higher', 'abc').ok, false);
 assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
 
+// Practice pages opened on their own
+{
+  const d = { access: [{ email: 'amy@s.org', course: 'higher', units: 'all' }], lessons: [], checks: [], progress: [], activity: [] };
+  let r = handleRequest('amy@s.org', '', { action: 'practice-score', resource: 'twos', score: 3, max: 9, detail: 'x' }, d);
+  assert.ok(r.ok, r.error);
+  assert.deepStrictEqual(r.add.Scores, [{ email: 'amy@s.org', course: '', unit: '', step: '', item: 'Practice page', resource: 'twos', score: 3, max: 9, percent: 33, detail: 'x' }]);
+  assert.strictEqual(handleRequest('stranger@x.org', '', { action: 'practice-score', resource: 'twos', score: 3, max: 9 }, d).ok, false, 'only students in Access');
+  assert.strictEqual(handleRequest('amy@s.org', '', { action: 'practice-score', resource: 'twos', score: 10, max: 9 }, d).ok, false);
+  assert.strictEqual(handleRequest('amy@s.org', '', { action: 'practice-score', resource: 'twos', score: 1, max: 0 }, d).ok, false);
+}
+
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));
 const rows = lessonRows(higher, 'https://example.org/site');
 const cs = rows.filter(r => r.unit === 'cs');

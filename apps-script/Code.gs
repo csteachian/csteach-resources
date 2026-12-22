@@ -189,6 +189,7 @@ function doGet(e) {
  *   { action: 'event',    token, course, unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer',   token, course, unit, step, question, answer }
  *   { action: 'score',    token, course, unit, step, item, resource, score, max, detail }
+ *   { action: 'practice-score', token, resource, score, max, detail }   a practice page opened on its own
  *   { action: 'complete', token, course, unit, step }
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
  *   { action: 'mycourses', token }        the student's courses and progress (courses/my.html)

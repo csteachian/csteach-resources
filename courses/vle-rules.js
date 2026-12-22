@@ -207,6 +207,8 @@ function canComplete(email, course, unit, step, data) {
  *   { action: 'event', unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer', unit, step, question, answer }
  *   { action: 'complete', unit, step }
+ *   { action: 'score', unit, step, item, resource, score, max, detail }   from the lessons pop-up
+ *   { action: 'practice-score', resource, score, max, detail }            from a practice page on its own
  * Returns { ok, error?, correct?, badge?, add: { Progress: [rows], Activity: [rows], Badges: [rows] } }.
  * badge is the unit id when finishing this step earned the unit's badge.
  * Rows are objects keyed by column name; the caller adds the time.
@@ -228,6 +230,26 @@ function handleRequest(email, course, request, data) {
     if (event !== 'opened' && event !== 'watched') return { ok: false, error: 'Unknown event.', add: add };
     if (event === 'watched' && item.type !== 'video') return { ok: false, error: 'Only videos can be watched.', add: add };
     if (!item[event]) add.Activity.push(activityRow(item.title, event));
+    return { ok: true, add: add };
+  }
+
+  // A practice page opened on its own (not from a lesson) finished an attempt. Saved for
+  // any student in Access, with no lesson attached.
+  if (request.action === 'practice-score') {
+    if (!(data.access || []).some(r => norm(r.email) === norm(email))) {
+      return { ok: false, error: 'Practice scores are saved for students on a course. Ask your teacher to add you.', add: add };
+    }
+    const score = Number(request.score);
+    const max = Number(request.max);
+    if (!Number.isFinite(score) || !Number.isFinite(max) || max <= 0 || score < 0 || score > max) {
+      return { ok: false, error: 'That score could not be saved.', add: add };
+    }
+    add.Scores.push({
+      email: email, course: '', unit: '', step: '', item: 'Practice page',
+      resource: String(request.resource || '').slice(0, 40),
+      score: score, max: max, percent: Math.round(score / max * 100),
+      detail: String(request.detail || '').slice(0, 200)
+    });
     return { ok: true, add: add };
   }
 
