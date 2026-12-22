@@ -55,13 +55,26 @@ to the **Badges** tab. Students can download a printable PDF certificate (their 
 steps are done. A badge is worked out from **Progress**, so deleting a step's row there takes the
 badge away again (the old **Badges** row stays as a record).
 
+### Confidence ratings
+
+Under every step a student has reached, the lessons page asks *How confident do you feel about this
+step?* with four buttons: 😟 Not confident, 😕 A bit unsure, 🙂 Fairly confident and 😄 Very
+confident. Students can change their answer at any time; the latest one counts. Choosing one of the
+first two thanks them and points them to the step's 🤝 support items, if it has any.
+
+Each rating is saved as a row in **Activity** with `event` *confidence* and the rating (1 to 4) in
+`detail`, so every change is kept. The dashboard (below) shows them.
+
 ### Admin dashboard
 
 `courses/admin/` (https://csteachian.github.io/csteach-resources/courses/admin/) shows every course with its
 number of students, average progress and badges. Choose a course to see every student registered in
 **Access**: overall progress, steps done in each unit, badges, when they were last active (amber after
 7 days) and ⚠ for 3 or more wrong check answers. Click a student to see the step each unit is up to
-and what is still to do in it. Search, filter by group, sort, and download the table as a CSV.
+and what is still to do in it, plus each step's confidence rating. The **Confidence** column shows a
+student's average rating and how many steps they rated 😟 or 😕 (*3 low*), and 😟 marks each unit with a
+low rating. *Sort: least confident* puts the students who may need help first. Search, filter by group,
+sort, and download the table as a CSV (with average confidence and low ratings).
 
 Only Google accounts listed in the **Admins** tab get any data back from the script; anyone else
 sees an error. Teachers sign in with the same Google sign-in as students.

@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { allowedUnits, courseView, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -239,6 +239,31 @@ assert.strictEqual(cleanCourseName('', '').ok, true, 'blank keeps the course lis
 assert.strictEqual(cleanCourseName('x'.repeat(81), '').ok, false);
 assert.strictEqual(cleanCourseName('Higher', 'abc').ok, false);
 assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
+
+// Confidence ratings
+{
+  const lessons = [{ course: 'higher', unit: 'cs', step: 1, type: 'slides', title: 'A', link: 'https://a' }, { course: 'higher', unit: 'cs', step: 2, type: 'slides', title: 'B', link: 'https://b' }, { course: 'higher', unit: 'cs', step: 3, type: 'slides', title: 'C', link: 'https://c' }];
+  const d = { access: [{ email: 'amy@s.org', course: 'higher', units: 'all' }], lessons, checks: [], progress: [{ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1 }], activity: [] };
+  const rate = (step, rating) => handleRequest('amy@s.org', 'higher', { action: 'confidence', unit: 'cs', step, rating }, d);
+  let r = rate(1, 2); assert.ok(r.ok, r.error);
+  assert.deepStrictEqual(r.add.Activity, [{ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 1, item: 'Confidence', event: 'confidence', detail: '2' }]);
+  d.activity.push(...r.add.Activity);
+  assert.strictEqual(rate(1, 2).add.Activity.length, 0, 'same rating again adds nothing');
+  r = rate(2, 4); assert.ok(r.ok); d.activity.push(...r.add.Activity);
+  assert.strictEqual(rate(3, 3).ok, false, 'locked step');
+  assert.strictEqual(rate(1, 5).ok, false); assert.strictEqual(rate(1, 0).ok, false);
+  let view = courseView('amy@s.org', 'higher', d)[0];
+  assert.deepStrictEqual(view.steps.map(st => st.confidence), [2, 4, undefined]);
+  r = rate(1, 3); d.activity.push(...r.add.Activity);
+  assert.strictEqual(courseView('amy@s.org', 'higher', d)[0].steps[0].confidence, 3, 'latest rating counts');
+  const admin = adminView(d)[0].students[0];
+  assert.strictEqual(admin.confidence, 3.5); assert.strictEqual(admin.rated, 2); assert.strictEqual(admin.lowConfidence, 0);
+  d.activity.push({ email: 'amy@s.org', course: 'higher', unit: 'cs', step: 2, item: 'Confidence', event: 'confidence', detail: '1' });
+  const again = adminView(d)[0].students[0];
+  assert.strictEqual(again.lowConfidence, 1); assert.strictEqual(again.units.cs.lowConfidence, 1);
+  assert.deepStrictEqual(again.units.cs.confidence.map(x => [x.step, x.rating]), [[1, 3], [2, 1]]);
+  assert.strictEqual(CONFIDENCE_LEVELS.length, 4);
+}
 
 // Practice pages opened on their own
 {

@@ -105,6 +105,7 @@ function courseView(email, course, data) {
   return Array.from(byUnit.entries()).map(([unit, stepMap]) => {
     const done = completedSteps(email, course, unit, data.progress);
     const log = activityFor(email, course, unit, data.activity || []);
+    const rated = confidenceFor(email, course, unit, data.activity || []);
     let open = true; // the first step not yet done is open; everything after it is locked
     const steps = Array.from(stepMap.values()).sort((a, b) => a.step - b.step).map(s => {
       let state;
@@ -133,7 +134,7 @@ function courseView(email, course, data) {
         watch: items.filter(i => i.need === 'watch' && !i.watched).length,
         answer: checks.filter(c => !c.answered).length
       };
-      return { step: s.step, section: s.section, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer };
+      return { step: s.step, section: s.section, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer, confidence: rated.get(s.step) || null };
     });
     // A unit's badge is earned once every step in it is done. Its date is when the last step was finished.
     const complete = steps.length > 0 && steps.every(st => st.state === 'done');
@@ -157,6 +158,29 @@ function requirementOf(item) {
   if (!item.link) return null;
   if (item.type === 'video' && youtubeId(item.link)) return 'watch';
   return 'open';
+}
+
+/* ── Confidence ratings ──
+ * A student rates how confident they feel about each step they have reached, from 1 to 4.
+ * Each rating is an Activity row (event "confidence", detail = the rating), so the sheet keeps
+ * every change; the latest one counts.
+ */
+const CONFIDENCE_LEVELS = [
+  { rating: 1, emoji: '😟', label: 'Not confident' },
+  { rating: 2, emoji: '😕', label: 'A bit unsure' },
+  { rating: 3, emoji: '🙂', label: 'Fairly confident' },
+  { rating: 4, emoji: '😄', label: 'Very confident' }
+];
+
+/** Map of step number → latest rating (1–4) for one student and unit. */
+function confidenceFor(email, course, unit, activity) {
+  const rated = new Map();
+  activity.forEach(row => {
+    if (norm(row.email) !== norm(email) || norm(row.course) !== norm(course) || norm(row.unit) !== unit || norm(row.event) !== 'confidence') return;
+    const rating = Number(row.detail);
+    if (rating >= 1 && rating <= 4) rated.set(Number(row.step), rating);
+  });
+  return rated;
 }
 
 /** Set of "step|item|event" strings this student has in the Activity sheet for one unit. */
@@ -207,6 +231,7 @@ function canComplete(email, course, unit, step, data) {
  *   { action: 'event', unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer', unit, step, question, answer }
  *   { action: 'complete', unit, step }
+ *   { action: 'confidence', unit, step, rating }   1 (not confident) to 4 (very confident)
  *   { action: 'score', unit, step, item, resource, score, max, detail }   from the lessons pop-up
  *   { action: 'practice-score', resource, score, max, detail }            from a practice page on its own
  * Returns { ok, error?, correct?, badge?, add: { Progress: [rows], Activity: [rows], Badges: [rows] } }.
@@ -230,6 +255,16 @@ function handleRequest(email, course, request, data) {
     if (event !== 'opened' && event !== 'watched') return { ok: false, error: 'Unknown event.', add: add };
     if (event === 'watched' && item.type !== 'video') return { ok: false, error: 'Only videos can be watched.', add: add };
     if (!item[event]) add.Activity.push(activityRow(item.title, event));
+    return { ok: true, add: add };
+  }
+
+  // How confident the student feels about a step they have reached (1–4).
+  if (request.action === 'confidence') {
+    const found = findStep(email, course, unit, step, data);
+    if (found.error) return { ok: false, error: found.error, add: add };
+    const rating = Number(request.rating);
+    if (![1, 2, 3, 4].includes(rating)) return { ok: false, error: 'Choose how confident you feel, from 1 to 4.', add: add };
+    if (found.step.confidence !== rating) add.Activity.push(activityRow('Confidence', 'confidence', String(rating)));
     return { ok: true, add: add };
   }
 
@@ -645,13 +680,16 @@ function adminView(data) {
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
       const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, progress: progress, activity: activity });
-      let done = 0, total = 0, badges = 0;
+      let done = 0, total = 0, badges = 0, rated = 0, ratingSum = 0, low = 0;
       const perUnit = {};
       view.forEach(u => {
         const stepsDone = u.steps.filter(st => st.state === 'done').length;
         const open = u.steps.find(st => st.state === 'open');
         const attempts = activity.filter(a => norm(a.unit) === u.unit && norm(a.event) === 'attempt').length;
+        const ratings = u.steps.filter(st => st.confidence).map(st => ({ step: st.step, section: st.section, rating: st.confidence }));
         perUnit[u.unit] = {
+          confidence: ratings,
+          lowConfidence: ratings.filter(r => r.rating <= 2).length,
           done: stepsDone,
           total: u.steps.length,
           badge: u.badge ? u.badge.earned || true : null,
@@ -660,6 +698,9 @@ function adminView(data) {
         };
         done += stepsDone;
         total += u.steps.length;
+        rated += ratings.length;
+        ratingSum += ratings.reduce((n, r) => n + r.rating, 0);
+        low += ratings.filter(r => r.rating <= 2).length;
         if (u.badge) badges++;
       });
 
@@ -674,6 +715,9 @@ function adminView(data) {
         done: done,
         total: total,
         badges: badges,
+        confidence: rated ? Math.round(ratingSum / rated * 10) / 10 : null, // average rating
+        rated: rated,
+        lowConfidence: low, // steps rated 1 or 2
         lastActive: last ? new Date(last).toISOString() : ''
       };
     });
@@ -707,4 +751,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

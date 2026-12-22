@@ -521,3 +521,23 @@
 .streak-feedback.bad { color: var(--red); }
 .streak-demo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 0.6rem; font-size: 0.75rem; color: var(--muted); }
 .streak-demo .btn { padding: 0.3rem 0.8rem; font-size: 0.72rem; margin: 0; }
+
+/* ── Confidence rating on each step (learn.js confidenceBox) ── */
+.confidence { margin-top: 0.9rem; padding-top: 0.8rem; border-top: 1px solid var(--purple-border); }
+.confidence-q { font-size: 0.82rem; color: var(--muted); margin-bottom: 0.5rem; }
+.confidence-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.confidence-btn {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  padding: 0.38rem 0.75rem; border-radius: 999px;
+  font: 500 0.8rem 'DM Sans', sans-serif; color: var(--text);
+  background: var(--surface2); border: 1px solid var(--purple-border);
+}
+.confidence-btn:hover { border-color: var(--purple-light); color: var(--heading); }
+.confidence-btn:focus-visible { outline: 3px solid var(--purple-light); outline-offset: 2px; }
+.confidence-emoji { font-size: 1rem; line-height: 1; }
+.confidence-btn.chosen { color: var(--heading); font-weight: 600; }
+.confidence-btn.level-1.chosen { background: rgba(var(--bad-rgb),0.18); border-color: var(--red); }
+.confidence-btn.level-2.chosen { background: rgba(var(--orange-rgb),0.18); border-color: var(--orange); }
+.confidence-btn.level-3.chosen { background: rgba(var(--info-rgb),0.18); border-color: var(--info); }
+.confidence-btn.level-4.chosen { background: rgba(var(--ok-rgb),0.18); border-color: var(--green); }
+.confidence-note { font-size: 0.78rem; color: var(--muted); margin-top: 0.5rem; }
