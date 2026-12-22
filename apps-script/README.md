@@ -102,6 +102,13 @@ last 7 days with every student's sentence and new rating, or what they're still 
 7 days a request moves to the *Archive* inside it. Asking the same students again about the same
 step starts a new review; the earlier one stays in the history.
 
+Students also have a **Notifications** page (`courses/notifications.html`, in the sidebar with a
+bell). It lists every review you have asked them for, on any course: the ones still to do first,
+with your note, when you asked and what they must finish first, and a button that takes them straight
+to the step. Reviews they have done in the last 30 days are listed below with what they wrote. The
+sidebar shows how many are still to do (on phones, on the menu button too), updated whenever a page
+talks to the course sheet.
+
 Requests and reviews are rows in **Activity** (`event` *review-request* with your note, and
 *review* with the student's sentence, followed by their new *confidence* row).
 

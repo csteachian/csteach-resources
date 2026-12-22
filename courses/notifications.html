@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" class="has-sidebar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notifications · CSTeach</title>
+<link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="../assets/css/menu.css">
+<link rel="stylesheet" href="courses.css">
+<link rel="stylesheet" href="sidebar.css">
+<link rel="stylesheet" href="../assets/css/a11y.css">
+<script src="../assets/js/a11y.js"></script>
+</head>
+<body data-page="notifications">
+
+<div class="bg"></div>
+
+<div class="wrap course" id="page">
+  <nav class="nav">
+    <a class="back-link" href="./">← All courses</a>
+  </nav>
+
+  <div class="header">
+    <img class="logo" src="../assets/images/new_csteach_logo.png" alt="csteach.uk">
+    <div class="header-text">
+      <p class="eyebrow">Signed-in students</p>
+      <h1>Notifications</h1>
+      <p>What your teacher has asked you to do. When you have worked on a step together, they may ask you to look back at it, say what you did and rate it again.</p>
+    </div>
+  </div>
+
+  <div class="card loading" id="loading" role="status" aria-live="polite" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loadingText">Loading your notifications…</p>
+    <p class="loading-hint">This can take a few seconds.</p>
+  </div>
+
+  <div class="card sign-in" id="signIn" hidden>
+    <h2>Sign in to see your notifications</h2>
+    <p class="subtitle">Use your school Google account.</p>
+    <div id="googleButton"></div>
+    <p class="no-items" id="notSetUp" hidden>Sign-in has not been set up for this site yet.</p>
+    <p class="sign-in-msg" id="signInMsg"></p>
+    <button class="btn btn-secondary" id="demoButton" type="button">Try the demo</button>
+  </div>
+
+  <div id="mine" hidden>
+    <div class="who-bar">
+      <span id="who"></span>
+      <span>
+        <button class="btn btn-secondary" id="refresh" type="button">Refresh</button>
+        <button class="btn btn-secondary" id="signOut" type="button">Sign out</button>
+      </span>
+    </div>
+    <p class="demo-banner" id="demoBanner" hidden>Demo: this is the made-up student from the lessons demo. Their review is saved in this browser only.</p>
+
+    <h2 class="section-label notify-heading" id="todoTitle">To do</h2>
+    <div class="notify-list" id="todoList"></div>
+    <h2 class="section-label notify-heading" id="doneTitle" hidden>Done in the last 30 days</h2>
+    <div class="notify-list" id="doneList"></div>
+  </div>
+
+  <div class="footer">© 2026 I Simpson</div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="vle-rules.js"></script>
+<script src="courses.js"></script>
+<script src="sidebar.js"></script>
+<script src="notifications.js"></script>
+</body>
+</html>

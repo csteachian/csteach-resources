@@ -49,18 +49,16 @@
     if (!demoLessons) {
       demoLessons = [];
       for (const c of hubCourses.filter(c => c.data)) {
-        demoLessons.push(...lessonRows(await loadJSON(c.data), new URL('../', location.href).href));
+        demoLessons.push(...demoFocus(lessonRows(await loadJSON(c.data), new URL('../', location.href).href)));
       }
+      demoLessons.push(demoReviewExtra(new URL('../', location.href).href));
     }
     const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}');
     const codes = [{ code: 'AH-DEMO-2026', course: 'ah', units: '', groups: '', email: DEMO_EMAIL, used_by: saved.used ? DEMO_EMAIL : '' }];
     const access = [{ email: DEMO_EMAIL, course: 'higher', units: 'all' }];
     if (saved.used) access.push({ email: DEMO_EMAIL, course: 'ah', units: 'all' });
-    const progressOf = id => {
-      const stored = JSON.parse(localStorage.getItem(`csteach-demo-progress-${id}`) || '{}');
-      return Array.isArray(stored.progress) ? stored.progress : [];
-    };
-    const data = () => ({ access, lessons: demoLessons, checks: [], progress: progressOf('higher').concat(progressOf('ah')), activity: [] });
+    const data = () => ({ access, lessons: demoLessons, checks: [], progress: demoSaved('higher').progress.concat(demoSaved('ah').progress),
+      activity: demoSaved('higher').activity.concat(demoSaved('ah').activity) });
     await new Promise(resolve => setTimeout(resolve, 400)); // feel like a real request
     if (body.action === 'streak-answer') return Streak.demo(DEMO_EMAIL, data().progress, body, '');
     if (body.action === 'redeem') {
@@ -72,7 +70,9 @@
       }
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
-    return { ok: true, email: DEMO_EMAIL, courses: myCourses(DEMO_EMAIL, data()), streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
+    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()), courses: myCourses(DEMO_EMAIL, data()), streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
+    keepSession(reply);
+    return reply;
   }
 
   /* ── Sign in ── */

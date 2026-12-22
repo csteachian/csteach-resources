@@ -26,6 +26,7 @@
     practice: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m9 9 2 2-2 2M13 13h2"/>',
     display: '<path d="M4 20 9.5 5h1L16 20"/><path d="M6.2 14h7.6"/><path d="M17 20v-6.5a2.5 2.5 0 0 1 5 0V20M17 16.5h5"/>',
     dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     builder: '<path d="m14.5 5.5 4 4L8 20H4v-4z"/><path d="m12.5 7.5 4 4"/>',
     fold: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m15 10-2 2 2 2"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
@@ -94,6 +95,21 @@
 
   nav.appendChild(link('All courses', 'home', at('./'), { active: pageName === 'hub' }));
   nav.appendChild(link('My courses', 'mine', at('my.html' + demo), { active: pageName === 'my' }));
+  // Notifications: what a signed-in student's teacher has asked them to do, with a count.
+  const bell = link('Notifications', 'bell', at('notifications.html' + demo), { active: pageName === 'notifications' });
+  const bellCount = make('span', 'sb-count');
+  bell.appendChild(bellCount);
+  function showBellCount() {
+    const n = typeof notificationCount === 'function' ? notificationCount(demo ? 'demo.student@example.org' : user && user.email) : 0;
+    bellCount.textContent = n ? String(n) : '';
+    bellCount.hidden = !n;
+    bell.title = n ? `Notifications: ${n} review${n === 1 ? '' : 's'} to do` : 'Notifications';
+    bell.setAttribute('aria-label', bell.title);
+  }
+  showBellCount();
+  window.addEventListener('csteach-notifications-change', showBellCount);
+  const bellShown = Boolean(user || demo || pageName === 'notifications');
+  if (bellShown) nav.appendChild(bell);
   if (lastCourse || pageName === 'learn') {
     const id = pageName === 'learn' ? (query.get('c') || 'higher') : lastCourse;
     nav.appendChild(link('My lessons', 'learn', at('learn.html?c=' + encodeURIComponent(id) + (demo ? '&demo' : '')), { active: pageName === 'learn' }));
@@ -212,6 +228,16 @@
   menu.setAttribute('aria-controls', 'sidebar');
   menu.setAttribute('aria-expanded', 'false');
   menu.appendChild(icon('menu'));
+  // On phones the menu is closed, so its button shows the notifications count too.
+  const menuCount = make('span', 'sb-count sb-menu-count');
+  menu.appendChild(menuCount);
+  const syncMenuCount = () => {
+    menuCount.textContent = bellCount.textContent;
+    menuCount.hidden = bellCount.hidden || !bellShown;
+    menu.setAttribute('aria-label', menuCount.hidden ? 'Open menu' : `Open menu (${menuCount.textContent} notification${menuCount.textContent === '1' ? '' : 's'})`);
+  };
+  syncMenuCount();
+  window.addEventListener('csteach-notifications-change', syncMenuCount);
   const barBrand = brand.cloneNode(true);
   bar.append(menu, barBrand);
   const shade = make('div', 'sb-shade');

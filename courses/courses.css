@@ -576,3 +576,19 @@
 .review-error { font-size: 0.78rem; color: var(--orange); margin: 0; min-height: 1em; }
 .review-error:empty { display: none; }
 .review-done { font-size: 0.8rem; color: var(--text); margin: 0 0 0.5rem; }
+
+/* ── Notifications page (notifications.js) ── */
+.notify-heading { font-size: 0.68rem; font-weight: 400; font-family: inherit; margin-top: 1.4rem; }
+.notify-list { display: grid; gap: 0.8rem; margin-bottom: 1rem; }
+.notify { padding: 1rem 1.2rem; }
+.notify-open { border-color: rgba(var(--info-rgb),0.55); }
+.notify-done { opacity: 0.9; }
+.notify-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: 0.8rem; color: var(--muted); }
+.notify-icon { font-size: 1rem; }
+.notify-what { font-weight: 600; color: var(--text); flex: 1; }
+.notify-step { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.2rem; margin: 0.4rem 0 0.1rem; }
+.notify-where { font-size: 0.8rem; color: var(--muted); margin: 0 0 0.5rem; }
+.notify-note { font-size: 0.85rem; font-style: italic; color: var(--text); margin: 0 0 0.5rem; }
+.notify-status { font-size: 0.85rem; color: var(--text); margin: 0 0 0.7rem; }
+.notify-go { display: inline-block; text-decoration: none; }
+.notify-answer { font-size: 0.85rem; color: var(--text); margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

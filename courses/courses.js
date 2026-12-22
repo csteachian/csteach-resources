@@ -142,6 +142,35 @@ window.addEventListener('csteach-admin-change', () => showAdminLink());
  * from the Apps Script (no sign-in needed: names aren't secret) and kept in this browser for
  * 10 minutes, so most pages don't wait for them.
  */
+/* ── Demo review (lessons page and notifications page) ──
+ * The demo student's Higher course starts with the teacher asking for a review of step 1,
+ * with a support item given to them to do first, as it would be in the sheet.
+ */
+const DEMO_STUDENT = 'demo.student@example.org';
+function demoReviewExtra(siteRoot) {
+  return { course: 'higher', unit: 'cs', step: 1, type: 'practice', kind: 'support', students: DEMO_STUDENT,
+    title: 'Binary practice from our group session', link: siteRoot };
+}
+function demoReviewSeed() {
+  return [{ email: DEMO_STUDENT, course: 'higher', unit: 'cs', step: 1, item: 'Review', event: 'review-request',
+    detail: 'Binary group: we worked through conversions on the whiteboard', time: new Date(Date.now() - 86400000).toISOString() }];
+}
+
+/** The demo course files have no step focus names, so each step borrows its first lesson's title. */
+function demoFocus(rows) {
+  rows.forEach(l => { if (!l.focus) l.focus = (rows.find(x => x.unit === l.unit && x.step === l.step) || l).title.replace(/^(Lesson|SDD)\s*\d+\w*\s*[-–:]\s*/i, ''); });
+  return rows;
+}
+
+/** The demo student's saved progress and activity for one course (from the lessons page demo). */
+function demoSaved(courseId) {
+  const stored = JSON.parse(localStorage.getItem(`csteach-demo-progress-${courseId}`) || '{}');
+  return {
+    progress: Array.isArray(stored.progress) ? stored.progress : [],
+    activity: Array.isArray(stored.activity) ? stored.activity : (courseId === 'higher' ? demoReviewSeed() : [])
+  };
+}
+
 const NAMES_KEY = 'csteach-course-names';
 const NAMES_FRESH_MS = 10 * 60 * 1000;
 
