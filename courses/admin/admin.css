@@ -112,3 +112,11 @@
 .conf-chip.level-2 { border-color: var(--orange); background: rgba(var(--orange-rgb),0.14); }
 .conf-chip.level-3 { border-color: var(--info); }
 .conf-chip.level-4 { border-color: var(--green); }
+.support-groups { margin: 0 0 1rem; border: 1px solid rgba(var(--bad-rgb),0.4); border-radius: 12px; background: rgba(var(--bad-rgb),0.06); }
+.support-groups summary { cursor: pointer; padding: 0.7rem 1rem; font-size: 0.85rem; color: var(--heading); }
+.support-groups summary:focus-visible { outline: 3px solid var(--purple-light); outline-offset: 2px; }
+#supportList { padding: 0 1rem 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.support-row { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: baseline; padding-top: 0.6rem; border-top: 1px solid var(--purple-border); }
+.support-step { font-size: 0.82rem; font-weight: 600; color: var(--heading); min-width: 260px; }
+.support-who { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.support-count { font-size: 0.72rem; color: var(--muted); margin-right: 4px; }
