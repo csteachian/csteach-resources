@@ -220,7 +220,8 @@ point or Pseudocode → Python), each attempt is saved as a row in the **Scores*
 
 `item`, `unit` and `step` say which lesson item the page was opened from, so the same practice page
 in two units is kept apart. Every attempt gets its own row, so you can see improvement over time;
-a pivot table or `=MAXIFS(Scores!H:H, Scores!A:A, "amy@school.org")` gives a student's best.
+a pivot table gives a summary, or `=MAXIFS(Scores!I:I, Scores!A:A, "amy@school.org", Scores!F:F, "twos")`
+gives one student's best two's complement percentage.
 The pop-up shows "✓ Score saved" once the row is in the Sheet.
 
 Scores are only saved when the page is opened from the lessons page while signed in. The same pages
