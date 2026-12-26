@@ -269,12 +269,13 @@
     const item = { type: row.type, title: row.title };
     const link = row.link || '';
     const slides = link.match(/presentation\/d\/([\w-]+)/);
-    const youtube = link.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
+    const edpuzzle = edpuzzleTarget(link);
+    const youtube = !edpuzzle && link.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
     if (row.type === 'task') item.url = link;
     else if (row.type === 'slides' && slides) item.slides = slides[1];
     else if (row.type === 'video' && youtube) item.youtube = youtube[1];
     else item.url = link;
-    if (item.type === 'video' && !item.youtube) item.type = 'link';
+    if (item.type === 'video' && !item.youtube && !edpuzzle) item.type = 'link';
     if (item.type === 'slides' && !item.slides) item.type = 'link';
     return item;
   }

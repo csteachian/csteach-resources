@@ -488,13 +488,32 @@
 
         st.items.forEach((item, ii) => {
           const row = el('div', 'b-row');
+          const linkBox = input(item.link, item.type === 'task' ? 'Link (optional for a task)' : 'https://…', v => { item.link = v; showEdpuzzleNote(); }, 'b-grow b-link');
+          const note = el('p', 'b-note');
+          note.setAttribute('role', 'status');
+          const showEdpuzzleNote = () => {
+            // A pasted embed code (<iframe src="…">) is swapped for the address inside it.
+            if (/<iframe/i.test(item.link) && edpuzzleTarget(item.link)) {
+              item.link = edpuzzleTarget(item.link).embed;
+              linkBox.value = item.link;
+            }
+            const opens = edpuzzleTarget(item.link);
+            const editor = isEdpuzzleEditor(item.link);
+            note.hidden = !opens && !editor;
+            note.classList.toggle('warn', editor);
+            note.textContent = editor
+              ? '⚠ This is the quiz\'s teacher page, so students are asked for a teacher sign-in. In Edpuzzle, assign the quiz to a class, open the assignment, choose Share assignment, and paste its link or embed code here.'
+              : '✓ Edpuzzle: opens on the page, inside the lesson.';
+          };
           row.append(
             select(TYPE_OPTIONS, item.type, 'Type', v => { item.type = v; }),
             input(item.title, 'Title', v => { item.title = v; }, 'b-grow'),
-            input(item.link, item.type === 'task' ? 'Link (optional for a task)' : 'https://…', v => { item.link = v; }, 'b-grow b-link'),
+            linkBox,
             select(KIND_OPTIONS, item.kind, 'Kind', v => { item.kind = v; }),
             input(item.students, 'Only for (blank = everyone)', v => { item.students = v; }, 'b-students'),
-            tools(st.items, ii, 'item'));
+            tools(st.items, ii, 'item'),
+            note);
+          showEdpuzzleNote();
           step.appendChild(row);
         });
         step.appendChild(addButton('+ Item', () => st.items.push(blankItem())));
