@@ -21,6 +21,7 @@
   const content = document.getElementById('content');
   const who = document.getElementById('who');
 
+  const courseTitles = {}; // names of the other courses that steps link to
   let config, course;
   try {
     config = await loadJSON('data/vle-config.json');
@@ -28,6 +29,7 @@
     // A course can also live only in the Lessons sheet (for example a passion project given
     // with a course code): then unit names come from the sheet and the title from courses.json.
     const entry = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).find(c => c.id === courseId);
+    hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).forEach(c => { if (c.title) courseTitles[c.id] = c.title; });
     course = entry && entry.data ? useSheetTitle(await loadJSON(entry.data), entry)
       : { id: courseId, title: entry ? entry.title : courseId.charAt(0).toUpperCase() + courseId.slice(1), units: [], sheetOnly: true };
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
@@ -79,15 +81,18 @@
 
   let jumpedToReview = false;
   let demoRows = null;
+  let demoOtherRows = [];
   async function demoApi(body) {
     const email = 'demo.student@example.org';
     if (!demoRows) {
+      demoOtherRows = await demoLinkedLessons(courseId, '');
       demoRows = demoFocus(lessonRows(course, new URL('../', location.href).href));
     }
     const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}');
     const data = {
       access: [{ email, course: courseId, units: 'all', groups: 'demo group' }],
-      lessons: demoRows.concat(DEMO_EXTRAS),
+      lessons: demoRows.concat(DEMO_EXTRAS, demoOtherRows),
+      links: DEMO_LINKS,
       checks: DEMO_CHECKS,
       // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
       progress: demoSaved(courseId).progress,
@@ -422,6 +427,7 @@
         body.appendChild(group);
       });
 
+      if (step.links && step.links.length) body.appendChild(levelLinks(current.unit, step));
       if (step.checks && step.checks.length) body.appendChild(checksBox(current.unit, step));
       if (step.review && step.review.open && step.state !== 'locked') body.appendChild(reviewBox(current.unit, step));
       else if (step.state !== 'locked') body.appendChild(confidenceBox(current.unit, step));
@@ -432,6 +438,53 @@
     });
   }
 
+  /* ── Links to other levels: easier lessons to build up from, harder ones to go on to ── */
+
+  const openLinks = new Set(); // which linked lessons are unfolded, kept when the page redraws
+
+  function levelLinks(unit, step) {
+    const box = el('div', 'level-links');
+    [
+      ['easier', '🪜 Need to build up to this? Go back a level'],
+      ['harder', '🔭 Finding this straightforward? See where it goes next']
+    ].forEach(([level, label]) => {
+      const links = step.links.filter(l => l.level === level);
+      if (!links.length) return;
+      const group = el('div', `level-group level-${level}`);
+      group.appendChild(el('div', 'kind-label', label));
+      links.forEach(link => group.appendChild(levelLink(link, [unit, step.step, level, link.course, link.unit, link.step].join('|'))));
+      box.appendChild(group);
+    });
+    return box;
+  }
+
+  function levelLink(link, key) {
+    const from = courseTitles[link.course] || link.course;
+    if (link.web) {
+      const a = el('a', 'level-link level-web');
+      a.href = link.items[0].link;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.append(el('span', 'level-course', from), el('span', 'level-name', link.name), el('span', 'level-out', '↗'));
+      return a;
+    }
+    const fold = el('details', 'level-link');
+    fold.open = openLinks.has(key);
+    fold.addEventListener('toggle', () => { if (fold.open) openLinks.add(key); else openLinks.delete(key); });
+    const summary = el('summary');
+    summary.append(el('span', 'level-course', from), el('span', 'level-name', link.name));
+    const grid = el('div', 'items');
+    link.items.forEach(row => grid.appendChild(itemTile(itemFromRow(row), link.course, {
+      onEmbed: (item, target) => {
+        document.getElementById('viewerProgress').textContent = '';
+        openViewer(item.title, target.embed, target.href);
+        viewerItem = { linked: true, title: row.title };
+      }
+    })));
+    fold.append(summary, grid, el('p', 'level-note', `From ${from}. This is optional and doesn't count towards finishing your step.`));
+    return fold;
+  }
+
   /* ── Tracking: opened items, watched videos, check questions ── */
 
   const SAVING_TEXT = {
@@ -439,6 +492,7 @@
     answer: 'Checking your answer…',
     complete: 'Saving your progress and unlocking the next step…',
     score: 'Saving your score…',
+    'practice-score': 'Saving your score…',
     confidence: 'Saving your rating…',
     review: 'Sending your review…'
   };
@@ -446,7 +500,7 @@
   let lastSendError = '';
   async function send(body) {
     lastSendError = '';
-    const dim = !['event', 'score', 'confidence'].includes(body.action);
+    const dim = !['event', 'score', 'practice-score', 'confidence'].includes(body.action);
     setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
       const result = await api(body);
@@ -523,9 +577,10 @@
     if (e.origin !== location.origin || !data || data.source !== 'csteach-practice' || !viewerItem) return;
     const frame = document.querySelector('#viewerFrame iframe');
     if (!frame || e.source !== frame.contentWindow) return;
-    const { unit, step, title } = viewerItem;
+    const { unit, step, title, linked } = viewerItem;
     const label = document.getElementById('viewerProgress');
-    const score = { action: 'score', unit, step, item: title, resource: data.resource, score: data.score, max: data.max, detail: data.detail };
+    // Practice in a lesson linked from another level is saved like a practice page opened on its own.
+    const score = Object.assign(linked ? { action: 'practice-score' } : { action: 'score', unit, step, item: title }, { resource: data.resource, score: data.score, max: data.max, detail: data.detail });
     if (!demo && !getToken()) {
       // Signed out while the pop-up was open: keep the score and save it after signing in.
       keepUnsavedScore(score);
@@ -846,13 +901,15 @@
   }
 
   function confidenceNote(step) {
+    const linked = level => (step.links || []).some(l => l.level === level);
     if (step.confidence <= 2) {
       const hasSupport = step.items.some(row => row.kind === 'support');
       return el('p', 'confidence-note', 'Thanks for being honest. Your teacher can see this and can help.' +
-        (hasSupport ? ' The 🤝 extra support in this step may help too.' : ' Try the notes and videos again, or ask in class.') +
+        (hasSupport ? ' The 🤝 extra support in this step may help too.' : linked('easier') ? ' The 🪜 easier lessons in this step may help too.' : ' Try the notes and videos again, or ask in class.') +
         ' Rate it again whenever you feel more sure.');
     }
-    return el('p', 'confidence-note', 'Thanks! You can rate it again any time, for example before a test.');
+    return el('p', 'confidence-note', 'Thanks! You can rate it again any time, for example before a test.' +
+      (step.confidence === 4 && linked('harder') ? ' Ready for more? Try the 🔭 next level in this step.' : ''));
   }
 
   /** "22 Dec 2026", or "today" / "yesterday". */

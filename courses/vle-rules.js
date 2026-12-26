@@ -103,6 +103,7 @@ function courseView(email, course, data) {
     if (!checksFor.has(key)) checksFor.set(key, []);
     checksFor.get(key).push(String(row.question).trim());
   });
+  const linksFor = levelLinksFor(email, course, groups, data);
 
   return Array.from(byUnit.entries()).map(([unit, stepMap]) => {
     const done = completedSteps(email, course, unit, data.progress);
@@ -139,6 +140,7 @@ function courseView(email, course, data) {
       };
       const rating = rated.get(s.step);
       return { step: s.step, section: s.section, focus: s.focus, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer,
+        links: linksFor.get(unit + '|' + s.step) || [],
         confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
         review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
     });
@@ -146,6 +148,119 @@ function courseView(email, course, data) {
     const complete = steps.length > 0 && steps.every(st => st.state === 'done');
     return { unit: unit, steps: steps, badge: complete ? { earned: badgeDate(email, course, unit, data.progress) } : null };
   });
+}
+
+/* ── Links to other levels (Links tab) ──
+ * A step can link to an easier or harder lesson in another course, for example Higher binary to
+ * National 5 binary, or Higher linear search to Advanced Higher binary search. A link points at
+ * a step of a course in Lessons, or (when it has a web address) at any web page. The student
+ * doesn't need the other course in Access: they are sent that step's main items to look at, but
+ * nothing there counts towards finishing either step.
+ */
+
+/** "harder" or "easier" (anything else in the sheet's level column counts as easier). */
+function linkLevel(value) {
+  return /^(hard|next|up|ext)/.test(norm(value)) ? 'harder' : 'easier';
+}
+
+/** Whether a Lessons row is a main item that everyone on its course sees (the only kind a link shows). */
+function isSharedItem(row) {
+  return kindOf(row) === 'core' && !String(row.students || '').trim() && Boolean(String(row.title || '').trim());
+}
+
+/**
+ * The Lessons rows a link points at: the step's main items, or [] if it isn't there any more.
+ * A link remembers a lesson title as well as the step number, so it follows the lesson when
+ * the other course is reordered.
+ */
+function linkedItems(link, lessons) {
+  const unit = lessons.filter(row => norm(row.course) === norm(link.to_course) && norm(row.unit) === norm(link.to_unit) && isSharedItem(row));
+  const at = no => unit.filter(row => (Number(row.step) || 1) === no);
+  const step = Number(link.to_step) || 1;
+  const same = row => norm(row.title) === norm(link.title);
+  if (norm(link.title) && !at(step).some(same)) {
+    const moved = unit.find(same);
+    if (moved) return at(Number(moved.step) || 1);
+  }
+  return at(step);
+}
+
+/** Map of "unit|step" → the links this student sees there, easier ones first. */
+function levelLinksFor(email, course, groups, data) {
+  const found = new Map();
+  (data.links || []).forEach(row => {
+    if (norm(row.course) !== norm(course) || !isForStudent(row, email, groups)) return;
+    const web = String(row.link || '').trim();
+    const title = String(row.title || '').trim();
+    const view = { level: linkLevel(row.level), course: norm(row.to_course), web: Boolean(web) };
+    if (web) {
+      if (!/^https?:\/\//i.test(web)) return;
+      Object.assign(view, { unit: '', step: 0, name: title || web, items: [{ type: 'link', title: title || web, link: web }] });
+    } else {
+      const items = linkedItems(row, data.lessons);
+      if (!items.length) return; // that lesson has been removed
+      const focus = items.map(i => String(i.focus || '').trim()).find(Boolean);
+      Object.assign(view, { unit: norm(items[0].unit), step: Number(items[0].step) || 1, name: focus || String(items[0].title).trim(),
+        items: items.map(i => ({ type: norm(i.type) || 'link', title: String(i.title), link: String(i.link || '') })) });
+    }
+    const key = norm(row.unit) + '|' + (Number(row.step) || 1);
+    if (!found.has(key)) found.set(key, []);
+    found.get(key).push(view);
+  });
+  found.forEach(list => list.sort((a, b) => a.level.localeCompare(b.level))); // "easier" sorts before "harder"
+  return found;
+}
+
+/** Every step a link can point at, for the course builder: { course, unit, step, title, focus }, in Lessons order. */
+function linkableSteps(lessons) {
+  const steps = new Map();
+  lessons.forEach(row => {
+    if (!norm(row.course) || !isSharedItem(row)) return;
+    const step = Number(row.step) || 1;
+    const key = [norm(row.course), norm(row.unit), step].join('|');
+    if (!steps.has(key)) steps.set(key, { course: norm(row.course), unit: norm(row.unit), step: step, title: String(row.title).trim(), focus: '' });
+    if (row.focus && !steps.get(key).focus) steps.get(key).focus = String(row.focus).trim();
+  });
+  return Array.from(steps.values());
+}
+
+/**
+ * One course's links for the course builder. A link whose lesson has moved gets its new step
+ * number, and one whose lesson can't be found is marked missing.
+ */
+function builderLinks(links, lessons) {
+  return links.map(row => {
+    if (String(row.link || '').trim()) return row;
+    const items = linkedItems(row, lessons);
+    return Object.assign({}, row, items.length ? { to_step: Number(items[0].step) || 1 } : { missing: true });
+  });
+}
+
+/** Checks and tidies the builder's links. lessons is cleanCourse's answer. Returns { ok, error?, links }. */
+function cleanLinks(course, links, lessons) {
+  if (!Array.isArray(links)) return { ok: false, error: 'Nothing to save.' };
+  if (links.length > 3000) return { ok: false, error: 'That course has too many links to save in one go.' };
+  const text = (value, max) => String(value == null ? '' : value).trim().slice(0, max);
+  const unitOf = value => norm(value).replace(/\s+/g, '-');
+  const out = [];
+  for (const raw of links) {
+    const row = raw || {};
+    const unit = unitOf(row.unit), step = Number(row.step), level = linkLevel(row.level);
+    const link = text(row.link, 2000), title = text(row.title, 300);
+    const toCourse = norm(row.to_course), toUnit = norm(row.to_unit), toStep = Number(row.to_step);
+    const where = `The ${level} link in unit ${unit}, step ${step}`;
+    if (!lessons.some(l => l.unit === unit && l.step === step)) return { ok: false, error: `${where} is in a step with no items.` };
+    if (!toCourse) return { ok: false, error: `${where} needs a course.` };
+    if (link) {
+      if (!/^https?:\/\//i.test(link)) return { ok: false, error: `${where}: web addresses must start with https://` };
+      if (!title) return { ok: false, error: `${where} needs a name for the web page.` };
+    } else if (!toUnit || !Number.isInteger(toStep) || toStep < 1) {
+      return { ok: false, error: `${where} needs a lesson or a web address.` };
+    }
+    out.push({ course: norm(course), unit: unit, step: step, level: level, to_course: toCourse, to_unit: link ? '' : toUnit, to_step: link ? '' : toStep,
+      title: title, link: link, students: text(row.students, 2000) });
+  }
+  return { ok: true, links: out };
 }
 
 /** YouTube video id in a link, or ''. */
@@ -917,4 +1032,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

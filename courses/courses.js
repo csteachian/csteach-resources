@@ -162,6 +162,27 @@ function demoFocus(rows) {
   return rows;
 }
 
+/**
+ * Example links to other levels, as they would be in the Links tab. The lessons they point at
+ * come from the demo courses (demoLinkedLessons), or are web pages.
+ */
+const DEMO_LINKS = [
+  { course: 'higher', unit: 'cs', step: 1, level: 'easier', to_course: 'n5', title: 'National 5 course site', link: 'https://n5cs.csteach.uk' },
+  { course: 'higher', unit: 'cs', step: 1, level: 'easier', to_course: 'bge', title: 'Human Binary Calculator', link: 'https://csteachian.github.io/HumanBinaryCalculator/' },
+  { course: 'higher', unit: 'sdd', step: 16, level: 'harder', to_course: 'ah', to_unit: 'sdd', to_step: 3, title: 'AH SD 3 Standard Algorithms - Binary Search' },
+  { course: 'higher', unit: 'dbdd', step: 1, level: 'harder', to_course: 'ah', to_unit: 'dbdd', to_step: 3, title: 'DBDD 304 - Data Dictionary' },
+  { course: 'higher', unit: 'dbdd', step: 2, level: 'harder', to_course: 'ah', to_unit: 'dbdd', to_step: 1, title: 'AH DBDD 1 ERD - Strong and Weak Entities' },
+  { course: 'ah', unit: 'sdd', step: 3, level: 'easier', to_course: 'higher', to_unit: 'sdd', to_step: 16, title: 'SDD 805 - Linear Search & Counting Occurrences' },
+  { course: 'ah', unit: 'dbdd', step: 1, level: 'easier', to_course: 'higher', to_unit: 'dbdd', to_step: 2, title: 'DBDD 1503 - ERD & EOD' }
+];
+
+/** Lessons rows of the other demo courses that this course's example links point at. base is the path to courses/. */
+async function demoLinkedLessons(courseId, base) {
+  const ids = [...new Set(DEMO_LINKS.filter(l => l.course === courseId && !l.link).map(l => l.to_course))];
+  const files = await Promise.all(ids.map(id => loadJSON(`${base}data/${id}.json`)));
+  return files.flatMap(file => demoFocus(lessonRows(file, new URL(base + '../', location.href).href)));
+}
+
 /** The demo student's saved progress and activity for one course (from the lessons page demo). */
 function demoSaved(courseId) {
   const stored = JSON.parse(localStorage.getItem(`csteach-demo-progress-${courseId}`) || '{}');

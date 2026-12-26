@@ -9,6 +9,10 @@
  *   Progress  email | course | unit | step | completed   one row per finished step
  *   Checks    course | unit | step | question | answer | students
  *             optional exit-ticket questions; "|" separates accepted answers
+ *   Links     course | unit | step | level | to_course | to_unit | to_step | title | link | students
+ *             optional links from a step to an easier or harder lesson in another course
+ *             (level is "easier" or "harder"). Leave link blank to point at a step in Lessons, or
+ *             fill it in to point at a web page. The course builder writes these.
  *   Badges    email | course | unit | earned   written by the script when a student finishes a unit
  *   Admins    email | name   who may open the admin dashboard (courses/admin.html)
  *   Codes     code | course | units | groups | email | used_by | used_at | note
@@ -39,6 +43,7 @@ const SHEETS = {
   Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students', 'focus'],
   Progress: ['email', 'course', 'unit', 'step', 'completed'],
   Checks:   ['course', 'unit', 'step', 'question', 'answer', 'students'],
+  Links:    ['course', 'unit', 'step', 'level', 'to_course', 'to_unit', 'to_step', 'title', 'link', 'students'],
   Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time'],
   Badges:   ['email', 'course', 'unit', 'earned'],
   Admins:   ['email', 'name'],
@@ -109,7 +114,7 @@ function setupSheets() {
  */
 function onEdit(e) {
   const name = e && e.range ? e.range.getSheet().getName() : '';
-  if (!name || ['Access', 'Lessons', 'Checks', 'Challenges', 'Courses', 'Admins'].includes(name)) forget('static');
+  if (!name || ['Access', 'Lessons', 'Checks', 'Links', 'Challenges', 'Courses', 'Admins'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity'].includes(name)) forget('students');
 }
@@ -297,7 +302,7 @@ function doGet(e) {
  *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
  *   { action: 'streak-answer', token, answer }   answers a question to revive a streak
  *   { action: 'builder-load', token, course }                  admins: one course's Lessons and Checks rows
- *   { action: 'builder-save', token, course, stamp, lessons, checks, title, emoji }   admins: replaces those rows
+ *   { action: 'builder-save', token, course, stamp, lessons, checks, links, title, emoji }   admins: replaces those rows
  *                                                            and sets the course's name in the Courses tab
  *   { action: 'review-request', token, requests: [{ email, course, unit, step }], note }   admins: asks students to review a step
  *   { action: 'review', token, course, unit, step, text, rating }   a student's review of that step
@@ -453,19 +458,25 @@ function useCode(email, code) {
 
 /* ── Course builder (courses/admin/builder.html) ── */
 
-/** Every course id in Lessons, and one course's Lessons and Checks rows, with a stamp to spot changes. */
+/**
+ * Every course id in Lessons, and one course's Lessons, Checks and Links rows, with a stamp to
+ * spot changes. library lists every step in every course, for choosing what to link to.
+ */
 function loadCourse(course) {
   const lessons = readTab('Lessons');
   const checks = readTab('Checks');
+  const links = readLinks();
   const ids = [];
   lessons.forEach(row => { const id = norm(row.course); if (id && !ids.includes(id)) ids.push(id); });
   const mine = {
     lessons: lessons.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Lessons)),
-    checks: checks.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Checks))
+    checks: checks.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Checks)),
+    links: links.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Links))
   };
   const names = courseNameMap(readCourses());
   const named = names[course] || { title: '', emoji: '' };
-  return { courses: ids, names: names, course: course, title: named.title, emoji: named.emoji, lessons: mine.lessons, checks: mine.checks, stamp: stampOf(mine) };
+  return { courses: ids, names: names, course: course, title: named.title, emoji: named.emoji, lessons: mine.lessons, checks: mine.checks,
+    links: builderLinks(mine.links, lessons), library: linkableSteps(lessons), stamp: stampOf(mine) };
 }
 
 function pick(row, columns) {
@@ -477,12 +488,15 @@ function stampOf(value) {
 }
 
 /**
- * Replaces every Lessons and Checks row of one course with the builder's rows, keeping all other
+ * Replaces every Lessons, Checks and Links row of one course with the builder's rows, keeping all other
  * courses as they are. Refuses if the course changed in the sheet since the builder loaded it.
  */
 function saveCourse(course, request) {
   const clean = cleanCourse(course, request.lessons, request.checks);
   if (!clean.ok) return clean;
+  // A builder page from before links were added doesn't send any: then the sheet's links are left alone.
+  const linked = request.links === undefined ? null : cleanLinks(course, request.links, clean.lessons);
+  if (linked && !linked.ok) return linked;
   const name = cleanCourseName(request.title, request.emoji);
   if (!name.ok) return name;
   const lock = LockService.getScriptLock();
@@ -495,6 +509,7 @@ function saveCourse(course, request) {
     addMissingColumns('Lessons'); // so a step's focus is kept even if Set up sheets hasn't been run since it was added
     replaceRows('Lessons', norm(course), clean.lessons);
     replaceRows('Checks', norm(course), clean.checks);
+    if (linked) saveLinks(norm(course), linked.links);
     if (request.title !== undefined) saveCourseName(norm(course), name);
     forget('static'); // students see the new lessons on their next click
     return { ok: true };
@@ -506,6 +521,24 @@ function saveCourse(course, request) {
 /** The Courses tab, or nothing if Set up sheets hasn't added it yet. */
 function readCourses() {
   return SpreadsheetApp.getActive().getSheetByName('Courses') ? readTab('Courses') : [];
+}
+
+/** The Links tab, or nothing if it hasn't been made yet. */
+function readLinks() {
+  return SpreadsheetApp.getActive().getSheetByName('Links') ? readTab('Links') : [];
+}
+
+/** Replaces one course's links, making the Links tab the first time there is one to save. */
+function saveLinks(course, links) {
+  const book = SpreadsheetApp.getActive();
+  if (!book.getSheetByName('Links')) {
+    if (!links.length) return;
+    const sheet = book.insertSheet('Links');
+    sheet.appendRow(SHEETS.Links);
+    sheet.setFrozenRows(1);
+  }
+  addMissingColumns('Links');
+  replaceRows('Links', course, links);
 }
 
 /** Sets one course's name and emoji in the Courses tab (a blank name and emoji removes the row). */
@@ -688,13 +721,13 @@ function getBig(key) {
   return JSON.parse(keys.map(k => found[k]).join(''));
 }
 
-/** Access, Lessons, Checks, Challenges, Courses and Admins: from the cache, or read from the sheet and saved there. */
+/** Access, Lessons, Checks, Links, Challenges, Courses and Admins: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared4:' + generation('static');
+  const key = 'shared5:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
-  const data = { access: readTab('Access'), lessons: readTab('Lessons'), checks: readTab('Checks'),
+  const data = { access: readTab('Access'), lessons: readTab('Lessons'), checks: readTab('Checks'), links: readLinks(),
     challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [], courses: readCourses(),
     admins: readTab('Admins') };
   const entries = {};
@@ -848,7 +881,7 @@ function saveStreak(found, row, email) {
 }
 
 function withStudent(shared, mine) {
-  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, progress: mine.progress, activity: mine.activity };
+  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, links: shared.links || [], progress: mine.progress, activity: mine.activity };
 }
 
 // The rules (courseView, handleRequest and helpers) are in Rules.gs,

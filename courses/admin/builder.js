@@ -1,6 +1,6 @@
 // Course builder: courses/admin/builder.html (administrators only).
-// Loads one course's rows from the Lessons and Checks tabs, lets a teacher edit them as
-// units → steps → items and check questions, and saves them back. The Apps Script checks
+// Loads one course's rows from the Lessons, Checks and Links tabs, lets a teacher edit them as
+// units → steps → items, check questions and links to other levels, and saves them back. The Apps Script checks
 // the teacher is in the Admins tab and that the rows are sensible (cleanCourse in vle-rules.js).
 
 (async function () {
@@ -25,10 +25,12 @@
   const configured = Boolean(config.scriptUrl && config.clientId);
   let demo = params.has('demo');
 
-  // The course being edited: { course, title, emoji, stamp, units: [{ unit, steps: [{ section, items, checks }] }] }
+  // The course being edited: { course, title, emoji, stamp, units: [{ unit, steps: [{ section, items, checks, links }] }] }
   let state = null;
   let courseIds = [];
   let sheetNames = {}; // the Courses tab: { id: { title, emoji } }
+  let library = [];    // every step in every course, for linking to: { course, unit, step, title, focus }
+  let canLink = true;  // false when the sheet's script is from before links were added
   let dirty = false;
 
   /* ── Sign in ── */
@@ -107,22 +109,32 @@
       sheet = { lessons: lessonRows(higher, new URL('../../', location.href).href), checks: [
         { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits?', answer: '255', students: '' }] };
     }
+    // Example links, and the lessons they point at (also for a demo saved before links were added).
+    if (!sheet.links) {
+      sheet.links = DEMO_LINKS.slice();
+      if (!sheet.lessons.some(r => r.course === 'ah')) sheet.lessons = sheet.lessons.concat(await demoLinkedLessons('higher', '../'));
+    }
     const course = norm(body.course);
     sheet.names = sheet.names || {};
     const view = () => {
       const lessons = sheet.lessons.filter(r => r.course === course);
       const checks = sheet.checks.filter(r => r.course === course);
+      const links = sheet.links.filter(r => r.course === course);
       const named = sheet.names[course] || { title: '', emoji: '' };
-      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks, stamp: JSON.stringify([lessons, checks]).length + ':' + lessons.length };
+      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks,
+        links: builderLinks(links, sheet.lessons), library: linkableSteps(sheet.lessons), stamp: JSON.stringify([lessons, checks, links]).length + ':' + lessons.length };
     };
     if (body.action === 'builder-save') {
       const clean = cleanCourse(course, body.lessons, body.checks);
       if (!clean.ok) throw new Error(clean.error);
+      const linked = cleanLinks(course, body.links, clean.lessons);
+      if (!linked.ok) throw new Error(linked.error);
       const name = cleanCourseName(body.title, body.emoji);
       if (!name.ok) throw new Error(name.error);
       if (body.stamp !== view().stamp) throw new Error('Someone changed this course since you opened it. Press Reload.');
       sheet.lessons = sheet.lessons.filter(r => r.course !== course).concat(clean.lessons);
       sheet.checks = sheet.checks.filter(r => r.course !== course).concat(clean.checks);
+      sheet.links = sheet.links.filter(r => r.course !== course).concat(linked.links);
       if (name.title || name.emoji) sheet.names[course] = { title: name.title, emoji: name.emoji }; else delete sheet.names[course];
       localStorage.setItem(DEMO_KEY, JSON.stringify(sheet));
     }
@@ -131,7 +143,7 @@
 
   /* ── Rows ⇄ units and steps ── */
 
-  function fromRows(lessons, checks) {
+  function fromRows(lessons, checks, links) {
     const units = [];
     const unitOf = id => {
       let u = units.find(x => x.unit === id);
@@ -139,7 +151,7 @@
       return u;
     };
     const stepOf = (u, no) => {
-      if (!u.steps[no]) { u.steps[no] = { section: '', focus: '', items: [], checks: [] }; u.stepNos.push(no); }
+      if (!u.steps[no]) { u.steps[no] = { section: '', focus: '', items: [], checks: [], links: [] }; u.stepNos.push(no); }
       return u.steps[no];
     };
     lessons.forEach(r => {
@@ -152,21 +164,32 @@
       const st = stepOf(unitOf(norm(r.unit)), Number(r.step) || 1);
       st.checks.push({ question: String(r.question || ''), answer: String(r.answer || ''), students: String(r.students || '') });
     });
+    (links || []).forEach(r => {
+      const u = units.find(x => x.unit === norm(r.unit));
+      const st = u && u.steps[Number(r.step) || 1];
+      if (!st) return; // its step has been removed from Lessons
+      st.links.push({ level: norm(r.level).startsWith('hard') ? 'harder' : 'easier', to_course: norm(r.to_course), to_unit: norm(r.to_unit), to_step: Number(r.to_step) || '',
+        title: String(r.title || ''), link: String(r.link || ''), students: String(r.students || ''), web: Boolean(String(r.link || '').trim()), missing: Boolean(r.missing) });
+    });
     return units.map(u => ({ unit: u.unit, steps: u.stepNos.sort((a, b) => a - b).map(no => u.steps[no]) }));
   }
 
   function toRows() {
-    const lessons = [], checks = [];
+    const lessons = [], checks = [], links = [];
     state.units.forEach(u => u.steps.forEach((st, i) => {
       st.items.forEach(item => lessons.push(Object.assign({ unit: u.unit, step: i + 1, section: st.section, focus: st.focus || '' }, item)));
       st.checks.forEach(c => checks.push(Object.assign({ unit: u.unit, step: i + 1 }, c)));
+      st.links.forEach(l => links.push({ unit: u.unit, step: i + 1, level: l.level, to_course: l.to_course, to_unit: l.web ? '' : l.to_unit, to_step: l.web ? '' : l.to_step,
+        title: l.title, link: l.web ? l.link : '', students: l.students }));
     }));
-    return { lessons, checks };
+    return canLink ? { lessons, checks, links } : { lessons, checks };
   }
 
   function stateFrom(result) {
     sheetNames = result.names || {};
-    return { course: result.course, title: result.title || '', emoji: result.emoji || '', stamp: result.stamp, units: fromRows(result.lessons, result.checks) };
+    canLink = Array.isArray(result.links);
+    library = result.library || [];
+    return { course: result.course, title: result.title || '', emoji: result.emoji || '', stamp: result.stamp, units: fromRows(result.lessons, result.checks, result.links) };
   }
 
   // What students see: the name in the Courses tab, else the one in courses.json, else the id.
@@ -178,7 +201,7 @@
   }
 
   const blankItem = () => ({ type: 'slides', title: '', link: '', kind: '', students: '' });
-  const blankStep = () => ({ section: '', focus: '', items: [blankItem()], checks: [] });
+  const blankStep = () => ({ section: '', focus: '', items: [blankItem()], checks: [], links: [] });
 
   /* ── Loading and saving ── */
 
@@ -264,7 +287,9 @@
     const rows = toRows();
     const clean = cleanCourse(state.course, rows.lessons, rows.checks);
     const name = cleanCourseName(state.title, state.emoji);
-    if (!clean.ok || !name.ok) { saveState.textContent = (clean.ok ? name : clean).error; saveState.className = 'bad'; return; }
+    const linked = clean.ok && rows.links ? checkLinks(rows.links, clean.lessons) : { ok: true };
+    const wrong = [clean, linked, name].find(r => !r.ok);
+    if (wrong) { saveState.textContent = wrong.error; saveState.className = 'bad'; return; }
     button.disabled = true;
     saveState.textContent = 'Saving to the course sheet…';
     saveState.className = '';
@@ -285,6 +310,14 @@
       button.disabled = false;
     }
   });
+
+  // A web page link with no address looks like an unfinished lesson link, so say what is missing.
+  function checkLinks(links, lessons) {
+    for (const u of state.units) for (const [i, st] of u.steps.entries()) {
+      if (st.links.some(l => l.web && !l.link.trim())) return { ok: false, error: `A link to another level in unit ${u.unit}, step ${i + 1} needs a web address.` };
+    }
+    return cleanLinks(state.course, links, lessons);
+  }
 
   function setDirty(on) {
     dirty = on;
@@ -339,6 +372,72 @@
 
   const TYPE_OPTIONS = ITEM_TYPES.map(t => [t, (TYPES[t] ? TYPES[t].icon + ' ' + TYPES[t].label : t)]);
   const KIND_OPTIONS = [['', 'Main lesson'], ['support', 'Support'], ['extension', 'Extension']];
+
+  /* ── Links to other levels ── */
+
+  // Courses a step can link to: the site's list, then any that are only in the sheet.
+  function linkCourses(current) {
+    const ids = hubCourses.map(c => c.id).concat(courseIds, current || []);
+    return [...new Set(ids)].filter(id => id && id !== state.course);
+  }
+
+  const WEB = 'web';
+  const stepKey = s => `${s.unit}|${s.step}`;
+
+  function linkRow(st, li) {
+    const link = st.links[li];
+    const row = el('div', `b-row b-link-row b-${link.level}`);
+    row.appendChild(select([['easier', '🪜 Easier'], ['harder', '🔭 Harder']], link.level, 'Easier or harder', v => { link.level = v; }));
+    row.appendChild(select([['', 'Course…']].concat(linkCourses(link.to_course).map(id => [id, shownName(id)])), link.to_course, 'Course to link to', v => {
+      const hasSteps = library.some(s => s.course === v);
+      Object.assign(link, { to_course: v, to_unit: '', to_step: '', missing: false, web: Boolean(v) && !hasSteps, title: link.web ? link.title : '' });
+      render();
+    }));
+    const steps = library.filter(s => s.course === link.to_course);
+    if (link.to_course && (steps.length || !link.web)) {
+      const pick = el('select', 'admin-select b-grow b-step-pick');
+      pick.setAttribute('aria-label', 'Lesson to link to');
+      pick.appendChild(new Option(link.missing ? `⚠ "${link.title}" is no longer there. Choose another…` : 'Choose a lesson…', ''));
+      [...new Set(steps.map(s => s.unit))].forEach(unit => {
+        const group = el('optgroup');
+        group.label = `Unit: ${unit}`;
+        steps.filter(s => s.unit === unit).sort((a, b) => a.step - b.step).forEach(s => group.appendChild(new Option(`Step ${s.step} · ${s.focus ? s.focus + ' · ' : ''}${s.title}`, stepKey(s))));
+        pick.appendChild(group);
+      });
+      pick.appendChild(new Option('🔗 A web page instead…', WEB));
+      pick.value = link.web ? WEB : link.missing || !link.to_unit ? '' : `${link.to_unit}|${link.to_step}`;
+      pick.addEventListener('change', () => {
+        const s = steps.find(x => stepKey(x) === pick.value);
+        const wasWeb = link.web;
+        link.web = pick.value === WEB;
+        link.missing = false;
+        if (s) Object.assign(link, { to_unit: s.unit, to_step: s.step, title: s.title });
+        else Object.assign(link, { to_unit: '', to_step: '', title: wasWeb && link.web ? link.title : '' });
+        setDirty(true);
+        render();
+      });
+      row.appendChild(pick);
+    }
+    if (link.web) {
+      row.append(input(link.title, 'Name of the page, e.g. National 5 binary', v => { link.title = v; }, 'b-grow'),
+        input(link.link, 'https://…', v => { link.link = v; }, 'b-grow b-link'));
+    }
+    row.append(input(link.students, 'Only for (blank = everyone)', v => { link.students = v; }, 'b-students'), tools(st.links, li, 'link'));
+    return row;
+  }
+
+  function linksEditor(st) {
+    const box = el('div', 'b-links');
+    box.appendChild(el('div', 'b-sub', 'Links to other levels (optional for students)'));
+    if (!canLink) {
+      box.appendChild(el('p', 'b-hint', 'To add these, update Code.gs and Rules in the course sheet first (see apps-script/README.md).'));
+      return box;
+    }
+    st.links.forEach((link, li) => box.appendChild(linkRow(st, li)));
+    const blank = level => ({ level, to_course: '', to_unit: '', to_step: '', title: '', link: '', students: '', web: false, missing: false });
+    box.append(addButton('+ 🪜 Easier lesson', () => st.links.push(blank('easier'))), addButton('+ 🔭 Harder lesson', () => st.links.push(blank('harder'))));
+    return box;
+  }
 
   function render() {
     editor.innerHTML = '';
@@ -411,6 +510,7 @@
           step.appendChild(row);
         });
         step.appendChild(addButton('+ Check question', () => st.checks.push({ question: '', answer: '', students: '' })));
+        step.appendChild(linksEditor(st));
         unit.appendChild(step);
       });
       unit.appendChild(addButton('+ Step', () => u.steps.push(blankStep())));
