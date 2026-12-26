@@ -29,6 +29,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page (below). Made automatically the first time a score is saved. |
+| **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
 For Advanced Higher (course `ah`) they are `home`, `analysis`, `sdd`, `dbdd`, `wdd`, `testing`, `project` and `revision`.
@@ -133,6 +134,27 @@ on any device (phone included), the script tells the site, and the sidebar and h
 *Teacher dashboard* and *Course builder* links while that Google account is signed in. If you add
 someone to Admins, they see the links the next time a page loads their courses.
 Hiding the link is only for tidiness: the script refuses anyone not in **Admins**.
+
+### Markbook
+
+*Markbook* on the dashboard and in the teachers' sidebar (`courses/admin/marks.html`) keeps marks from
+outside the lessons, such as Achieve homework, check tests and prelims.
+
+- **Adding marks:** choose the course and press *Add marks*. Say where the marks are from, the task's name,
+  what it is out of, the date and the unit (and step, if it goes with one). Choose a class (a group from **Access**), then type a
+  mark beside each student's email. *Enter* or ↓ goes to the next student. You can also copy a column of
+  marks from a spreadsheet and paste it into a box: it fills the boxes below, in the order shown. Leave a box empty for no mark
+  (0 counts as a mark).
+- **Changing marks:** press a task's name in the list. To add another class to it, open it and choose that
+  class. The date, total and *Show to students* are for the whole task, not each class. Emptying a box removes that mark.
+- **Showing marks to students:** a task is hidden from students until you press *Show to students*. Then each
+  student sees their own mark, percentage and the date under *My marks* on *My courses*. The script only ever
+  sends a student their own shown marks, so they get no ranks, averages or anyone else's marks. You can hide a task again.
+- **On the dashboard:** click a student to see their marks (shown or not) and practice page scores
+  beside their progress and confidence in each unit. *Download CSV* has a column for each task.
+
+You can edit the **Marks** tab by hand too; `released` is *yes* or *no*. The script leaves alone any row whose
+mark isn't a number.
 
 ### Course builder
 

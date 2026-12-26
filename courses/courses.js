@@ -192,6 +192,32 @@ function demoSaved(courseId) {
   };
 }
 
+/* ── Demo marks (dashboard, markbook and My courses) ──
+ * The made-up class on the teacher pages, and its Marks tab. Marks changed in the markbook demo
+ * are kept in this browser, so the dashboard demo shows them too.
+ */
+const DEMO_CLASS = ['amy.b', 'ben.c', 'chloe.d', 'daniel.e', 'erin.f', 'finlay.g', 'grace.h', 'harris.i', 'isla.j', 'jack.k', 'katie.l', 'lewis.m'];
+const DEMO_MARKS_KEY = 'csteach-demo-marks';
+const demoDay = days => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+
+function demoMarks() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DEMO_MARKS_KEY) || 'null');
+    if (Array.isArray(saved)) return saved;
+  } catch (err) { /* start again */ }
+  const task = (about, marks) => DEMO_CLASS.map((who, i) => Object.assign({ email: who + '@demo-school.org', course: 'higher', mark: marks[i] }, about)).filter(r => r.mark != null);
+  return [].concat(
+    task({ unit: 'cs', step: 1, source: 'Achieve', task: 'Binary homework', max: 20, date: demoDay(16), released: 'yes' }, [18, 9, 14, 7, 16, 12, 20, null, 15, 11, 17, 13]),
+    task({ unit: 'cs', step: '', source: 'Check test', task: 'Computer Systems check test', max: 30, date: demoDay(4), released: 'no' }, [26, 13, 21, 12, 24, 17, 29, 15, null, 18, 25, 16]));
+}
+
+/** The demo student's own marks on My courses. */
+function demoStudentMarks() {
+  const mine = about => Object.assign({ email: DEMO_STUDENT, course: 'higher', released: 'yes' }, about);
+  return [mine({ unit: 'cs', source: 'Achieve', task: 'Binary homework', mark: 16, max: 20, date: demoDay(16) }),
+    mine({ unit: 'sdd', source: 'Check test', task: 'Software Design check test', mark: 21, max: 30, date: demoDay(9) })];
+}
+
 const NAMES_KEY = 'csteach-course-names';
 const NAMES_FRESH_MS = 10 * 60 * 1000;
 
