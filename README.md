@@ -161,7 +161,7 @@ Each resource in a course file has a `type` and a `title`:
 | `notes` | `"notes": "twos-complement"` (file in `courses/notes/higher/`) | the notes page |
 | `slides` | `"slides": "<Google Slides id>"` | a viewer on the page |
 | `video` | `"youtube": "<video id>"` | a viewer on the page |
-| `quiz`, `sheet`, `link` | `"url": "https://..."` | a new tab |
+| `quiz`, `sheet`, `link` | `"url": "https://..."` | a new tab, or a viewer on the page for Edpuzzle assignment and shared video links |
 | `practice` | `"url": "twos/"` (from the site root) or a full URL | the practice page |
 
 ### Student lessons that unlock in order

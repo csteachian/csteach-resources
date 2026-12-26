@@ -32,8 +32,27 @@ function sameSiteEmbed(href) {
   return url.href;
 }
 
+/**
+ * Edpuzzle addresses for a link or a pasted embed code: { href, embed }, or null if it can't be
+ * shown on the page. Edpuzzle only lets its /embed/ pages appear inside other sites, and has
+ * them for assignments and for shared videos. Its /quiz/ pages are the teacher's editor.
+ */
+function edpuzzleTarget(link) {
+  const text = String(link || '').replace(/&amp;/g, '&');
+  const ready = text.match(/https?:\/\/(?:www\.)?edpuzzle\.com\/embed\/([^\s"'<>]+)/i);
+  const page = text.match(/https?:\/\/(?:www\.)?edpuzzle\.com\/(media|assignments)\/([\w-]+)/i);
+  if (!ready && !page) return null;
+  const path = ready ? ready[1] : page[1].toLowerCase() === 'media' ? `media/${page[2]}` : `assignments/${page[2]}/watch`;
+  return { href: `https://edpuzzle.com/${path}`, embed: `https://edpuzzle.com/embed/${path}` };
+}
+
+/** True for an Edpuzzle quiz editor link, which asks students for a teacher sign-in. */
+function isEdpuzzleEditor(link) { return /^https?:\/\/(?:www\.)?edpuzzle\.com\/quiz\//i.test(String(link || '').trim()); }
+
 /** Where an item goes, and whether it opens in the built-in viewer. */
 function itemTarget(item, courseId) {
+  const edpuzzle = edpuzzleTarget(item.url);
+  if (edpuzzle) return edpuzzle;
   switch (item.type) {
     case 'notes': {
       const href = item.url || `notes.html?c=${encodeURIComponent(courseId)}&n=${encodeURIComponent(item.notes)}`;
@@ -64,7 +83,7 @@ function itemTarget(item, courseId) {
 /**
  * A clickable tile for one resource. Options (used by the student page):
  *   onOpen(item)            called whenever the tile is opened
- *   onEmbed(item, target)   replaces the built-in viewer for slides and videos
+ *   onEmbed(item, target)   replaces the built-in viewer for slides, videos and Edpuzzle
  */
 function itemTile(item, courseId, opts = {}) {
   const type = TYPES[item.type] ? item.type : 'link';
@@ -91,13 +110,13 @@ function itemTile(item, courseId, opts = {}) {
   return tile;
 }
 
-/* ── Viewer for slides and videos ── */
+/* ── Viewer for slides, videos and Edpuzzle ── */
 function openViewer(title, embedUrl, openUrl) {
   document.getElementById('viewerTitle').textContent = title;
   document.getElementById('viewerOpen').href = openUrl;
   const frame = document.getElementById('viewerFrame');
   frame.innerHTML = '';
-  // Notes and practice pages are taller than slides and videos.
+  // Notes, practice and Edpuzzle pages are taller than slides and videos.
   frame.classList.toggle('tall', !/docs\.google\.com|youtube/.test(embedUrl));
   const iframe = document.createElement('iframe');
   iframe.src = embedUrl;

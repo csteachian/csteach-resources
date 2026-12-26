@@ -34,8 +34,23 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
 For Advanced Higher (course `ah`) they are `home`, `analysis`, `sdd`, `dbdd`, `wdd`, `testing`, `project` and `revision`.
 `type` is one of `slides`, `video`, `notes`, `quiz`, `practice`, `sheet`, `task` or `link`;
-slides and YouTube links open in the viewer on the page. A `task` can have no link: its
+slides, YouTube and Edpuzzle links (see below) open in the viewer on the page. A `task` can have no link: its
 title is the instruction, e.g. *Write −1000 as a 16-bit two's complement number*.
+
+### Edpuzzle quizzes and lessons
+
+An Edpuzzle item opens on the page, like slides and notes, when its link is one of these:
+
+| Link | Where to find it in Edpuzzle |
+| --- | --- |
+| `https://edpuzzle.com/assignments/…` | Assign the quiz or video to a class, open the assignment, then *Share assignment*. Either the link or the embed code works. |
+| `https://edpuzzle.com/media/…` | For a video lesson, the embed code under *Assign → Public links*. |
+
+In the course builder you can paste the whole embed code (`<iframe …>`); it keeps just the address.
+Assignment links belong to one class, so students need to be in that class.
+
+A link starting `https://edpuzzle.com/quiz/` is the quiz's teacher page: it can't be shown inside
+another site and asks students for a teacher sign-in. The course builder marks these with ⚠.
 
 ### What a student must do to finish a step
 
