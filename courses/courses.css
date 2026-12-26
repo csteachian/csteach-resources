@@ -335,6 +335,7 @@
 .level-web .level-course { margin-left: 0; }
 .level-out { margin-left: 6px; color: var(--muted); }
 .level-link .items { padding: 0.2rem 0.8rem 0; }
+.level-link .checks { margin: 0.8rem 0.8rem 0; }
 .level-note { font-size: 0.75rem; color: var(--muted); padding: 0.6rem 0.8rem 0.7rem; }
 
 /* Tracking: item status, check questions, finish bar */

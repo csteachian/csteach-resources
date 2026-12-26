@@ -154,9 +154,56 @@ function courseView(email, course, data) {
  * A step can link to an easier or harder lesson in another course, for example Higher binary to
  * National 5 binary, or Higher linear search to Advanced Higher binary search. A link points at
  * a step of a course in Lessons, or (when it has a web address) at any web page. The student
- * doesn't need the other course in Access: they are sent that step's main items to look at, but
- * nothing there counts towards finishing either step.
+ * doesn't need the other course in Access: they are sent that step's main items and check
+ * questions, but nothing there counts towards finishing either step.
+ *
+ * What they do there is kept in Activity against the step they came from, so the teacher can see
+ * it: link-opened, link-answered, link-attempt (a wrong answer) and link-score. The detail says
+ * which lesson it was, for example "easier · n5/cs/2 · Binary · 7/9".
  */
+const LINK_EVENTS = ['link-opened', 'link-answered', 'link-attempt', 'link-score'];
+
+function linkDetail(link, extra) {
+  return [link.level, link.key, link.name.replace(/ · /g, ' - ').slice(0, 120)].concat(extra ? [extra] : []).join(' · ');
+}
+
+/** The parts of a link row's detail. lesson leaves out the step number, which can change. */
+function parseLinkDetail(detail) {
+  const parts = String(detail || '').split(' · ');
+  const at = (parts[1] || '').split('/');
+  return { level: linkLevel(parts[0]), course: at[0] || '', web: at[1] === 'web' && at.length === 2, lesson: at.slice(0, 2).join('/'), name: parts[2] || '', extra: parts.slice(3).join(' · ') };
+}
+
+/** Set of "unit|step|lesson|item|event" for what this student has done in links from one course. */
+function linkActivity(email, course, activity) {
+  const seen = new Set();
+  activity.forEach(row => {
+    const event = norm(row.event);
+    if (!LINK_EVENTS.includes(event) || norm(row.email) !== norm(email) || norm(row.course) !== norm(course)) return;
+    seen.add([norm(row.unit), Number(row.step), parseLinkDetail(row.detail).lesson, String(row.item).trim(), event].join('|'));
+  });
+  return seen;
+}
+
+/** For the dashboard: one student's Activity rows for a unit → what they did in each linked lesson, oldest first. */
+function linkSummary(rows) {
+  const lessons = new Map();
+  rows.forEach(row => {
+    const event = norm(row.event);
+    if (!LINK_EVENTS.includes(event)) return;
+    const d = parseLinkDetail(row.detail);
+    const key = [Number(row.step), d.level, d.lesson, d.name].join('|');
+    if (!lessons.has(key)) lessons.set(key, { step: Number(row.step), level: d.level, course: d.course, name: d.name, opened: 0, right: 0, wrong: 0, score: '', time: '' });
+    const entry = lessons.get(key);
+    if (event === 'link-opened') entry.opened++;
+    if (event === 'link-answered') entry.right++;
+    if (event === 'link-attempt') entry.wrong++;
+    if (event === 'link-score') entry.score = d.extra; // the latest
+    const time = isoTime(row.time);
+    if (time > entry.time) entry.time = time;
+  });
+  return Array.from(lessons.values());
+}
 
 /** "harder" or "easier" (anything else in the sheet's level column counts as easier). */
 function linkLevel(value) {
@@ -188,27 +235,39 @@ function linkedItems(link, lessons) {
 /** Map of "unit|step" → the links this student sees there, easier ones first. */
 function levelLinksFor(email, course, groups, data) {
   const found = new Map();
+  const seen = data.links && data.links.length ? linkActivity(email, course, data.activity || []) : null;
   (data.links || []).forEach(row => {
     if (norm(row.course) !== norm(course) || !isForStudent(row, email, groups)) return;
     const web = String(row.link || '').trim();
     const title = String(row.title || '').trim();
-    const view = { level: linkLevel(row.level), course: norm(row.to_course), web: Boolean(web) };
+    const view = { level: linkLevel(row.level), course: norm(row.to_course), web: Boolean(web), checks: [] };
     if (web) {
       if (!/^https?:\/\//i.test(web)) return;
-      Object.assign(view, { unit: '', step: 0, name: title || web, items: [{ type: 'link', title: title || web, link: web }] });
+      Object.assign(view, { key: view.course + '/web', unit: '', step: 0, name: title || web, items: [{ type: 'link', title: title || web, link: web }] });
     } else {
       const items = linkedItems(row, data.lessons);
       if (!items.length) return; // that lesson has been removed
       const focus = items.map(i => String(i.focus || '').trim()).find(Boolean);
       Object.assign(view, { unit: norm(items[0].unit), step: Number(items[0].step) || 1, name: focus || String(items[0].title).trim(),
         items: items.map(i => ({ type: norm(i.type) || 'link', title: String(i.title), link: String(i.link || '') })) });
+      view.key = [view.course, view.unit, view.step].join('/');
+      view.checks = linkedChecks(view, data.checks).map(c => ({ question: String(c.question).trim() }));
     }
     const key = norm(row.unit) + '|' + (Number(row.step) || 1);
+    const did = (item, event) => seen.has([key, view.key.split('/').slice(0, 2).join('/'), item.trim(), event].join('|'));
+    view.items.forEach(i => { i.opened = did(i.title, 'link-opened'); });
+    view.checks.forEach(c => { c.answered = did(c.question, 'link-answered'); });
     if (!found.has(key)) found.set(key, []);
     found.get(key).push(view);
   });
   found.forEach(list => list.sort((a, b) => a.level.localeCompare(b.level))); // "easier" sorts before "harder"
   return found;
+}
+
+/** The Checks rows of a linked lesson that everyone on its course is asked. */
+function linkedChecks(link, checks) {
+  return (checks || []).filter(row => norm(row.course) === link.course && norm(row.unit) === link.unit && (Number(row.step) || 1) === link.step &&
+    String(row.question || '').trim() && !String(row.students || '').trim());
 }
 
 /** Every step a link can point at, for the course builder: { course, unit, step, title, focus }, in Lessons order. */
@@ -426,6 +485,10 @@ function canComplete(email, course, unit, step, data) {
  *   { action: 'complete', unit, step }
  *   { action: 'confidence', unit, step, rating }   1 (not confident) to 4 (very confident)
  *   { action: 'score', unit, step, item, resource, score, max, detail }   from the lessons pop-up
+ *   { action: 'link-event', unit, step, link, item }                a linked lesson's item was opened
+ *   { action: 'link-answer', unit, step, link, question, answer }   its check question was answered
+ *   { action: 'link-score', unit, step, link, item, resource, score, max, detail }   its practice was finished
+ *     (unit and step are the student's own step; link is the key courseView gave the link)
  *   { action: 'practice-score', resource, score, max, detail }            from a practice page on its own
  * Returns { ok, error?, correct?, badge?, add: { Progress: [rows], Activity: [rows], Badges: [rows] } }.
  * badge is the unit id when finishing this step earned the unit's badge.
@@ -448,6 +511,45 @@ function handleRequest(email, course, request, data) {
     if (event !== 'opened' && event !== 'watched') return { ok: false, error: 'Unknown event.', add: add };
     if (event === 'watched' && item.type !== 'video') return { ok: false, error: 'Only videos can be watched.', add: add };
     if (!item[event]) add.Activity.push(activityRow(item.title, event));
+    return { ok: true, add: add };
+  }
+
+  // Work in a lesson linked from another level. Kept for the teacher; it never changes progress.
+  if (['link-event', 'link-answer', 'link-score'].includes(request.action)) {
+    const found = findStep(email, course, unit, step, data);
+    if (found.error) return { ok: false, error: found.error, add: add };
+    const links = (found.step.links || []).filter(l => l.key === String(request.link));
+    if (request.action === 'link-answer') {
+      const question = String(request.question || '').trim();
+      const link = links.find(l => l.checks.some(c => c.question === question));
+      if (!link) return { ok: false, error: 'That question is not in this lesson any more. Reload the page.', add: add };
+      const row = linkedChecks(link, data.checks).find(r => String(r.question).trim() === question);
+      const correct = String(row.answer).split('|').map(normAnswer).filter(Boolean).includes(normAnswer(request.answer));
+      if (!link.checks.find(c => c.question === question).answered) {
+        add.Activity.push(activityRow(question, correct ? 'link-answered' : 'link-attempt', linkDetail(link, String(request.answer || '').slice(0, 200))));
+      }
+      return { ok: true, correct: correct, add: add };
+    }
+    const title = String(request.item);
+    const link = links.find(l => l.items.some(i => i.title === title));
+    if (!link) return { ok: false, error: 'That item is not in this lesson any more. Reload the page.', add: add };
+    if (request.action === 'link-event') {
+      if (!link.items.find(i => i.title === title).opened) add.Activity.push(activityRow(title, 'link-opened', linkDetail(link)));
+      return { ok: true, add: add };
+    }
+    const score = Number(request.score);
+    const max = Number(request.max);
+    if (link.web || !Number.isFinite(score) || !Number.isFinite(max) || max <= 0 || score < 0 || score > max) {
+      return { ok: false, error: 'That score could not be saved.', add: add };
+    }
+    // The score belongs to the linked lesson; Activity says which step the student came from.
+    add.Scores.push({
+      email: email, course: link.course, unit: link.unit, step: link.step, item: title,
+      resource: String(request.resource || '').slice(0, 40),
+      score: score, max: max, percent: Math.round(score / max * 100),
+      detail: `${String(request.detail || '').slice(0, 200)} (linked from ${course} ${unit} step ${step})`.trim()
+    });
+    add.Activity.push(activityRow(title, 'link-score', linkDetail(link, `${score}/${max}`)));
     return { ok: true, add: add };
   }
 
@@ -938,7 +1040,12 @@ function adminView(data) {
             waitingOn: current && st.review ? st.review.todo.length : 0, text: rv.text, done: rv.done === 'yes' ? '' : rv.done, rating: rv.rating });
         }));
         reviewsOpen += reviews.filter(r => r.open).length;
+        const linked = linkSummary(activity.filter(a => norm(a.unit) === u.unit)).map(l => {
+          const from = u.steps.find(st => st.step === l.step) || {};
+          return Object.assign(l, { section: from.section || '', focus: from.focus || '' });
+        });
         perUnit[u.unit] = {
+          linked: linked, // work in easier or harder lessons linked from this unit's steps
           reviews: reviews,
           confidence: ratings,
           lowConfidence: ratings.filter(r => r.rating <= 2).length,

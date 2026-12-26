@@ -23,7 +23,8 @@
  *             only asked about steps they have finished.
  *   Streaks   email | streak | best | last_day | state | challenge | updated   written by the script
  *   Activity  email | course | unit | step | item | event | detail | time
- *             written by the script: opened, watched (90% of a video), answered, attempt (wrong answer)
+ *             written by the script: opened, watched (90% of a video), answered, attempt (wrong answer),
+ *             and link-opened, link-answered, link-attempt, link-score for lessons linked from a step
  *   Scores    email | course | unit | step | item | resource | score | max | percent | detail | time
  *             written by the script: one row for each finished attempt at a practice page
  *             (two's complement, floating point, pseudocode → Python) opened from the lessons page
@@ -295,6 +296,7 @@ function doGet(e) {
  *   { action: 'event',    token, course, unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer',   token, course, unit, step, question, answer }
  *   { action: 'score',    token, course, unit, step, item, resource, score, max, detail }
+ *   { action: 'link-event' | 'link-answer' | 'link-score', token, course, unit, step, link, … }   a lesson linked from a step
  *   { action: 'practice-score', token, resource, score, max, detail }   a practice page opened on its own
  *   { action: 'complete', token, course, unit, step }
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
@@ -762,7 +764,7 @@ function studentData(email, shared, haveLock) {
     });
     readTab('Activity').forEach(row => {
       const who = norm(row.email);
-      if (packs[who] && norm(row.event) !== 'attempt') packs[who].a.push(packActivity(row));
+      if (packs[who] && !WRONG_ANSWERS.includes(norm(row.event))) packs[who].a.push(packActivity(row));
     });
     const entries = {};
     Object.keys(packs).forEach(who => addBig(entries, 'stu2:' + gen + ':' + who, packs[who]));
@@ -782,10 +784,13 @@ function unpackStudent(email, gen, pack) {
   };
 }
 
-/** One Activity row for a student's saved copy. Only confidence ratings need their detail (the rating). */
+const WRONG_ANSWERS = ['attempt', 'link-attempt']; // only the dashboard needs these, so they aren't in the saved copies
+
+/** One Activity row for a student's saved copy. Only ratings, reviews and linked lessons need their detail. */
 function packActivity(row) {
   const packed = [row.course, row.unit, row.step, row.item, row.event];
   if (['confidence', 'review', 'review-request'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
+  if (['link-opened', 'link-answered'].includes(norm(row.event))) packed.push(String(row.detail));
   return packed;
 }
 
@@ -793,7 +798,7 @@ function packActivity(row) {
 function saveStudent(mine) {
   const pack = {
     p: mine.progress.map(r => [r.course, r.unit, r.step, r.completed]),
-    a: mine.activity.filter(r => norm(r.event) !== 'attempt').map(packActivity)
+    a: mine.activity.filter(r => !WRONG_ANSWERS.includes(norm(r.event))).map(packActivity)
   };
   const entries = {};
   addBig(entries, 'stu2:' + mine.gen + ':' + mine.email, pack);

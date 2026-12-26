@@ -382,9 +382,38 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.strictEqual(steps('amy@s.org')[1].links, undefined, 'a locked step sends no links');
   assert.strictEqual(canComplete('amy@s.org', 'higher', 'cs', 1, d).error, 'Before you finish this step, open 1 more item.', 'linked items are not required');
   assert.deepStrictEqual(courseView('amy@s.org', 'n5', d), [], 'a link does not give the student the other course');
+  // Work in a linked lesson is recorded against the step the student came from, and changes no progress.
+  d.checks = [{ course: 'n5', unit: 'cs', step: 2, question: '1010 in denary?', answer: '10' }, { course: 'n5', unit: 'cs', step: 2, question: 'Ben only', answer: '1', students: 'ben@s.org' }];
+  const act = (body, who = 'amy@s.org') => {
+    const r = handleRequest(who, 'higher', Object.assign({ unit: 'cs', step: 1, link: 'n5/cs/2' }, body), d);
+    d.activity.push(...r.add.Activity.map(a => Object.assign({ time: '2026-12-03T09:00:00Z' }, a)));
+    return r;
+  };
+  assert.deepStrictEqual(steps('amy@s.org')[0].links[0].checks, [{ question: '1010 in denary?', answered: false }], 'no answers sent, and not questions for other students');
+  assert.strictEqual(act({ action: 'link-event', item: 'NBinary' }).add.Activity[0].detail, 'easier · n5/cs/2 · Binary');
+  assert.strictEqual(act({ action: 'link-event', item: 'NBinary' }).add.Activity.length, 0, 'opened is logged once');
+  assert.strictEqual(act({ action: 'link-event', item: 'BGE binary', link: 'bge/web' }).ok, true);
+  assert.strictEqual(act({ action: 'link-event', item: 'BGE binary', link: 'bge/web' }, 'bob@s.org').ok, false, 'not a link for Bob');
+  assert.strictEqual(act({ action: 'link-event', item: 'NPrivate' }).ok, false);
+  assert.strictEqual(act({ action: 'link-event', item: 'NIntro', step: 2, link: 'n5/cs/1' }).ok, false, 'locked step');
+  assert.strictEqual(act({ action: 'link-answer', question: '1010 in denary?', answer: '12' }).correct, false);
+  assert.strictEqual(act({ action: 'link-answer', question: '1010 in denary?', answer: ' 10 ' }).correct, true);
+  assert.strictEqual(act({ action: 'link-answer', question: 'Ben only', answer: '1' }).ok, false);
+  const scored = act({ action: 'link-score', item: 'NQuiz', resource: 'twos', score: 7, max: 9, detail: 'x' });
+  assert.deepStrictEqual(scored.add.Scores.map(s => [s.course, s.unit, s.step, s.item, s.percent, s.detail]), [['n5', 'cs', 2, 'NQuiz', 78, 'x (linked from higher cs step 1)']]);
+  assert.strictEqual(act({ action: 'link-score', item: 'NQuiz', score: 9, max: 4 }).ok, false);
+  assert.strictEqual(d.activity.filter(a => a.unit === 'cs' && a.course === 'higher').length, d.activity.length);
+  let one = steps('amy@s.org')[0];
+  assert.strictEqual(one.state, 'open'); assert.strictEqual(one.todo.open, 1, 'their own step is unchanged');
+  assert.deepStrictEqual([one.links[0].items[0].opened, one.links[0].checks[0].answered, one.links[1].items[0].opened], [true, true, true]);
+  const seenBy = adminView(d).find(c => c.course === 'higher').students[0].units.cs;
+  assert.strictEqual(seenBy.attempts, 0, 'wrong answers in links are counted apart');
+  assert.deepStrictEqual(seenBy.linked.map(l => [l.step, l.level, l.course, l.name, l.opened, l.right, l.wrong, l.score]),
+    [[1, 'easier', 'n5', 'Binary', 1, 1, 1, '7/9'], [1, 'easier', 'bge', 'BGE binary', 1, 0, 0, '']]);
   // The other course is reordered: the link follows its lesson. If the lesson goes, so does the link.
   lessons.filter(r => r.course === 'n5' && r.step === 2).forEach(r => { r.step = 5; });
   assert.strictEqual(steps('amy@s.org')[0].links[0].step, 5);
+  assert.strictEqual(steps('amy@s.org')[0].links[0].items[0].opened, true, 'still ticked after the move');
   assert.strictEqual(builderLinks(d.links, lessons)[1].to_step, 5);
   d.lessons = lessons.filter(r => r.course !== 'ah');
   assert.ok(!steps('amy@s.org')[0].links.some(l => l.level === 'harder'));

@@ -39,6 +39,7 @@
     }
     return courseFiles[id];
   }
+  const courseTitle = id => (hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).find(c => c.id === id) || {}).title || id;
   const unitInfo = (courseId, unitId) => ((courseFiles[courseId] && courseFiles[courseId].units) || []).find(u => u.id === unitId) || { id: unitId, title: unitId, emoji: '' };
 
   /* ── Sign in (same Google sign-in as the student page) ── */
@@ -147,6 +148,14 @@
     row('ben.c', 'review', 'Went over how to count in binary using fingers.', 8); row('ben.c', 'confidence', '4', 8);
     ['chloe.d', 'daniel.e'].forEach(who => row(who, 'review-request', 'Worked through examples on the whiteboard', 2));
     row('chloe.d', 'review', 'Did more examples and checked them with a partner.', 1); row('chloe.d', 'confidence', '3', 1);
+    // Made-up work in lessons linked from the first Computer Systems step.
+    const link = (who, event, item, detail, days) => activity.push({ email: who + '@demo-school.org', course: 'higher', unit: 'cs', step: 1, item, event, detail, time: at(days) });
+    link('ben.c', 'link-opened', 'Binary slides', 'easier · n5/cs/1 · Binary', 3);
+    link('ben.c', 'link-attempt', 'What is 1010 in denary?', 'easier · n5/cs/1 · Binary · 12', 3);
+    link('ben.c', 'link-answered', 'What is 1010 in denary?', 'easier · n5/cs/1 · Binary · 10', 3);
+    link('erin.f', 'link-opened', 'Binary slides', 'easier · n5/cs/1 · Binary', 1);
+    link('grace.h', 'link-opened', 'Data structures practice', 'harder · ah/sdd/1 · Data structures', 2);
+    link('grace.h', 'link-score', 'Data structures practice', 'harder · ah/sdd/1 · Data structures · 7/9', 2);
     demoState = { access, lessons, progress, activity, checks: [] };
     return { ok: true, email: 'demo.teacher@example.org', courses: adminView(demoState) };
   }
@@ -373,9 +382,28 @@
         else if (fine) rated.appendChild(el('span', 'muted', fine === 1 ? 'Confident about the other rated step' : `Confident about the other ${steps(fine)}`));
         item.appendChild(rated);
       }
+      if (p.linked && p.linked.length) {
+        const box = el('div', 'linked-list');
+        box.appendChild(el('span', 'muted', 'Other levels tried:'));
+        p.linked.forEach(l => {
+          const line = el('div', 'linked-line', `${l.level === 'harder' ? '🔭' : '🪜'} ${courseTitle(l.course)} · ${l.name}: ${linkResult(l)}`);
+          line.appendChild(el('span', 'muted', `${ratedWhen(l.time) ? ', ' + ratedWhen(l.time) : ''} (from ${stepName(l).replace(/^Step/, 'step')})`));
+          box.appendChild(line);
+        });
+        item.appendChild(box);
+      }
       list.appendChild(item);
     });
     cell.appendChild(list);
+  }
+
+  /** What a student did in a linked lesson, best evidence first: "1 question right, 2 wrong, scored 7/9". */
+  function linkResult(l) {
+    const parts = [];
+    if (l.right) parts.push(`${l.right} question${l.right === 1 ? '' : 's'} right`);
+    if (l.wrong) parts.push(l.right ? `${l.wrong} wrong first` : `${l.wrong} wrong answer${l.wrong === 1 ? '' : 's'}`);
+    if (l.score) parts.push(`scored ${l.score}`);
+    return parts.join(', ') || 'opened, nothing answered';
   }
 
   // A step as the teacher sees it: its focus (set in the course builder) if it has one, else its section.
@@ -400,7 +428,8 @@
         const key = u + '|' + r.step;
         if (!groups.has(key)) groups.set(key, { unit: u, step: r.step, section: r.section, focus: r.focus, students: [] });
         const asked = (p.reviews || []).find(rv => rv.step === r.step && rv.open);
-        groups.get(key).students.push({ email: s.email, rating: r.rating, time: r.time, asked: asked ? asked.asked : '' });
+        groups.get(key).students.push({ email: s.email, rating: r.rating, time: r.time, asked: asked ? asked.asked : '',
+          easier: (p.linked || []).filter(l => l.step === r.step && l.level === 'easier') });
       });
     }));
     box.hidden = !groups.size;
@@ -430,9 +459,10 @@
       const who = el('div', 'support-who');
       who.appendChild(el('span', 'support-count', `${g.students.length} student${g.students.length === 1 ? '' : 's'}`));
       g.students.forEach(x => {
-        const chip = el('span', 'conf-chip level-' + x.rating + (x.asked ? ' asked' : ''), `${x.asked ? '⏳' : CONFIDENCE_LEVELS[x.rating - 1].emoji} ${x.email.split('@')[0]}`);
+        const chip = el('span', 'conf-chip level-' + x.rating + (x.asked ? ' asked' : ''), `${x.asked ? '⏳' : CONFIDENCE_LEVELS[x.rating - 1].emoji} ${x.email.split('@')[0]}${x.easier.length ? ' 🪜' : ''}`);
         chip.title = `${x.email}: ${CONFIDENCE_LEVELS[x.rating - 1].label}` + (ratedWhen(x.time) ? `, rated ${ratedWhen(x.time)}` : '') +
-          (x.asked ? `. Asked to review ${ratedWhen(x.asked)}, not done yet.` : '');
+          (x.asked ? `. Asked to review ${ratedWhen(x.asked)}, not done yet.` : '') +
+          x.easier.map(l => `\n🪜 ${courseTitle(l.course)} · ${l.name}: ${linkResult(l)}`).join('');
         who.appendChild(chip);
       });
       if (waiting(g)) {

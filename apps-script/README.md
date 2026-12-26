@@ -27,7 +27,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Streaks** | `email`, `streak`, `best`, `last_day`, `state`, `challenge`, `updated` | Written by the script: each student's daily streak. |
 | **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
-| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
+| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page (below). Made automatically the first time a score is saved. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
@@ -202,8 +202,14 @@ groups, as it does for items; blank means everyone.
   main items (not support or extension extras, or items for particular students).
 - They don't need the other course in **Access**, and it isn't added to *My courses*. If they do take
   that course, a link shows its lesson even when they haven't unlocked it there.
-- Links are optional. Nothing in them counts towards finishing a step, in either course, and opening them isn't
-  recorded. Practice pages save their score with `item` set to *Practice page*.
+- Students can answer the linked lesson's check questions there (not ones for particular students).
+- Links are optional. Nothing in them counts towards finishing a step, in either course.
+- The dashboard shows what each student tried: click a student and look for *Other levels tried*, for example
+  *🪜 National 5 · Binary: 1 question right, 3 Dec 2026*. In *Low confidence*, 🪜 after a name means they have
+  already tried an easier lesson from that step; hover over it for the result.
+- Each open, answer and score is a row in **Activity** against the step the student came from (`link-opened`,
+  `link-answered`, `link-attempt` for a wrong answer, `link-score`), with the lesson in `detail`. Practice scores
+  are also in **Scores**, against the linked lesson. For a web page, only opening it can be recorded.
 - Links go one way. To link back from the other course, add a link there too.
 - A link follows its lesson when you reorder the other course. If you remove or rename the lesson, the builder
   may show ⚠ so you can choose another; students don't see a link whose lesson has gone.
