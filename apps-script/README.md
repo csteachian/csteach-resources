@@ -20,13 +20,14 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students`, `focus` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). `focus` names what the step is about (only the first one in a step is used); the course builder fills it in. |
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
+| **Links** | `course`, `unit`, `step`, `level`, `to_course`, `to_unit`, `to_step`, `title`, `link`, `students` | Optional links from a step to an easier or harder lesson in another course (below). The course builder fills it in, and makes the tab the first time you save a link. |
 | **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
 | **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for reviving a streak (below). |
 | **Streaks** | `email`, `streak`, `best`, `last_day`, `state`, `challenge`, `updated` | Written by the script: each student's daily streak. |
 | **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
-| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). |
+| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page (below). Made automatically the first time a score is saved. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
@@ -136,11 +137,11 @@ Hiding the link is only for tidiness: the script refuses anyone not in **Admins*
 ### Course builder
 
 *Course builder* on the dashboard (`courses/admin/builder.html`) edits a course's rows in
-**Lessons** and **Checks** without opening the sheet. Choose a course (or *➕ New course…* and type
+**Lessons**, **Checks** and **Links** without opening the sheet. Choose a course (or *➕ New course…* and type
 an id such as `games-club`) and press *Open*. Each unit has its steps in order; each step has a
 section title, a **focus** (what the step is about, such as *Two's complement*; students see it
-in the step's heading and the dashboard uses it for confidence ratings), its items (type, title, link, main/support/extension, and who it is for) and any
-check questions. Use ↑ ↓ ✕ to reorder or remove, then *Save to sheet*. *Start from a course file*
+in the step's heading and the dashboard uses it for confidence ratings), its items (type, title, link, main/support/extension, and who it is for), any
+check questions, and any links to other levels. Use ↑ ↓ ✕ to reorder or remove, then *Save to sheet*. *Start from a course file*
 fills the builder from `courses/data/higher.json` or `ah.json`.
 
 Saving replaces only that course's rows (other courses are untouched), and students see the change
@@ -185,6 +186,36 @@ course pages, add its lessons to **Lessons** with a new course id (e.g. `passion
 codes for it. Its lessons page is `learn.html?c=passion`; unit names come from the `unit` column.
 To give it a proper title and emoji on *My courses*, add it to `"hidden"` in
 `courses/data/courses.json`, which keeps it off the course hub.
+
+### Links to other levels
+
+A step can link to lessons in other courses: *easier* ones for a student who needs to build up to it
+(for example someone crashing Higher going back to National 5, National 4 or BGE), and *harder* ones for a
+student who finds it straightforward (the Advanced Higher lesson that builds on it). Add as many as you like.
+
+In the course builder, press **+ 🪜 Easier lesson** or **+ 🔭 Harder lesson** at the bottom of a step, choose
+the course, then the lesson. For a course that isn't in the sheet (such as National 5 while it lives on its
+own site), or by choosing *A web page instead…*, type a name and web address. *Only for* limits a link to some students or
+groups, as it does for items; blank means everyone.
+
+- Students see the links inside the step once they reach it. A linked lesson unfolds on the page with its
+  main items (not support or extension extras, or items for particular students).
+- They don't need the other course in **Access**, and it isn't added to *My courses*. If they do take
+  that course, a link shows its lesson even when they haven't unlocked it there.
+- Students can answer the linked lesson's check questions there (not ones for particular students).
+- Links are optional. Nothing in them counts towards finishing a step, in either course.
+- The dashboard shows what each student tried: click a student and look for *Other levels tried*, for example
+  *🪜 National 5 · Binary: 1 question right, 3 Dec 2026*. In *Low confidence*, 🪜 after a name means they have
+  already tried an easier lesson from that step; hover over it for the result.
+- Each open, answer and score is a row in **Activity** against the step the student came from (`link-opened`,
+  `link-answered`, `link-attempt` for a wrong answer, `link-score`), with the lesson in `detail`. Practice scores
+  are also in **Scores**, against the linked lesson. For a web page, only opening it can be recorded.
+- Links go one way. To link back from the other course, add a link there too.
+- A link follows its lesson when you reorder the other course. If you remove or rename the lesson, the builder
+  may show ⚠ so you can choose another; students don't see a link whose lesson has gone.
+
+In the **Links** tab, `level` is `easier` or `harder`. `title` is the lesson's title (which is how the link follows it)
+or the name of the web page, and `link` is only filled in for web pages.
 
 ### Daily streaks
 
@@ -308,7 +339,7 @@ don't read the sheet at all:
 
 - **Sign-in** is checked with Google once. After that the browser uses a session token the
   script signs itself, so no click asks Google again (see *Staying signed in* below).
-- **Access, Lessons and Checks** are saved for up to 10 minutes.
+- **Access, Lessons, Checks and Links** are saved for up to 10 minutes.
 - **Each student's own Progress and Activity** are saved for up to 6 hours and kept up to
   date as the student works. When the copies are missing (the first click after a change),
   one request reads the two tabs and saves a copy for every student in Access at once.

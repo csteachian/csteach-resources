@@ -21,6 +21,7 @@
   const content = document.getElementById('content');
   const who = document.getElementById('who');
 
+  const courseTitles = {}; // names of the other courses that steps link to
   let config, course;
   try {
     config = await loadJSON('data/vle-config.json');
@@ -28,6 +29,7 @@
     // A course can also live only in the Lessons sheet (for example a passion project given
     // with a course code): then unit names come from the sheet and the title from courses.json.
     const entry = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).find(c => c.id === courseId);
+    hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).forEach(c => { if (c.title) courseTitles[c.id] = c.title; });
     course = entry && entry.data ? useSheetTitle(await loadJSON(entry.data), entry)
       : { id: courseId, title: entry ? entry.title : courseId.charAt(0).toUpperCase() + courseId.slice(1), units: [], sheetOnly: true };
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
@@ -74,20 +76,24 @@
   // Example exit-ticket questions, as they would be in the Checks sheet.
   const DEMO_CHECKS = [
     { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits (not two\'s complement)?', answer: '255' },
-    { course: 'higher', unit: 'cs', step: 2, question: 'Write −5 as an 8-bit two\'s complement number.', answer: '11111011' }
+    { course: 'higher', unit: 'cs', step: 2, question: 'Write −5 as an 8-bit two\'s complement number.', answer: '11111011' },
+    { course: 'ah', unit: 'dbdd', step: 3, question: 'In a data dictionary, what type of key refers to the primary key of another table?', answer: 'foreign key|foreign|a foreign key' }
   ];
 
   let jumpedToReview = false;
   let demoRows = null;
+  let demoOtherRows = [];
   async function demoApi(body) {
     const email = 'demo.student@example.org';
     if (!demoRows) {
+      demoOtherRows = await demoLinkedLessons(courseId, '');
       demoRows = demoFocus(lessonRows(course, new URL('../', location.href).href));
     }
     const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}');
     const data = {
       access: [{ email, course: courseId, units: 'all', groups: 'demo group' }],
-      lessons: demoRows.concat(DEMO_EXTRAS),
+      lessons: demoRows.concat(DEMO_EXTRAS, demoOtherRows),
+      links: DEMO_LINKS,
       checks: DEMO_CHECKS,
       // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
       progress: demoSaved(courseId).progress,
@@ -422,6 +428,7 @@
         body.appendChild(group);
       });
 
+      if (step.links && step.links.length) body.appendChild(levelLinks(current.unit, step));
       if (step.checks && step.checks.length) body.appendChild(checksBox(current.unit, step));
       if (step.review && step.review.open && step.state !== 'locked') body.appendChild(reviewBox(current.unit, step));
       else if (step.state !== 'locked') body.appendChild(confidenceBox(current.unit, step));
@@ -432,6 +439,64 @@
     });
   }
 
+  /* ── Links to other levels: easier lessons to build up from, harder ones to go on to ── */
+
+  const openLinks = new Set(); // which linked lessons are unfolded, kept when the page redraws
+
+  function levelLinks(unit, step) {
+    const box = el('div', 'level-links');
+    [
+      ['easier', '🪜 Need to build up to this? Go back a level'],
+      ['harder', '🔭 Finding this straightforward? See where it goes next']
+    ].forEach(([level, label]) => {
+      const links = step.links.filter(l => l.level === level);
+      if (!links.length) return;
+      const group = el('div', `level-group level-${level}`);
+      group.appendChild(el('div', 'kind-label', label));
+      links.forEach(link => group.appendChild(levelLink(unit, step, link)));
+      box.appendChild(group);
+    });
+    return box;
+  }
+
+  function levelLink(unit, step, link) {
+    const key = [unit, step.step, link.level, link.key].join('|');
+    const opened = row => { if (!row.opened) track(unit, step.step, row.title, 'opened', link.key); };
+    const from = courseTitles[link.course] || link.course;
+    if (link.web) {
+      const a = el('a', 'level-link level-web');
+      a.href = link.items[0].link;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.append(el('span', 'level-course', from), el('span', 'level-name', link.name), el('span', 'level-out', link.items[0].opened ? '✓ Opened ↗' : '↗'));
+      a.addEventListener('click', () => opened(link.items[0]));
+      a.addEventListener('auxclick', e => { if (e.button === 1) opened(link.items[0]); });
+      return a;
+    }
+    const fold = el('details', 'level-link');
+    fold.open = openLinks.has(key);
+    fold.addEventListener('toggle', () => { if (fold.open) openLinks.add(key); else openLinks.delete(key); });
+    const summary = el('summary');
+    summary.append(el('span', 'level-course', from), el('span', 'level-name', link.name));
+    const grid = el('div', 'items');
+    link.items.forEach(row => {
+      const tile = itemTile(itemFromRow(row), link.course, {
+        onOpen: () => opened(row),
+        onEmbed: (item, target) => {
+          document.getElementById('viewerProgress').textContent = '';
+          openViewer(item.title, target.embed, target.href);
+          viewerItem = { unit, step: step.step, title: row.title, link: link.key };
+        }
+      });
+      if (row.opened) tile.querySelector('.item-text').appendChild(el('span', 'item-status ok', '✓ Opened'));
+      grid.appendChild(tile);
+    });
+    fold.append(summary, grid);
+    if (link.checks.length) fold.appendChild(checksBox(unit, step, link));
+    fold.appendChild(el('p', 'level-note', `From ${from}. This is optional and doesn't count towards finishing your step, but your teacher can see what you've tried.`));
+    return fold;
+  }
+
   /* ── Tracking: opened items, watched videos, check questions ── */
 
   const SAVING_TEXT = {
@@ -439,6 +504,9 @@
     answer: 'Checking your answer…',
     complete: 'Saving your progress and unlocking the next step…',
     score: 'Saving your score…',
+    'link-event': 'Saving…',
+    'link-answer': 'Checking your answer…',
+    'link-score': 'Saving your score…',
     confidence: 'Saving your rating…',
     review: 'Sending your review…'
   };
@@ -446,7 +514,7 @@
   let lastSendError = '';
   async function send(body) {
     lastSendError = '';
-    const dim = !['event', 'score', 'confidence'].includes(body.action);
+    const dim = !['event', 'score', 'link-event', 'link-score', 'confidence'].includes(body.action);
     setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
       const result = await api(body);
@@ -473,9 +541,13 @@
   const pending = new Map();
   let inflight = [];
 
-  function markLocal(unit, stepNo, title, event) {
+  function markLocal(unit, stepNo, title, event, link) {
     const u = units.find(x => x.unit === unit);
     const st = u && u.steps.find(x => x.step === stepNo);
+    if (link) { // an item in a lesson linked from another level
+      ((st && st.links) || []).filter(l => l.key === link).forEach(l => l.items.forEach(i => { if (i.title === title) i.opened = true; }));
+      return;
+    }
     const row = st && (st.items || []).find(i => i.title === title);
     if (!row || row[event]) return;
     row[event] = true;
@@ -487,13 +559,13 @@
     }
   }
 
-  function track(unit, stepNo, title, event) {
-    const key = [unit, stepNo, title, event].join('|');
+  function track(unit, stepNo, title, event, link) {
+    const key = [unit, stepNo, title, event, link || ''].join('|');
     if (pending.has(key)) return;
-    pending.set(key, [unit, stepNo, title, event]);
-    markLocal(unit, stepNo, title, event);
+    pending.set(key, [unit, stepNo, title, event, link]);
+    markLocal(unit, stepNo, title, event, link);
     render();
-    const saving = send({ action: 'event', unit, step: stepNo, item: title, event }).then(result => {
+    const saving = send(link ? { action: 'link-event', unit, step: stepNo, link, item: title } : { action: 'event', unit, step: stepNo, item: title, event }).then(result => {
       pending.delete(key);
       if (!result && !learnBox.hidden) refreshQuietly(); // undo the tick if the save failed
     });
@@ -523,9 +595,9 @@
     if (e.origin !== location.origin || !data || data.source !== 'csteach-practice' || !viewerItem) return;
     const frame = document.querySelector('#viewerFrame iframe');
     if (!frame || e.source !== frame.contentWindow) return;
-    const { unit, step, title } = viewerItem;
+    const { unit, step, title, link } = viewerItem;
     const label = document.getElementById('viewerProgress');
-    const score = { action: 'score', unit, step, item: title, resource: data.resource, score: data.score, max: data.max, detail: data.detail };
+    const score = { action: link ? 'link-score' : 'score', unit, step, link, item: title, resource: data.resource, score: data.score, max: data.max, detail: data.detail };
     if (!demo && !getToken()) {
       // Signed out while the pop-up was open: keep the score and save it after signing in.
       keepUnsavedScore(score);
@@ -655,10 +727,12 @@
     }, 1000);
   }
 
-  function checksBox(unit, step) {
+  // A step's check questions, or those of a lesson linked from it.
+  function checksBox(unit, step, link) {
     const box = el('div', 'checks');
+    const where = box.dataset.where = [unit, step.step, link ? link.level + link.key : ''].join('|');
     box.appendChild(el('div', 'kind-label', '✅ Check your understanding'));
-    step.checks.forEach(check => {
+    (link || step).checks.forEach(check => {
       const row = el('form', 'check' + (check.answered ? ' answered' : ''));
       row.appendChild(el('label', 'check-q', check.question));
       const line = el('div', 'check-line');
@@ -677,10 +751,10 @@
         e.preventDefault();
         if (!input.value.trim()) return;
         button.disabled = true;
-        const result = await send({ action: 'answer', unit, step: step.step, question: check.question, answer: input.value });
+        const result = await send({ action: link ? 'link-answer' : 'answer', unit, step: step.step, link: link && link.key, question: check.question, answer: input.value });
         if (result && !result.correct) {
           // render() rebuilt the page; show the message on the new copy of this question
-          const again = Array.from(content.querySelectorAll('.check-q')).find(q => q.textContent === check.question);
+          const again = Array.from(content.querySelectorAll('.check-q')).find(q => q.textContent === check.question && q.closest('.checks').dataset.where === where);
           if (again) {
             const fb = again.parentElement.querySelector('.check-feedback');
             fb.textContent = '✗ Not quite. Have another look and try again.';
@@ -846,13 +920,15 @@
   }
 
   function confidenceNote(step) {
+    const linked = level => (step.links || []).some(l => l.level === level);
     if (step.confidence <= 2) {
       const hasSupport = step.items.some(row => row.kind === 'support');
       return el('p', 'confidence-note', 'Thanks for being honest. Your teacher can see this and can help.' +
-        (hasSupport ? ' The 🤝 extra support in this step may help too.' : ' Try the notes and videos again, or ask in class.') +
+        (hasSupport ? ' The 🤝 extra support in this step may help too.' : linked('easier') ? ' The 🪜 easier lessons in this step may help too.' : ' Try the notes and videos again, or ask in class.') +
         ' Rate it again whenever you feel more sure.');
     }
-    return el('p', 'confidence-note', 'Thanks! You can rate it again any time, for example before a test.');
+    return el('p', 'confidence-note', 'Thanks! You can rate it again any time, for example before a test.' +
+      (step.confidence === 4 && linked('harder') ? ' Ready for more? Try the 🔭 next level in this step.' : ''));
   }
 
   /** "22 Dec 2026", or "today" / "yesterday". */

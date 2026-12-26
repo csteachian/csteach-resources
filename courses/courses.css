@@ -319,6 +319,25 @@
 .kind-extension { background: rgba(var(--warn-rgb),0.06); border: 1px dashed rgba(var(--warn-rgb),0.4); }
 .kind-extension .kind-label { color: var(--amber); }
 
+/* Links to easier and harder lessons in other courses (learn.js levelLinks) */
+.level-links { display: grid; gap: 0.7rem; margin-top: 0.9rem; }
+.level-group { border-radius: 12px; padding: 0.7rem 0.8rem 0.8rem; border: 1px dashed var(--purple-border); }
+.level-easier { background: rgba(var(--teal-rgb),0.06); border-color: rgba(var(--teal-rgb),0.4); }
+.level-easier .kind-label { color: var(--teal); }
+.level-harder { background: rgba(var(--accent-rgb),0.08); border-color: rgba(var(--accent-rgb),0.5); }
+.level-harder .kind-label { color: var(--accent-soft); }
+.level-link { display: block; border: 1px solid var(--purple-border); border-radius: 10px; background: rgba(var(--surface-rgb),0.8); font-size: 0.85rem; color: var(--text); text-decoration: none; }
+.level-link + .level-link { margin-top: 6px; }
+.level-link summary, .level-web { padding: 0.55rem 0.8rem; cursor: pointer; }
+.level-link summary:hover, .level-web:hover { color: var(--heading); }
+.level-link summary:focus-visible, .level-web:focus-visible { outline: 3px solid var(--purple-light); outline-offset: 2px; border-radius: 10px; }
+.level-course { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 1px 8px; margin: 0 8px 0 4px; border-radius: 999px; border: 1px solid var(--purple-border); background: var(--surface2); }
+.level-web .level-course { margin-left: 0; }
+.level-out { margin-left: 6px; color: var(--muted); }
+.level-link .items { padding: 0.2rem 0.8rem 0; }
+.level-link .checks { margin: 0.8rem 0.8rem 0; }
+.level-note { font-size: 0.75rem; color: var(--muted); padding: 0.6rem 0.8rem 0.7rem; }
+
 /* Tracking: item status, check questions, finish bar */
 .item-status { display: block; font-size: 0.62rem; margin-top: 3px; color: var(--muted); }
 .item-status.ok { color: var(--green); }

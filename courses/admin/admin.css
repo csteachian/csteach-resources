@@ -149,3 +149,10 @@
 .review-text { color: var(--text); flex: 1 1 260px; }
 .review-archive { margin-top: 0.8rem; }
 .review-archive summary { font-size: 0.78rem; color: var(--muted); padding: 0.3rem 0; }
+
+/* Links from a step to an easier or harder lesson in another course */
+.b-links { margin-top: 0.5rem; padding-top: 0.1rem; border-top: 1px dashed var(--purple-border); }
+.b-links .b-hint { margin-top: 0; }
+.b-step-pick { max-width: 100%; min-width: 0; }
+.linked-list { margin-top: 6px; }
+.linked-line { margin-top: 2px; }
