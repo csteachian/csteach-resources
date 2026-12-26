@@ -156,3 +156,44 @@
 .b-step-pick { max-width: 100%; min-width: 0; }
 .linked-list { margin-top: 6px; }
 .linked-line { margin-top: 2px; }
+
+/* ── Markbook (marks.html) ── */
+.m-pick { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 1rem; }
+.m-pick .btn { padding: 0.45rem 1.1rem; font-size: 0.8rem; }
+.m-note { font-size: 0.8rem; color: var(--green); padding-bottom: 0.45rem; }
+.m-note.bad { color: var(--red); }
+.m-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em; min-width: 0; }
+.m-field .check-input { min-width: 0; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; }
+.m-field .admin-select { max-width: 260px; }
+.m-field .m-num { width: 5rem; }
+.m-tasks td.num, .m-tasks th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.m-tasks .m-open { background: none; border: 0; padding: 0; font: inherit; font-weight: 500; color: var(--heading); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.m-tasks .btn { padding: 0.3rem 0.8rem; font-size: 0.72rem; }
+.m-hidden { color: var(--muted); }
+.m-shown { color: var(--green); }
+.m-editor { padding: 1.3rem 1.4rem; }
+.m-editor h2 { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.25rem; margin-bottom: 1rem; }
+.m-fields { display: flex; flex-wrap: wrap; gap: 12px; }
+.m-wide { flex: 1 1 240px; }
+.m-release { display: block; margin: 1.1rem 0; font-size: 0.85rem; cursor: pointer; }
+.m-release span { color: var(--muted); font-size: 0.78rem; margin-left: 6px; }
+.m-class { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; padding-top: 1rem; border-top: 1px solid var(--purple-border); }
+.m-class .b-hint { flex: 1 1 300px; margin: 0; }
+.m-list { list-style: none; margin-top: 0.9rem; max-width: 620px; }
+.m-list li { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(var(--accent-rgb),0.15); }
+.m-list label { flex: 1; min-width: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+.m-list .groups { display: block; font-size: 0.72rem; color: var(--muted); }
+.m-list .check-input { width: 5rem; min-width: 0; text-align: right; }
+.m-list .check-input.changed { border-color: var(--amber); }
+.m-list .check-input.wrong { border-color: var(--red); }
+.m-list .was { width: 6.5rem; font-size: 0.72rem; color: var(--muted); }
+.m-list .was.bad { color: var(--red); }
+.m-list .check-input { scroll-margin: 90px 0 110px; } /* so the save bar never covers the box being typed in */
+.m-editor .b-savebar { padding-left: 1rem; }
+@media (max-width: 600px) {
+  .m-list .was { width: auto; }
+  .m-editor { padding: 1.1rem 1rem; }
+  .m-editor .b-savebar { padding: 0.6rem; gap: 6px; bottom: 0.5rem; }
+  .m-editor .b-savebar .btn { padding: 0.45rem 0.7rem; font-size: 0.75rem; }
+  .m-editor #saveState:not(:empty) { flex: 1 0 100%; }
+}

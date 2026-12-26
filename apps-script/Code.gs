@@ -28,6 +28,9 @@
  *   Scores    email | course | unit | step | item | resource | score | max | percent | detail | time
  *             written by the script: one row for each finished attempt at a practice page
  *             (two's complement, floating point, pseudocode → Python) opened from the lessons page
+ *   Marks     email | course | unit | step | source | task | mark | max | date | released
+ *             marks from outside the lessons (Achieve, check tests, prelims…), one row per student per
+ *             task, written by courses/admin/marks.html. Students see their own once released is "yes".
  *
  * A step can only be finished once its main items have been opened, its YouTube videos
  * watched to 90%, and its check questions answered correctly.
@@ -52,12 +55,13 @@ const SHEETS = {
   Challenges: ['course', 'unit', 'step', 'question', 'answer', 'students'],
   Streaks:  ['email', 'streak', 'best', 'last_day', 'state', 'challenge', 'updated'],
   Courses:  ['course', 'title', 'emoji'],
-  Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time']
+  Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time'],
+  Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released']
 };
 
 // Tabs the script writes to on its own. If one is missing it is made on the spot, so a
 // new feature works before the teacher has run CSTeach → Set up sheets again.
-const SELF_MADE = ['Scores'];
+const SELF_MADE = ['Scores', 'Marks'];
 
 // A streak day starts at 8am UK time, so students can catch their streak before school.
 const DAY_START_HOUR = 8;
@@ -118,6 +122,7 @@ function onEdit(e) {
   if (!name || ['Access', 'Lessons', 'Checks', 'Links', 'Challenges', 'Courses', 'Admins'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity'].includes(name)) forget('students');
+  if (!name || name === 'Marks') forget('marks');
 }
 
 /** CSTeach → Refresh site data now: use after importing a CSV or editing a tab another way. */
@@ -125,6 +130,7 @@ function refreshSiteData() {
   forget('static');
   forget('students');
   forget('streaks');
+  forget('marks');
   SpreadsheetApp.getActive().toast('Students will see the latest sheet on their next click.', 'CSTeach');
 }
 
@@ -308,6 +314,9 @@ function doGet(e) {
  *                                                            and sets the course's name in the Courses tab
  *   { action: 'review-request', token, requests: [{ email, course, unit, step }], note }   admins: asks students to review a step
  *   { action: 'review', token, course, unit, step, text, rating }   a student's review of that step
+ *   { action: 'marks-load', token, course }                    admins: a course's students and marked tasks
+ *   { action: 'marks-save', token, course, key, task, marks }  admins: saves one task's marks (saveMarks in Rules.gs)
+ *   { action: 'marks-delete', token, course, key }             admins: removes a task and all its marks
  *   { action: 'notifications', token }   the student's review requests on every course
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
@@ -320,10 +329,9 @@ function doPost(e) {
 
     if (request.action === 'admin') {
       if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
-      // The dashboard always reads Progress and Activity fresh from the sheet.
+      // The dashboard always reads Progress, Activity, Scores and Marks fresh from the sheet.
       const shared = sharedData();
-      const data = { access: shared.access, lessons: shared.lessons, checks: shared.checks, progress: readTab('Progress'), activity: readTab('Activity') };
-      return json({ ok: true, email: email, courses: adminView(data) });
+      return json({ ok: true, email: email, courses: adminView(adminData(shared)) });
     }
 
     // The teacher asks students to review a step they rated low (after working with them).
@@ -333,7 +341,7 @@ function doPost(e) {
       lock.waitLock(30000);
       try {
         const shared = sharedData();
-        const data = { access: shared.access, lessons: shared.lessons, checks: shared.checks, progress: readTab('Progress'), activity: readTab('Activity') };
+        const data = adminData(shared);
         const made = reviewRequestRows(request.requests, request.note, data);
         if (!made.ok) return json({ ok: false, error: made.error });
         const sheet = SpreadsheetApp.getActive().getSheetByName('Activity');
@@ -359,11 +367,21 @@ function doPost(e) {
       return json(Object.assign({ ok: true, email: email }, loadCourse(course)));
     }
 
+    if (['marks-load', 'marks-save', 'marks-delete'].includes(request.action)) {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      if (request.action !== 'marks-load') {
+        const saved = changeMarks(course, request);
+        if (!saved.ok) return json({ ok: false, error: saved.error });
+      }
+      const shared = sharedData();
+      return json(Object.assign({ ok: true, email: email }, marksView(course, { access: shared.access, lessons: shared.lessons, marks: readMarks() })));
+    }
+
     if (request.action === 'mycourses') {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data), courses: myCourses(email, data), streak: streakFor(email, shared, mine) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data), courses: myCourses(email, data), marks: studentMarks(email, shared), streak: streakFor(email, shared, mine) });
     }
 
     // Everything the student's teacher has asked them to do (courses/notifications.html).
@@ -407,10 +425,7 @@ function doPost(e) {
       // Check every tab exists before writing anything, so a step is never half saved.
       Object.keys(result.add).forEach(name => {
         if (result.add[name].length && !book.getSheetByName(name) && SELF_MADE.includes(name)) {
-          const sheet = book.insertSheet(name);
-          sheet.appendRow(SHEETS[name]);
-          sheet.setFrozenRows(1);
-          sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
+          makeTab(name);
         }
         if (result.add[name].length && !book.getSheetByName(name)) {
           throw new Error(`The "${name}" sheet is missing. Ask your teacher to run CSTeach → Set up sheets.`);
@@ -433,6 +448,99 @@ function doPost(e) {
     }
   } catch (err) {
     return json({ ok: false, error: String(err.message || err) });
+  }
+}
+
+/** Makes a tab with its header row. */
+function makeTab(name) {
+  const sheet = SpreadsheetApp.getActive().insertSheet(name);
+  sheet.appendRow(SHEETS[name]);
+  sheet.setFrozenRows(1);
+  sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
+  return sheet;
+}
+
+/** What the dashboard is built from, with every student's rows read fresh from the sheet. */
+function adminData(shared) {
+  const book = SpreadsheetApp.getActive();
+  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, progress: readTab('Progress'), activity: readTab('Activity'),
+    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks() };
+}
+
+/* ── Markbook (courses/admin/marks.html) ── */
+
+/** The Marks tab (none until the first marks are saved), with any real dates in it as text like 2026-12-03. */
+function readMarks() {
+  const book = SpreadsheetApp.getActive();
+  if (!book.getSheetByName('Marks')) return [];
+  const zone = book.getSpreadsheetTimeZone();
+  return readTab('Marks').map(row => (row.date instanceof Date ? Object.assign({}, row, { date: Utilities.formatDate(row.date, zone, 'yyyy-MM-dd') }) : row));
+}
+
+/** Saves or deletes one task's marks, touching only that task's rows in the Marks tab. */
+function changeMarks(course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const shared = sharedData();
+    const marks = readMarks();
+    let change;
+    if (request.action === 'marks-delete') {
+      const rows = taskRows(course, request.key, marks);
+      if (!rows.length) return { ok: false, error: 'Someone renamed or removed this task since you opened it. Reload the page.' };
+      change = { update: [], append: [], remove: rows };
+    } else {
+      change = saveMarks(course, request, { access: shared.access, lessons: shared.lessons, marks: marks });
+      if (!change.ok) return change;
+    }
+    const sheet = SpreadsheetApp.getActive().getSheetByName('Marks') || makeTab('Marks');
+    addMissingColumns('Marks');
+    const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+    // The ' keeps a task called "3.10" or "1-2" as text, instead of Sheets making it a number or a date.
+    const cell = (row, h) => (['source', 'task', 'date'].includes(h) && row[h] ? "'" + row[h] : row[h]);
+    change.update.forEach(u => {
+      const before = marks[u.index]; // columns the teacher has added keep what is in them
+      sheet.getRange(u.index + 2, 1, 1, head.length).setValues([head.map(h => (h in u.row ? cell(u.row, h) : (before[h] == null ? '' : before[h])))]);
+    });
+    if (change.append.length) {
+      const first = sheet.getLastRow() + 1;
+      const short = first + change.append.length - 1 - sheet.getMaxRows();
+      if (short > 0) sheet.insertRowsAfter(sheet.getMaxRows(), short);
+      sheet.getRange(first, 1, change.append.length, head.length).setValues(change.append.map(row => head.map(h => (h in row ? cell(row, h) : ''))));
+    }
+    change.remove.slice().reverse().forEach(i => sheet.deleteRow(i + 2)); // from the bottom, so the places above stay right
+    SpreadsheetApp.flush();
+    forget('marks'); // students see the change on their next click
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * One student's released marks, for My courses. On a cache miss the Marks tab is read once and
+ * every student in Access gets a saved copy of their own. null means they couldn't be read, so
+ * a problem here never stops the courses loading.
+ */
+function studentMarks(email, shared) {
+  try {
+    if (!shared.access.some(row => norm(row.email) === email)) return [];
+    const gen = generation('marks');
+    const key = who => 'marks1:' + gen + ':' + who;
+    let mine = getBig(key(email));
+    if (!mine) {
+      const packs = {};
+      shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = []; });
+      readMarks().forEach(row => { if (isReleased(row) && packs[norm(row.email)]) packs[norm(row.email)].push(pick(row, SHEETS.Marks)); });
+      const entries = {};
+      Object.keys(packs).forEach(who => addBig(entries, key(who), packs[who]));
+      putAll(entries, STUDENT_SECONDS);
+      mine = packs[email];
+    }
+    return myMarks(email, { access: shared.access, marks: mine });
+  } catch (err) {
+    console.error(err);
+    return null;
   }
 }
 

@@ -70,7 +70,7 @@
       }
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
-    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()), courses: myCourses(DEMO_EMAIL, data()), streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
+    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()), courses: myCourses(DEMO_EMAIL, data()), marks: myMarks(DEMO_EMAIL, { access, marks: demoStudentMarks() }), streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
     keepSession(reply);
     return reply;
   }
@@ -157,8 +157,42 @@
     });
   }
 
+  // Marks the teacher has released, by course. Only ever this student's own.
+  const marksBox = document.getElementById('marks');
+  function showMarks(marks) {
+    marksBox.innerHTML = '';
+    marksBox.hidden = marks !== null && !marks.length;
+    if (marksBox.hidden) return;
+    marksBox.appendChild(el('h2', null, 'My marks'));
+    if (marks === null) { marksBox.appendChild(el('p', 'no-items', "Your marks couldn't be loaded. Reload the page to try again.")); return; }
+    const byCourse = new Map();
+    marks.forEach(m => byCourse.set(m.course, (byCourse.get(m.course) || []).concat(m)));
+    byCourse.forEach((list, id) => {
+      const about = info(id);
+      const card = el('div', 'card my-marks-course');
+      card.appendChild(el('h3', null, `${about.emoji || '📘'} ${about.title}`));
+      const rows = el('ul');
+      list.forEach(m => {
+        const row = el('li');
+        const what = el('span', 'my-mark-task', m.task);
+        const under = el('span', 'my-mark-sub');
+        const when = m.date && !isNaN(new Date(m.date)) ? new Date(m.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+        const label = unit => { under.textContent = [m.source, unit, when].filter(Boolean).join(' · '); };
+        label('');
+        // The unit's name is in the course file, when there is one.
+        if (m.unit && about.data) loadJSON(about.data).then(file => label((file.units.find(u => u.id === m.unit) || {}).title || '')).catch(() => {});
+        what.appendChild(under);
+        row.append(what, el('span', 'my-mark-score', `${m.mark} / ${m.max}`), el('span', 'my-mark-pct', `${m.percent}%`));
+        rows.appendChild(row);
+      });
+      card.appendChild(rows);
+      marksBox.appendChild(card);
+    });
+  }
+
   function show(result, added) {
     mineBox.hidden = false;
+    if ('marks' in result) showMarks(result.marks);
     if ('streak' in result) showStreak(result.streak);
     document.getElementById('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${result.email}`;
     document.getElementById('resetDemo').hidden = !demo;

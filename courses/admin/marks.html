@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" class="has-sidebar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markbook · CSTeach</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/css/theme.css">
+<link rel="stylesheet" href="../../assets/css/menu.css">
+<link rel="stylesheet" href="../courses.css">
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="../sidebar.css">
+<link rel="stylesheet" href="../../assets/css/a11y.css">
+<script src="../../assets/js/a11y.js"></script>
+</head>
+<body data-page="marks">
+
+<div class="bg"></div>
+
+<div class="wrap course admin" id="page">
+  <nav class="nav">
+    <a class="back-link" id="backToDash" href="./">← Teacher dashboard</a>
+    <span class="nav-title">Teachers only</span>
+  </nav>
+
+  <div class="header">
+    <img class="logo" src="../../assets/images/new_csteach_logo.png" alt="csteach.uk">
+    <div class="header-text">
+      <p class="eyebrow">Markbook</p>
+      <h1>Marks</h1>
+      <p>Achieve homework, check tests, prelims and anything else you mark, saved in the Marks tab of the course sheet.</p>
+    </div>
+  </div>
+
+  <div class="card loading" id="loading" role="status" aria-live="polite" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loadingText">Loading…</p>
+    <p class="loading-hint">This can take a few seconds.</p>
+  </div>
+
+  <div class="card sign-in" id="signIn" hidden>
+    <h2>Administrators only</h2>
+    <p class="subtitle">Sign in with a Google account listed in the Admins tab of the course sheet.</p>
+    <div id="googleButton"></div>
+    <p class="no-items" id="notSetUp" hidden>Sign-in has not been set up for this site yet.</p>
+    <p class="sign-in-msg" id="signInMsg"></p>
+    <button class="btn btn-secondary" id="demoButton" type="button">Try the demo</button>
+  </div>
+
+  <div id="book" hidden>
+    <div class="who-bar">
+      <span id="who"></span>
+      <span><button class="btn btn-secondary" id="signOut" type="button">Sign out</button></span>
+    </div>
+    <p class="demo-banner" id="demoBanner" hidden>Demo: these students are made up, and saving keeps the marks in this browser only.</p>
+
+    <div class="m-pick">
+      <label class="m-field">Course
+        <select class="admin-select" id="coursePick"></select>
+      </label>
+      <button class="btn btn-primary" id="newTask" type="button">Add marks</button>
+      <span class="m-note" id="note" role="status"></span>
+    </div>
+
+    <div class="table-wrap" id="taskWrap">
+      <table class="progress-table m-tasks" id="tasks"></table>
+    </div>
+
+    <form class="card m-editor" id="editor" autocomplete="off" hidden>
+      <h2 id="editorTitle"></h2>
+      <div class="m-fields">
+        <label class="m-field">From <select class="admin-select" id="source"></select></label>
+        <label class="m-field m-wide">Task <input class="check-input" id="task" maxlength="120" placeholder="e.g. Binary homework"></label>
+        <label class="m-field">Out of <input class="check-input m-num" id="max" inputmode="decimal"></label>
+        <label class="m-field">Date <input class="check-input" id="date" type="date"></label>
+        <label class="m-field">Unit <select class="admin-select" id="unit"></select></label>
+        <label class="m-field" id="stepBox">Step <select class="admin-select" id="step"></select></label>
+      </div>
+      <label class="m-release"><input type="checkbox" id="released"> Show to students <span>Each student sees only their own mark, on My courses.</span></label>
+      <div class="m-class">
+        <label class="m-field" id="groupBox">Class <select class="admin-select" id="group"></select></label>
+        <p class="b-hint">Press Enter to go to the next student. You can also paste a column of marks into a box to fill the ones below it. Leave a box empty for no mark.</p>
+      </div>
+      <ul class="m-list" id="list"></ul>
+      <div class="b-savebar">
+        <span id="saveState" role="status"></span>
+        <button class="btn btn-secondary" id="remove" type="button">Delete task</button>
+        <button class="btn btn-secondary" id="close" type="button">Close</button>
+        <button class="btn btn-primary" id="save" type="submit">Save marks</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="footer">© 2026 I Simpson</div>
+</div>
+
+<script src="../../assets/js/common.js"></script>
+<script src="../vle-rules.js"></script>
+<script src="../courses.js"></script>
+<script src="../sidebar.js"></script>
+<script src="marks.js"></script>
+</body>
+</html>

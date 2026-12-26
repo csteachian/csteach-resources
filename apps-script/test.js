@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -441,6 +441,72 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.strictEqual(handleRequest('stranger@x.org', '', { action: 'practice-score', resource: 'twos', score: 3, max: 9 }, d).ok, false, 'only students in Access');
   assert.strictEqual(handleRequest('amy@s.org', '', { action: 'practice-score', resource: 'twos', score: 10, max: 9 }, d).ok, false);
   assert.strictEqual(handleRequest('amy@s.org', '', { action: 'practice-score', resource: 'twos', score: 1, max: 0 }, d).ok, false);
+}
+
+// Markbook
+{
+  const d = {
+    access: [
+      { email: 'Amy@s.org', course: 'higher', units: 'all', groups: 'Set A' }, { email: 'ben@s.org', course: 'higher', units: 'all', groups: 'Set B' },
+      { email: 'cat@s.org', course: 'n5', units: 'all' }],
+    lessons: [{ course: 'higher', unit: 'cs', step: 1, type: 'slides', title: 'Binary', link: 'https://a', focus: 'Binary' }],
+    checks: [], progress: [], activity: [], marks: []
+  };
+  const task = more => Object.assign({ unit: 'cs', step: 1, source: 'Achieve', task: 'Binary homework', max: '20', date: '2026-12-01', released: false }, more);
+  const save = (key, t, marks) => {
+    const change = saveMarks('Higher', { key, task: t, marks }, d);
+    if (change.ok) {
+      change.update.forEach(u => { d.marks[u.index] = u.row; });
+      d.marks = d.marks.filter((r, i) => !change.remove.includes(i)).concat(change.append);
+    }
+    return change;
+  };
+  const one = mark => [{ email: 'amy@s.org', mark }];
+  // Nothing is saved when something is wrong
+  assert.match(save('', task(), []).error, /at least one mark/);
+  assert.match(save('', task({ task: ' ' }), one('1')).error, /name/);
+  assert.match(save('', task({ max: '' }), one('1')).error, /out of/);
+  assert.match(save('', task({ max: '0' }), one('0')).error, /out of/);
+  assert.match(save('', task(), one('21')).error, /more than 20/);
+  assert.match(save('', task(), one('abs')).error, /number/);
+  assert.match(save('', task({ unit: 'nope' }), one('1')).error, /unit/);
+  assert.match(save('', task(), [{ email: 'cat@s.org', mark: '3' }]).error, /not registered/);
+  assert.match(save('', task(), one('1').concat(one('2'))).error, /twice/);
+  assert.strictEqual(d.marks.length, 0);
+  // A new task: 0 is a mark, blank isn't
+  const made = save('', task(), [{ email: 'AMY@s.org', mark: '0' }, { email: 'ben@s.org', mark: ' ' }]);
+  assert.ok(made.ok, made.error);
+  assert.deepStrictEqual(d.marks, [{ email: 'amy@s.org', mark: 0, course: 'higher', unit: 'cs', step: 1, source: 'Achieve', task: 'Binary homework', max: 20, date: '2026-12-01', released: 'no' }]);
+  assert.match(save('', task({ task: 'binary  Homework' }), one('5')).error, /already a task/);
+  // Only the marks sent change; the task's details change on every row
+  assert.ok(save(made.key, task(), [{ email: 'ben@s.org', mark: '12.5' }]).ok);
+  const renamed = save(made.key, task({ task: 'Binary hw', max: '25' }), one('9'));
+  assert.deepStrictEqual(d.marks.map(r => [r.email, r.mark, r.max, r.task]), [['amy@s.org', 9, 25, 'Binary hw'], ['ben@s.org', 12.5, 25, 'Binary hw']]);
+  assert.match(save(made.key, task(), one('1')).error, /renamed or removed/);
+  assert.match(save(renamed.key, task({ task: 'Binary hw', max: '10' }), []).error, /more than 10/, 'marks not sent still have to fit');
+  // Students see nothing until it is released, then only their own
+  assert.deepStrictEqual(myMarks('amy@s.org', d), []);
+  assert.ok(save(renamed.key, task({ task: 'Binary hw', max: '25', released: true }), []).ok);
+  assert.deepStrictEqual(myMarks('Amy@s.org', d), [{ course: 'higher', unit: 'cs', source: 'Achieve', task: 'Binary hw', mark: 9, max: 25, percent: 36, date: '2026-12-01' }]);
+  assert.deepStrictEqual(myMarks('cat@s.org', d), []);
+  assert.deepStrictEqual(myMarks('amy@s.org', { access: [], marks: d.marks }), [], 'not once they leave the course');
+  // The teacher's pages
+  const view = marksView('higher', d);
+  assert.deepStrictEqual(view.students.map(s => s.email), ['amy@s.org', 'ben@s.org']);
+  assert.deepStrictEqual([view.units, view.tasks.length, view.tasks[0].released, view.tasks[0].marks], [['cs'], 1, true, { 'amy@s.org': 9, 'ben@s.org': 12.5 }]);
+  assert.deepStrictEqual(marksView('n5', d).tasks, []);
+  d.scores = [['higher', 40, 1], ['higher', 90, 2], ['higher', 70, 3], ['n5', 100, 4]].map(([course, score, day]) => ({ email: 'amy@s.org', course, unit: 'cs', step: 1, item: 'Quiz', resource: 'twos', score, max: 100, time: `2026-12-0${day}T10:00:00Z` }));
+  const amySeen = adminView(d).find(c => c.course === 'higher').students[0];
+  assert.strictEqual(amySeen.marks[0].percent, 36);
+  assert.deepStrictEqual(amySeen.practice.map(p => [p.tries, p.best, p.latest]), [[3, 90, 70]]);
+  // A row typed into the sheet with no usable mark is left alone and never sent
+  d.marks.push(Object.assign({}, d.marks[0], { email: 'ben@s.org', task: 'Prelim', mark: '' }));
+  assert.strictEqual(myMarks('ben@s.org', d).length, 1);
+  // Clearing marks removes rows, but not the last one; that is what deleting is for
+  assert.ok(save(renamed.key, task({ task: 'Binary hw', max: '25' }), one('')).ok);
+  assert.deepStrictEqual(d.marks.map(r => r.email), ['ben@s.org', 'ben@s.org']);
+  assert.match(save(renamed.key, task({ task: 'Binary hw', max: '25' }), [{ email: 'ben@s.org', mark: '' }]).error, /Delete task/);
+  assert.deepStrictEqual(taskRows('higher', renamed.key, d.marks), [0]);
 }
 
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));

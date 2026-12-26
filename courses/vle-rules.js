@@ -967,6 +967,169 @@ function streakView(row, today, pool, event, extra) {
   return Object.assign(view, extra || {});
 }
 
+/* ── Markbook ──
+ * Marks from outside the lessons (Achieve homework, check tests, prelims…), one row per student
+ * per task in the Marks tab. A task is known by its unit, source and name within a course, and
+ * its step, max, date and released are repeated on each of its rows. Students are only ever sent
+ * their own rows, and only once the teacher has released the task.
+ */
+const MARK_SOURCES = ['Achieve', 'Check test', 'Homework', 'Prelim', 'Assignment', 'Other'];
+
+/** A mark as a number, or null if it is blank or isn't one (Number('') would be 0). */
+function markNumber(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!/^\d+(\.\d+)?$/.test(text)) return null;
+  return Number(text);
+}
+
+const isReleased = row => ['yes', 'y', 'true', '1', 'x'].includes(norm(row.released));
+const taskKey = row => [norm(row.unit), norm(row.source), norm(row.task).replace(/\s+/g, ' ')].join('|');
+
+/** One Marks row tidied up, or null if it has no usable student, task or mark. */
+function markRow(row) {
+  const mark = markNumber(row.mark);
+  const max = markNumber(row.max);
+  const task = String(row.task == null ? '' : row.task).trim();
+  if (!norm(row.email) || !task || mark === null || !max) return null;
+  return {
+    course: norm(row.course), unit: norm(row.unit), step: Number(row.step) || 0,
+    source: String(row.source == null ? '' : row.source).trim(), task: task,
+    mark: mark, max: max, percent: Math.round(mark / max * 100),
+    date: String(row.date == null ? '' : row.date).trim(), released: isReleased(row)
+  };
+}
+
+const newestFirst = (a, b) => (b.date || '').localeCompare(a.date || '') || a.task.localeCompare(b.task);
+
+/** What one student is sent: their own released marks, for the courses they are in, newest first. */
+function myMarks(email, data) {
+  const mine = new Set(data.access.filter(r => norm(r.email) === norm(email)).map(r => norm(r.course)));
+  return (data.marks || []).filter(r => norm(r.email) === norm(email) && isReleased(r) && mine.has(norm(r.course)))
+    .map(markRow).filter(Boolean)
+    .map(m => ({ course: m.course, unit: m.unit, source: m.source, task: m.task, mark: m.mark, max: m.max, percent: m.percent, date: m.date }))
+    .sort(newestFirst);
+}
+
+/** The markbook page for one course: its students, units, steps and tasks. */
+function marksView(course, data) {
+  const id = norm(course);
+  const students = new Map();
+  data.access.forEach(row => {
+    const email = norm(row.email);
+    if (norm(row.course) !== id || !email) return;
+    if (!students.has(email)) students.set(email, { email: email, groups: [] });
+    String(row.groups || '').split(',').map(g => g.trim()).filter(Boolean).forEach(g => {
+      if (!students.get(email).groups.includes(g)) students.get(email).groups.push(g);
+    });
+  });
+  const tasks = new Map();
+  (data.marks || []).filter(r => norm(r.course) === id).forEach(row => {
+    const m = markRow(row);
+    if (!m) return;
+    const key = taskKey(row);
+    if (!tasks.has(key)) tasks.set(key, { key: key, unit: m.unit, step: m.step, source: m.source, task: m.task, max: m.max, date: m.date, released: true, marks: {} });
+    const task = tasks.get(key);
+    task.marks[norm(row.email)] = m.mark;
+    if (!m.released) task.released = false;
+  });
+  const units = [];
+  const steps = linkableSteps(data.lessons.filter(r => norm(r.course) === id)).map(s => ({ unit: s.unit, step: s.step, name: s.focus || s.title }));
+  steps.map(s => s.unit).concat(Array.from(tasks.values()).map(t => t.unit)).forEach(u => { if (u && !units.includes(u)) units.push(u); });
+  return {
+    course: id,
+    students: Array.from(students.values()).sort((a, b) => a.email.localeCompare(b.email)),
+    units: units, steps: steps,
+    tasks: Array.from(tasks.values()).sort(newestFirst)
+  };
+}
+
+/**
+ * Works out how the Marks tab changes when a teacher saves one task. request:
+ *   { key ('' for a new task), task: { unit, step, source, task, max, date, released },
+ *     marks: [{ email, mark }]   only the students whose mark changed; a blank mark removes it }
+ * Everyone else's mark for the task is kept. Returns { ok, error?, update: [{ index, row }],
+ * append: [row], remove: [index] }, where index is the place in data.marks.
+ */
+function saveMarks(course, request, data) {
+  const fail = error => ({ ok: false, error: error });
+  const id = norm(course);
+  const text = (value, max) => String(value == null ? '' : value).replace(/\s+/g, ' ').trim().replace(/^[='\s]+/, '').slice(0, max);
+  const t = request.task || {};
+  const max = markNumber(t.max);
+  const step = Number(t.step) || '';
+  const row = { course: id, unit: norm(t.unit), step: step, source: text(t.source, 40), task: text(t.task, 120), max: max, date: String(t.date || '').trim(), released: t.released ? 'yes' : 'no' };
+  if (!id) return fail('Choose a course first.');
+  if (!row.task) return fail('Give the task a name, such as "Binary homework".');
+  if (!row.source) return fail('Choose where the marks are from.');
+  if (!max) return fail('Say what the task is out of, using a number above 0.');
+  if (row.date && !/^\d{4}-\d{2}-\d{2}$/.test(row.date)) return fail('Choose the date again.');
+  if (step && !row.unit) return fail('Choose the unit that step is in.');
+  if (row.unit && !data.lessons.concat(data.marks).some(r => norm(r.course) === id && norm(r.unit) === row.unit)) return fail('That unit is not in this course any more. Reload the page.');
+
+  const here = data.marks.map((r, i) => ({ r: r, i: i })).filter(x => norm(x.r.course) === id);
+  const old = request.key ? here.filter(x => taskKey(x.r) === String(request.key)) : [];
+  if (request.key && !old.length) return fail('Someone renamed or removed this task since you opened it. Reload the page.');
+  const key = taskKey(row);
+  if (key !== request.key && here.some(x => taskKey(x.r) === key)) return fail(`There is already a task called "${row.task}" from ${row.source} in that unit. Open it from the list to add marks to it.`);
+
+  if (!Array.isArray(request.marks) || request.marks.length > 2000) return fail('Nothing to save.');
+  const registered = new Set(data.access.filter(r => norm(r.course) === id).map(r => norm(r.email)));
+  const changed = new Map();
+  for (const m of request.marks) {
+    const email = norm(m.email);
+    if (!email || (!registered.has(email) && !old.some(x => norm(x.r.email) === email))) return fail(`${m.email || 'A student'} is not registered for this course.`);
+    if (changed.has(email)) return fail(`${email} is in the list twice.`);
+    const blank = String(m.mark == null ? '' : m.mark).trim() === '';
+    const mark = blank ? null : markNumber(m.mark);
+    if (!blank && mark === null) return fail(`The mark for ${email} needs to be a number.`);
+    changed.set(email, mark);
+  }
+
+  const update = [], remove = [], append = [];
+  const seen = new Set();
+  // The last row for a student is the one that counts, so any earlier copies go.
+  old.slice().reverse().forEach(x => {
+    const email = norm(x.r.email);
+    if (seen.has(email)) { remove.push(x.i); return; }
+    seen.add(email);
+    const mark = changed.has(email) ? changed.get(email) : x.r.mark;
+    if (mark === null) remove.push(x.i);
+    else update.push({ index: x.i, row: Object.assign({ email: email, mark: mark }, row) });
+  });
+  changed.forEach((mark, email) => { if (!seen.has(email) && mark !== null) append.push(Object.assign({ email: email, mark: mark }, row)); });
+  const all = update.map(u => u.row).concat(append);
+  if (!all.length) return fail(request.key ? 'That would leave the task with no marks. Use Delete task instead.' : 'Add at least one mark.');
+  const over = all.find(r => markNumber(r.mark) > max);
+  if (over) return fail(`${over.email} has ${over.mark}, which is more than ${max}.`);
+
+  return { ok: true, key: key, update: update.reverse(), append: append, remove: remove.sort((a, b) => a - b) };
+}
+
+/** The places in marks of every row of one task, for deleting it. */
+function taskRows(course, key, marks) {
+  return marks.map((r, i) => (norm(r.course) === norm(course) && taskKey(r) === String(key) ? i : -1)).filter(i => i >= 0);
+}
+
+/** Practice page scores (the Scores tab) as one line per page: how many tries, the best and the latest. */
+function practiceSummary(scores) {
+  const pages = new Map();
+  scores.forEach(r => {
+    const max = Number(r.max);
+    const score = Number(r.score);
+    if (!(max > 0) || !isFinite(score)) return;
+    const step = Number(r.step) || 0;
+    const key = [norm(r.unit), step, norm(r.item), norm(r.resource)].join('|');
+    if (!pages.has(key)) pages.set(key, { unit: norm(r.unit), step: step, item: String(r.item || ''), resource: norm(r.resource), tries: 0, best: 0, latest: 0, time: '' });
+    const page = pages.get(key);
+    const percent = Math.round(score / max * 100);
+    page.tries++;
+    page.best = Math.max(page.best, percent);
+    const time = isoTime(r.time);
+    if (time >= page.time) { page.latest = percent; page.time = time; }
+  });
+  return Array.from(pages.values());
+}
+
 /* ── Admin dashboard ── */
 
 function isAdmin(email, admins) {
@@ -992,11 +1155,13 @@ function adminView(data) {
   // Group Progress and Activity by student once, instead of once per student per unit.
   const mine = new Map();
   const own = email => {
-    if (!mine.has(email)) mine.set(email, { progress: [], activity: [] });
+    if (!mine.has(email)) mine.set(email, { progress: [], activity: [], marks: [], scores: [] });
     return mine.get(email);
   };
   data.progress.forEach(r => own(norm(r.email)).progress.push(r));
   (data.activity || []).forEach(r => own(norm(r.email)).activity.push(r));
+  (data.marks || []).forEach(r => own(norm(r.email)).marks.push(r));
+  (data.scores || []).forEach(r => own(norm(r.email)).scores.push(r));
 
   return courses.map(course => {
     const lessons = data.lessons.filter(r => norm(r.course) === course);
@@ -1020,7 +1185,7 @@ function adminView(data) {
 
     const list = Array.from(students.values()).map(student => {
       // Only this student's rows, so courseView doesn't search the whole sheet for each student.
-      const rows = mine.get(student.email) || { progress: [], activity: [] };
+      const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [] };
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
       const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, progress: progress, activity: activity });
@@ -1078,6 +1243,9 @@ function adminView(data) {
         rated: rated,
         lowConfidence: low, // steps rated 1 or 2
         reviewsOpen: reviewsOpen, // reviews asked for and not yet done
+        marks: rows.marks.filter(r => norm(r.course) === course).map(markRow).filter(Boolean).sort(newestFirst), // the markbook, released or not
+        // Practice pages opened from this course's lessons, or on their own (no course).
+        practice: practiceSummary(rows.scores.filter(r => norm(r.course) === course || !norm(r.course))),
         lastActive: last ? new Date(last).toISOString() : ''
       };
     });
@@ -1139,4 +1307,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { MARK_SOURCES, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

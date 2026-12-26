@@ -120,10 +120,9 @@
     demoFocus(lessons);
     let seed = 7;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    const names = ['amy.b', 'ben.c', 'chloe.d', 'daniel.e', 'erin.f', 'finlay.g', 'grace.h', 'harris.i', 'isla.j', 'jack.k', 'katie.l', 'lewis.m'];
     const access = [], progress = [], activity = [];
     const day = 86400000;
-    names.forEach((name, i) => {
+    DEMO_CLASS.forEach((name, i) => {
       const email = `${name}@demo-school.org`;
       const units = i % 4 === 3 ? 'cs, sdd' : 'all';
       access.push({ email, course: 'higher', units, groups: i % 2 ? 'Set B' : 'Set A' });
@@ -156,7 +155,8 @@
     link('erin.f', 'link-opened', 'Binary slides', 'easier · n5/cs/1 · Binary', 1);
     link('grace.h', 'link-opened', 'Data structures practice', 'harder · ah/sdd/1 · Data structures', 2);
     link('grace.h', 'link-score', 'Data structures practice', 'harder · ah/sdd/1 · Data structures · 7/9', 2);
-    demoState = { access, lessons, progress, activity, checks: [] };
+    const score = (who, percent, days) => ({ email: who + '@demo-school.org', course: '', unit: '', step: '', item: 'Practice page', resource: 'twos', score: percent, max: 100, time: at(days) });
+    demoState = { access, lessons, progress, activity, checks: [], marks: demoMarks(), scores: [score('amy.b', 56, 6), score('amy.b', 89, 2), score('ben.c', 33, 5)] };
     return { ok: true, email: 'demo.teacher@example.org', courses: adminView(demoState) };
   }
 
@@ -172,6 +172,7 @@
       document.getElementById('who').textContent = demo ? 'Demo teacher' : `Signed in as ${result.email}`;
       if (!demo) localStorage.setItem(ADMIN_KEY, result.email); // lets the course hub show the dashboard link
       document.getElementById('builderLink').href = 'builder.html' + (demo ? '?demo' : '');
+      document.getElementById('marksLink').href = 'marks.html' + (demo ? '?demo' : '');
       document.getElementById('demoBanner').hidden = !demo;
       renderCourses();
       const fromHash = courses.find(c => '#' + c.course === location.hash);
@@ -230,6 +231,7 @@
     const info = courseFiles[id] || { title: id };
     document.getElementById('courseDetail').hidden = false;
     document.getElementById('detailTitle').textContent = info.title;
+    document.getElementById('marksLink').href = `marks.html?c=${encodeURIComponent(id)}${demo ? '&demo' : ''}`;
     const groups = [...new Set(selected.students.flatMap(s => s.groups))].sort();
     groupFilter.innerHTML = '';
     groupFilter.appendChild(new Option('All groups', ''));
@@ -392,9 +394,45 @@
         });
         item.appendChild(box);
       }
+      addMarks(item, (s.marks || []).filter(m => m.unit === u), (s.practice || []).filter(x => x.unit === u));
       list.appendChild(item);
     });
+    // Marks for the whole course (or a unit this student wasn't given), and practice pages opened on their own.
+    const shown = units.filter(u => s.units[u]);
+    const marks = (s.marks || []).filter(m => !shown.includes(m.unit));
+    const practice = (s.practice || []).filter(x => !shown.includes(x.unit));
+    if (marks.length || practice.length) {
+      const item = el('li');
+      item.appendChild(el('b', null, '📋 Whole course'));
+      addMarks(item, marks, practice);
+      list.appendChild(item);
+    }
     cell.appendChild(list);
+  }
+
+  const PRACTICE_NAMES = { twos: "Two's complement", floatingpoint: 'Floating point', p2pc: 'Pseudocode → Python' };
+  function addMarks(item, marks, practice) {
+    if (marks.length) {
+      const box = el('div', 'linked-list');
+      box.appendChild(el('span', 'muted', 'Marks:'));
+      marks.forEach(m => {
+        const line = el('div', 'linked-line', `📋 ${m.source ? m.source + ' · ' : ''}${m.task}: ${m.mark}/${m.max} (${m.percent}%)`);
+        line.appendChild(el('span', 'muted', `${ratedWhen(m.date) ? ', ' + ratedWhen(m.date) : ''}${m.released ? '' : ' · not shown to student'}`));
+        box.appendChild(line);
+      });
+      item.appendChild(box);
+    }
+    if (practice.length) {
+      const box = el('div', 'linked-list');
+      box.appendChild(el('span', 'muted', 'Practice scores:'));
+      practice.forEach(x => {
+        const name = x.unit ? x.item : PRACTICE_NAMES[x.resource] || x.resource || x.item;
+        const line = el('div', 'linked-line', `🧠 ${name}: best ${x.best}%`);
+        line.appendChild(el('span', 'muted', (x.tries > 1 ? `, latest ${x.latest}%, ${x.tries} tries` : ', 1 try') + (ratedWhen(x.time) ? `, ${ratedWhen(x.time)}` : '')));
+        box.appendChild(line);
+      });
+      item.appendChild(box);
+    }
   }
 
   /** What a student did in a linked lesson, best evidence first: "1 question right, 2 wrong, scored 7/9". */
@@ -625,6 +663,11 @@
     const units = selected.units;
     const header = ['email', 'groups', 'overall %', 'steps done', 'steps total', 'badges', 'last active', 'average confidence', 'steps rated low']
       .concat(units.flatMap(u => [`${unitInfo(selected.course, u).title} done`, `${unitInfo(selected.course, u).title} total`, `${unitInfo(selected.course, u).title} badge`]));
+    // One column for each marked task, oldest first.
+    const taskOf = m => [m.unit, m.source, m.task].join('|').toLowerCase();
+    const tasks = new Map();
+    selected.students.flatMap(s => s.marks || []).sort((a, b) => a.date.localeCompare(b.date)).forEach(m => { if (!tasks.has(taskOf(m))) tasks.set(taskOf(m), m); });
+    tasks.forEach(m => header.push(`${m.source ? m.source + ': ' : ''}${m.task}${m.unit ? ` (${unitInfo(selected.course, m.unit).title})` : ''} /${m.max}`));
     const cell = v => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const lines = [header.map(cell).join(',')];
     visibleStudents().forEach(s => {
@@ -633,12 +676,13 @@
         const p = s.units[u];
         row.push(p ? p.done : '', p ? p.total : '', p && p.badge ? 'yes' : '');
       });
+      tasks.forEach((_, key) => { const m = (s.marks || []).find(x => taskOf(x) === key); row.push(m ? m.mark : ''); });
       lines.push(row.map(cell).join(','));
     });
     const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `${selected.course} progress ${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `${selected.course} progress and marks ${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();

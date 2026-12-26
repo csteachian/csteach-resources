@@ -1,0 +1,412 @@
+// Markbook: courses/admin/marks.html (administrators only).
+// Lists a course's marked tasks (the Marks tab) and lets a teacher type a class's marks into a
+// list of students. The Apps Script checks the teacher is in the Admins tab, and works out which
+// rows change with saveMarks (vle-rules.js). Only marks that were changed are sent.
+// Add ?demo to the address (or press "Try the demo") to try it with a made-up class.
+
+(async function () {
+  const page = document.getElementById('page');
+  const ADMIN_KEY = 'csteach-admin';
+  const $ = id => document.getElementById(id);
+  const signInBox = $('signIn'), loadingBox = $('loading'), bookBox = $('book');
+  const editor = $('editor'), list = $('list'), saveState = $('saveState');
+
+  let config, hub;
+  try {
+    config = await loadJSON('../data/vle-config.json');
+    hub = await loadHub('../');
+  } catch (err) { showLoadError(page, 'courses/data', err); return; }
+  const hubCourses = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []);
+  const courseInfo = id => hubCourses.find(c => c.id === id) || { id, title: id };
+  const configured = Boolean(config.scriptUrl && config.clientId);
+  let demo = params.has('demo');
+
+  let view = null;     // what the sheet sent: { course, students, units, steps, tasks }
+  let open = null;     // the task being edited (key '' for a new one)
+  let entries = [];    // one per student in the editor: { email, groups, saved, value }
+  let detailsBefore = '';
+  let unitNames = {};
+
+  /* ── Sign in ── */
+
+  function getToken() { return currentToken(); } // courses.js: a session or Google token
+
+  function showLoading(text) {
+    signInBox.hidden = true;
+    bookBox.hidden = true;
+    $('loadingText').textContent = text;
+    loadingBox.hidden = false;
+  }
+
+  function showSignIn(message) {
+    loadingBox.hidden = true;
+    bookBox.hidden = true;
+    signInBox.hidden = false;
+    $('signInMsg').textContent = message || '';
+    $('notSetUp').hidden = configured;
+    $('googleButton').hidden = !configured;
+    if (configured) startGoogle();
+  }
+
+  let googleReady = false;
+  function startGoogle() {
+    if (googleReady) return;
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => {
+      googleReady = true;
+      window.google.accounts.id.initialize({
+        client_id: config.clientId,
+        callback: response => { newGoogleSignIn(response.credential); demo = false; start(); },
+        auto_select: true
+      });
+      window.google.accounts.id.renderButton($('googleButton'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
+      window.google.accounts.id.prompt();
+    };
+    document.head.appendChild(script);
+  }
+
+  $('demoButton').addEventListener('click', () => { demo = true; start(); });
+  $('signOut').addEventListener('click', () => {
+    if (!mayLeave()) return;
+    forgetSignIn();
+    localStorage.removeItem(ADMIN_KEY);
+    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
+    demo = false;
+    closeEditor();
+    showSignIn('You have signed out.');
+  });
+
+  /* ── Talking to the sheet (or the demo) ── */
+
+  async function api(body) {
+    if (demo) return demoApi(body);
+    const token = getToken();
+    if (!token) throw new Error('Your sign-in has expired. Please sign in again.');
+    const response = await fetch(config.scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ token }, body))
+    });
+    const result = await response.json();
+    keepSession(result);
+    if (!result.ok) {
+      throw new Error(result.error === 'Unknown action.' ? "The course sheet's script needs updating before the markbook works. Copy in Code.gs and Rules again (see apps-script/README.md)." : result.error || 'Something went wrong.');
+    }
+    return result;
+  }
+
+  // The demo works on a pretend Marks tab kept in this browser (demoMarks in courses.js).
+  async function demoApi(body) {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    const lessons = demoFocus(lessonRows(await loadJSON('../data/higher.json'), new URL('../../', location.href).href));
+    const access = DEMO_CLASS.map((who, i) => ({ email: who + '@demo-school.org', course: 'higher', units: 'all', groups: i % 2 ? 'Set B' : 'Set A' }));
+    let marks = demoMarks();
+    if (body.action !== 'marks-load') {
+      const change = body.action === 'marks-delete' ? { ok: true, update: [], append: [], remove: taskRows(body.course, body.key, marks) } : saveMarks(body.course, body, { access, lessons, marks });
+      if (!change.ok) throw new Error(change.error);
+      change.update.forEach(u => { marks[u.index] = u.row; });
+      marks = marks.filter((r, i) => !change.remove.includes(i)).concat(change.append);
+      localStorage.setItem(DEMO_MARKS_KEY, JSON.stringify(marks));
+    }
+    return Object.assign({ ok: true, email: 'demo.teacher@example.org' }, marksView(body.course, { access, lessons, marks }));
+  }
+
+  /* ── Loading a course ── */
+
+  async function start() {
+    if (!demo && !getToken()) { showSignIn(); return; }
+    const pick = $('coursePick');
+    const ids = demo ? ['higher'] : hubCourses.map(c => c.id);
+    const wanted = pick.value || params.get('c') || localStorage.getItem('csteach-marks-course') || 'higher';
+    pick.innerHTML = '';
+    ids.forEach(id => pick.appendChild(new Option(courseInfo(id).title, id)));
+    pick.value = ids.includes(wanted) ? wanted : ids[0];
+    await loadCourse(pick.value);
+  }
+
+  async function loadCourse(id) {
+    showLoading(demo ? 'Loading the demo…' : 'Loading marks from the course sheet…');
+    try {
+      const result = await api({ action: 'marks-load', course: id });
+      unitNames = {};
+      const entry = courseInfo(id);
+      if (entry.data) {
+        try { (await loadJSON('../' + entry.data)).units.forEach(u => { unitNames[u.id] = u.title; }); } catch (err) { /* ids instead */ }
+      }
+      if (!demo) {
+        localStorage.setItem(ADMIN_KEY, result.email);
+        localStorage.setItem('csteach-marks-course', id);
+      }
+      $('who').textContent = demo ? 'Demo teacher' : `Signed in as ${result.email}`;
+      $('demoBanner').hidden = !demo;
+      $('backToDash').href = './' + (demo ? '?demo' : '') + '#' + id;
+      loadingBox.hidden = true;
+      bookBox.hidden = false;
+      view = result;
+      closeEditor();
+      note('');
+    } catch (err) {
+      if (/sign in/i.test(err.message)) forgetSignIn();
+      if (/not an administrator/i.test(err.message)) localStorage.removeItem(ADMIN_KEY);
+      showSignIn(err.message);
+    }
+  }
+
+  $('coursePick').addEventListener('change', () => {
+    if (!mayLeave()) { $('coursePick').value = view.course; return; }
+    loadCourse($('coursePick').value);
+  });
+
+  function note(text, bad) {
+    $('note').textContent = text;
+    $('note').classList.toggle('bad', Boolean(bad));
+  }
+
+  /* ── The list of tasks ── */
+
+  const unitName = id => unitNames[id] || id;
+  const showDate = date => {
+    const d = date ? new Date(date) : null;
+    return d && !isNaN(d) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : date || '';
+  };
+
+  function drawTasks() {
+    const table = $('tasks');
+    table.innerHTML = '';
+    $('newTask').disabled = !view.students.length;
+    if (!view.tasks.length) {
+      const cell = table.createTBody().insertRow().insertCell();
+      cell.className = 'no-students';
+      cell.textContent = view.students.length ? 'No marks yet. Press Add marks to enter the first set.' : 'Nobody is registered for this course yet. Add students to the Access tab first.';
+      return;
+    }
+    const head = table.createTHead().insertRow();
+    [['Task'], ['From'], ['Unit'], ['Date'], ['Marked', 'num'], ['Average', 'num'], ['Students can see it'], ['']].forEach(([text, cls]) => head.appendChild(el('th', cls, text)));
+    const body = table.createTBody();
+    view.tasks.forEach(t => {
+      const row = body.insertRow();
+      const name = el('button', 'm-open', t.task);
+      name.type = 'button';
+      name.addEventListener('click', () => openTask(t));
+      row.insertCell().appendChild(name);
+      row.insertCell().textContent = t.source;
+      row.insertCell().textContent = t.unit ? unitName(t.unit) : 'Whole course';
+      row.insertCell().textContent = showDate(t.date);
+      const marks = Object.values(t.marks);
+      const count = row.insertCell();
+      count.className = 'num';
+      count.textContent = `${marks.length} of ${new Set(view.students.map(s => s.email).concat(Object.keys(t.marks))).size}`;
+      const average = row.insertCell();
+      average.className = 'num';
+      average.textContent = Math.round(100 * marks.reduce((n, m) => n + m, 0) / marks.length / t.max) + '%';
+      const seen = row.insertCell();
+      seen.className = t.released ? 'm-shown' : 'm-hidden';
+      seen.textContent = t.released ? 'Yes' : 'No';
+      const toggle = el('button', 'btn btn-secondary', t.released ? 'Hide from students' : 'Show to students');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-label', `${toggle.textContent}: ${t.task}`);
+      toggle.addEventListener('click', async () => {
+        toggle.disabled = true;
+        try {
+          view = await api({ action: 'marks-save', course: view.course, key: t.key, task: Object.assign({}, t, { released: !t.released, marks: undefined }), marks: [] });
+          drawTasks();
+          note(t.released ? `${t.task} is hidden from students.` : `Students can now see their mark for ${t.task}.`);
+        } catch (err) { toggle.disabled = false; note(err.message, true); }
+      });
+      row.insertCell().appendChild(toggle);
+    });
+  }
+
+  /* ── Entering marks ── */
+
+  MARK_SOURCES.forEach(s => $('source').appendChild(new Option(s, s)));
+
+  function openTask(task) {
+    open = task || { key: '', unit: '', step: 0, source: MARK_SOURCES[0], task: '', max: '', date: new Date().toLocaleDateString('en-CA'), released: false, marks: {} };
+    note('');
+    $('editorTitle').textContent = task ? task.task : 'Add marks';
+    if (![...$('source').options].some(o => o.value === open.source)) $('source').appendChild(new Option(open.source, open.source));
+    $('source').value = open.source;
+    $('task').value = open.task;
+    $('max').value = open.max;
+    $('date').value = open.date;
+    $('unit').innerHTML = '';
+    $('unit').appendChild(new Option('Whole course', ''));
+    view.units.forEach(u => $('unit').appendChild(new Option(unitName(u), u)));
+    $('unit').value = open.unit;
+    fillSteps(open.step);
+    $('released').checked = open.released;
+    // Everyone in the course, and anyone who has left it but has a mark for this task.
+    const gone = Object.keys(open.marks).filter(email => !view.students.some(s => s.email === email));
+    entries = view.students.map(s => ({ email: s.email, groups: s.groups })).concat(gone.map(email => ({ email, groups: ['No longer on this course'] })))
+      .map(s => { const saved = open.marks[s.email] == null ? '' : String(open.marks[s.email]); return Object.assign(s, { saved, value: saved }); });
+    const groups = [...new Set(view.students.flatMap(s => s.groups))].sort();
+    const before = $('group').value;
+    $('group').innerHTML = '';
+    $('group').appendChild(new Option('Everyone', ''));
+    groups.forEach(g => $('group').appendChild(new Option(g, g)));
+    $('group').value = groups.includes(before) ? before : '';
+    $('groupBox').hidden = !groups.length;
+    $('remove').hidden = !task;
+    $('remove').textContent = 'Delete task';
+    detailsBefore = JSON.stringify(details());
+    drawList();
+    $('taskWrap').hidden = true;
+    $('newTask').hidden = true;
+    editor.hidden = false;
+    const first = task ? list.querySelector('input') : $('task');
+    if (first) first.focus();
+  }
+
+  function closeEditor() {
+    open = null;
+    entries = [];
+    editor.hidden = true;
+    $('taskWrap').hidden = false;
+    $('newTask').hidden = false;
+    if (view) drawTasks();
+  }
+
+  function fillSteps(step) {
+    const steps = view.steps.filter(s => s.unit === $('unit').value);
+    $('step').innerHTML = '';
+    $('step').appendChild(new Option('Whole unit', ''));
+    steps.forEach(s => $('step').appendChild(new Option(`${s.step}. ${s.name}`, s.step)));
+    if (step && !steps.some(s => s.step === step)) $('step').appendChild(new Option(`Step ${step}`, step));
+    $('step').value = step || '';
+    $('stepBox').hidden = !$('unit').value || $('step').options.length < 2;
+  }
+
+  function details() {
+    return { unit: $('unit').value, step: Number($('step').value) || 0, source: $('source').value, task: $('task').value, max: $('max').value.trim(), date: $('date').value, released: $('released').checked };
+  }
+
+  const changedEntries = () => entries.filter(e => e.value.trim() !== e.saved);
+  const dirty = () => Boolean(open) && (changedEntries().length > 0 || JSON.stringify(details()) !== detailsBefore);
+  const mayLeave = () => !dirty() || window.confirm('You have marks that are not saved. Leave them?');
+  window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  /** What is wrong with a typed mark, or ''. */
+  function problem(e) {
+    const value = e.value.trim();
+    if (!value) return '';
+    const mark = markNumber(value), max = markNumber($('max').value);
+    if (mark === null) return 'Not a number';
+    return max && mark > max ? `Over ${max}` : '';
+  }
+
+  function drawList() {
+    list.innerHTML = '';
+    const group = $('group').value;
+    // A changed mark stays on show when another class is chosen, so nothing is saved unseen.
+    entries.filter(e => !group || e.groups.includes(group) || e.value.trim() !== e.saved).forEach((e, i) => {
+      const row = el('li');
+      const label = el('label', null, e.email);
+      label.htmlFor = 'mark' + i;
+      if (e.groups.length) label.appendChild(el('span', 'groups', e.groups.join(', ')));
+      const input = el('input', 'check-input');
+      input.id = 'mark' + i;
+      input.inputMode = 'decimal';
+      input.value = e.value;
+      e.input = input;
+      e.was = el('span', 'was');
+      input.addEventListener('input', () => { e.value = input.value; check(); });
+      input.addEventListener('focus', () => input.select());
+      row.append(label, input, e.was);
+      list.appendChild(row);
+    });
+    check();
+  }
+
+  function check() {
+    entries.forEach(e => {
+      if (!e.input || !e.input.isConnected) return;
+      const changed = e.value.trim() !== e.saved, wrong = problem(e);
+      e.input.classList.toggle('changed', changed);
+      e.input.classList.toggle('wrong', Boolean(wrong));
+      e.input.setAttribute('aria-invalid', String(Boolean(wrong)));
+      e.was.classList.toggle('bad', Boolean(wrong));
+      e.was.textContent = wrong || (changed && e.saved ? `was ${e.saved}` : '');
+    });
+    const n = changedEntries().length;
+    state(n ? `${n} mark${n === 1 ? '' : 's'} to save` : dirty() ? 'Not saved yet' : '');
+  }
+
+  function state(text, cls) {
+    saveState.textContent = text;
+    saveState.className = cls || '';
+  }
+
+  // Enter and the arrow keys move up and down the list, as in a spreadsheet.
+  list.addEventListener('keydown', e => {
+    if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    const boxes = [...list.querySelectorAll('input')];
+    const next = boxes[boxes.indexOf(e.target) + (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1)];
+    if (next) next.focus(); else if (e.key === 'Enter' && !e.shiftKey) $('save').focus();
+  });
+
+  // Pasting several lines fills the boxes below, in the order shown. A blank line is a student with no mark.
+  list.addEventListener('paste', e => {
+    const lines = (e.clipboardData.getData('text') || '').replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map(l => l.trim());
+    if (lines.length < 2 || !e.target.matches('input')) return;
+    e.preventDefault();
+    const boxes = [...list.querySelectorAll('input')];
+    const from = boxes.indexOf(e.target);
+    if (lines.length > boxes.length - from) { state(`You pasted ${lines.length} marks, but there are only ${boxes.length - from} students from here down. Nothing was filled in.`, 'bad'); return; }
+    lines.forEach((line, i) => {
+      const entry = entries.find(x => x.input === boxes[from + i]);
+      entry.value = entry.input.value = line;
+    });
+    check();
+  });
+
+  $('group').addEventListener('change', drawList);
+  $('unit').addEventListener('change', () => { fillSteps(0); check(); });
+  ['source', 'task', 'max', 'date', 'step', 'released'].forEach(id => $(id).addEventListener('input', check));
+  $('task').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('max').focus(); } });
+  $('max').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const box = list.querySelector('input'); if (box) box.focus(); } });
+  $('newTask').addEventListener('click', () => openTask(null));
+  $('close').addEventListener('click', () => { if (mayLeave()) closeEditor(); });
+
+  async function send(body, doing, done) {
+    const buttons = [...editor.querySelectorAll('.b-savebar button')];
+    buttons.forEach(b => { b.disabled = true; });
+    state(doing);
+    try {
+      view = await api(Object.assign({ course: view.course, key: open.key }, body));
+      closeEditor();
+      note(done);
+    } catch (err) {
+      state(err.message, 'bad'); // what was typed stays in the boxes
+    } finally {
+      buttons.forEach(b => { b.disabled = false; });
+    }
+  }
+
+  editor.addEventListener('submit', e => {
+    e.preventDefault();
+    const wrong = entries.find(problem);
+    if (wrong) {
+      if (!wrong.input.isConnected) { $('group').value = ''; drawList(); }
+      wrong.input.focus();
+      state(`Check the mark for ${wrong.email}.`, 'bad');
+      return;
+    }
+    const task = details();
+    const marks = changedEntries().map(x => ({ email: x.email, mark: x.value.trim() }));
+    send({ action: 'marks-save', task, marks }, 'Saving…', `Saved ${task.task.trim()}.${task.released ? ' Students can see it.' : ' Students can’t see it yet.'}`);
+  });
+
+  // Deleting asks for a second press, as the marks can't be brought back from here.
+  $('remove').addEventListener('click', () => {
+    const count = Object.keys(open.marks).length;
+    const sure = `Delete all ${count} mark${count === 1 ? '' : 's'}?`;
+    if ($('remove').textContent !== sure) { $('remove').textContent = sure; return; }
+    send({ action: 'marks-delete' }, 'Deleting…', `Deleted ${open.task}.`);
+  });
+
+  start();
+})();
