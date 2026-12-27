@@ -215,6 +215,9 @@
 
   const changeAction = (m, change) => api(Object.assign({ action: 'reflect', course: m.course, key: m.key }, change));
   const reviewDrafts = {}; // half-written reviews, so ticking an action or signing in again doesn't lose them
+  // Ticks on their way to the sheet, by action, sent one at a time so a student can tick several in a row.
+  const ticking = new Map();
+  let tickQueue = Promise.resolve();
   let showReview = params.get('action') || ''; // from the notifications page
 
   function reflectionRowFor(m) {
@@ -223,8 +226,6 @@
     const r = m.reflection;
     if (r && r.done) {
       row.appendChild(el('p', 'reflect-heading', 'My action plan'));
-      const error = el('p', 'review-error');
-      error.setAttribute('role', 'alert');
       const saved = (result, note) => {
         showMarks(result.marks);
         marksBox.querySelector('h2').after(Object.assign(el('p', 'reflect-sent', note), { role: 'status' }));
@@ -249,16 +250,15 @@
           saved(result, review.question.trim() ? 'Saved. Your question has been passed to your teacher.' : 'Saved. Your teacher can see your review.');
         }));
       });
-      row.appendChild(Reflection.planList(r.answers, async (p, tick) => {
-        const boxes = [...marksBox.querySelectorAll('.reflect-plan input')];
-        boxes.forEach(b => { b.disabled = true; });
-        try { showMarks((await changeAction(m, { tick: { what: p.what, when: p.when, done: tick.checked } })).marks); } catch (err) {
-          tick.checked = !tick.checked;
-          boxes.forEach(b => { b.disabled = false; });
-          error.textContent = err.message;
-        }
-      }));
-      row.appendChild(error);
+      const tickId = p => [m.course, m.key, p.what, p.when].join('|');
+      row.appendChild(Reflection.planList(r.answers, (p, done, box) => {
+        const who = signedInAs;
+        ticking.set(tickId(p), done);
+        const saving = tickQueue.then(() => changeAction(m, { tick: { what: p.what, when: p.when, done } })).finally(() => ticking.delete(tickId(p)));
+        // Only a page redrawn in the meantime needs drawing again; otherwise anything being typed is left alone.
+        tickQueue = saving.then(result => { if (!box.isConnected && !sheet && signedInAs === who) showMarks(result.marks); }, () => { if (!box.isConnected && !sheet && signedInAs === who) load(); });
+        return saving;
+      }, null, p => ticking.get(tickId(p))));
     } else row.appendChild(el('p', 'reflect-ask', r ? '📝 You have started your reflection on this test.' : '📝 Look back at this test with your marked paper, and plan what to do next.'));
     const button = el('button', 'btn ' + (r && r.done ? 'btn-secondary' : 'btn-primary'), r ? (r.done ? 'See or change my reflection' : 'Carry on') : 'Start my reflection');
     button.type = 'button';
@@ -297,7 +297,7 @@
     reflectBox.hidden = true;
     mineBox.classList.remove('reflecting');
   }
-  window.addEventListener('beforeunload', e => { if (sheet && sheet.dirty()) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if ((sheet && sheet.dirty()) || ticking.size) { e.preventDefault(); e.returnValue = ''; } });
 
   let signedInAs = '';
   function show(result, added) {

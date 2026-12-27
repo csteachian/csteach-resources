@@ -188,6 +188,10 @@
 .m-tasks .btn { padding: 0.3rem 0.8rem; font-size: 0.72rem; }
 .m-hidden { color: var(--muted); }
 .m-shown { color: var(--green); }
+.m-saving { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--heading); }
+.m-result { display: block; font-size: 0.72rem; color: var(--green); }
+.m-result.bad { color: var(--red); }
+.m-open:disabled { opacity: 0.6; cursor: progress; }
 .m-editor { padding: 1.3rem 1.4rem; }
 .m-editor h2 { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.25rem; margin-bottom: 1rem; }
 .m-fields { display: flex; flex-wrap: wrap; gap: 12px; }
