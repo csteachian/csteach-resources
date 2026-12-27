@@ -35,6 +35,12 @@
  *   Marks     email | course | unit | step | source | task | mark | max | date | released
  *             marks from outside the lessons (Achieve, check tests, prelims…), one row per student per
  *             task, written by courses/admin/marks.html. Students see their own once released is "yes".
+ *   Reflections email | course | unit | source | task | status | action_plan | for_teacher | chat | questions | time | answers
+ *             written by the script: each student's reflection on a check test, one row per student per
+ *             test. answers is the whole sheet, in a hidden column as students are told only
+ *             their action plan and message are read; the other columns are for reading here.
+ *   CheckTests course | unit | source | task | topics | questions | revision
+ *             what is in each check test, written by the markbook, to fill in the reflection sheet
  *
  * A step can only be finished once its main items have been opened, its YouTube videos
  * watched to 90%, and its check questions answered correctly.
@@ -62,12 +68,14 @@ const SHEETS = {
   Streaks:  ['email', 'streak', 'best', 'last_day', 'state', 'challenge', 'updated'],
   Courses:  ['course', 'title', 'emoji'],
   Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time'],
-  Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released']
+  Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released'],
+  Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'action_plan', 'for_teacher', 'chat', 'questions', 'time', 'answers'],
+  CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision']
 };
 
 // Tabs the script writes to on its own. If one is missing it is made on the spot, so a
 // new feature works before the teacher has run CSTeach → Set up sheets again.
-const SELF_MADE = ['Scores', 'Marks'];
+const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests'];
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
@@ -108,6 +116,7 @@ function setupSheets() {
     if (!sheet) sheet = book.insertSheet(name);
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(SHEETS[name]);
+      if (name === 'Reflections') sheet.hideColumns(SHEETS.Reflections.indexOf('answers') + 1); // private to the student
     } else {
       // Add any columns that a newer version of this script expects.
       const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
@@ -136,7 +145,7 @@ function onEdit(e) {
   if (!name || ['Access', 'Lessons', 'Checks', 'Quizzes', 'Settings', 'Links', 'Challenges', 'Courses', 'Admins'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity'].includes(name)) forget('students');
-  if (!name || name === 'Marks') forget('marks');
+  if (!name || ['Marks', 'Reflections', 'CheckTests'].includes(name)) forget('marks');
 }
 
 /** CSTeach → Refresh site data now: use after importing a CSV or editing a tab another way. */
@@ -151,7 +160,8 @@ function refreshSiteData() {
 /* ── Daily support email ──
  * At about 6pm (UK time) every day, everyone in the Admins tab gets an email listing the students
  * who rated a step 😟 or 😕 and haven't been asked to review it since, so nobody waits unnoticed.
- * Nothing is sent on a day when there is nobody waiting. Turn it on from the CSTeach menu.
+ * It also has the further questions students asked when reviewing their action plans, since the last email.
+ * Nothing is sent on a day when there is nobody waiting and no questions. Turn it on from the CSTeach menu.
  */
 const SUPPORT_EMAIL_HOUR = 18;
 const SITE_URL = 'https://plus.csteach.uk/'; // where the website is published
@@ -160,7 +170,7 @@ function turnOnSupportEmail() {
   turnOffSupportEmail(true);
   ScriptApp.newTrigger('sendSupportEmail').timeBased().atHour(SUPPORT_EMAIL_HOUR).everyDays(1).inTimezone(TIME_ZONE).create();
   SpreadsheetApp.getUi().alert('Daily support email is on',
-    `Every day between ${SUPPORT_EMAIL_HOUR}:00 and ${SUPPORT_EMAIL_HOUR + 1}:00 (UK time), everyone in the Admins tab gets an email listing students who rated a step 😟 or 😕 and haven't been asked to review it yet. No email is sent on days when nobody is waiting.\n\nUse "Send the support email now" to see what it looks like.`,
+    `Every day between ${SUPPORT_EMAIL_HOUR}:00 and ${SUPPORT_EMAIL_HOUR + 1}:00 (UK time), everyone in the Admins tab gets an email listing students who rated a step 😟 or 😕 and haven't been asked to review it yet, and any questions students asked about their action plans. No email is sent on days when there is nothing to tell you.\n\nUse "Send the support email now" to see what it looks like.`,
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
@@ -181,15 +191,34 @@ function sendSupportEmail(options) {
   if (!admins.length) return 0;
   const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), readOptional('Quizzes')), checks: readTab('Checks'), quizzes: readOptional('Quizzes'), progress: readTab('Progress'), activity: readTab('Activity') };
   const digest = supportDigest(adminView(data), Date.now());
-  if (!digest.steps.length && !always) return 0;
+  // Each question goes in one email: those asked since the last run (or in the last day, the first time).
+  const props = PropertiesService.getScriptProperties();
+  const now = Date.now();
+  const questions = reflectionQuestions(readReflections(), Number(props.getProperty('QUESTIONS_SENT')) || now - 86400000);
+  if (!digest.steps.length && !questions.length && !always) { props.setProperty('QUESTIONS_SENT', String(now)); return 0; }
   const names = siteNames();
   const day = Utilities.formatDate(new Date(), TIME_ZONE, 'EEE d MMM');
-  const subject = digest.students
+  const asked = questions.length ? `${questions.length} question${questions.length === 1 ? '' : 's'} from students` : '';
+  const subject = asked ? `CSTeach: ${asked}${digest.students ? `, ${digest.students} waiting for support` : ''} (${day})` : digest.students
     ? `CSTeach: ${digest.students} student${digest.students === 1 ? '' : 's'} waiting for support (${day})`
     : `CSTeach: nobody waiting for support (${day})`;
-  const mail = supportEmailBody(digest, names);
+  const mail = addQuestions(supportEmailBody(digest, names), questions, names);
   MailApp.sendEmail({ to: admins.join(','), subject: subject, body: mail.text, htmlBody: mail.html, name: 'CSTeach' });
+  props.setProperty('QUESTIONS_SENT', String(now)); // only once it has been sent, so a failed email loses nothing
   return admins.length;
+}
+
+/** Puts the questions students asked about their action plans at the top of the support email. */
+function addQuestions(mail, questions, names) {
+  if (!questions.length) return mail;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '<br>');
+  const title = 'Questions from students about their action plans';
+  const where = q => `${(names.courses[q.course] && names.courses[q.course].title) || q.course} · ${q.task}`;
+  return {
+    text: [title, ''].concat(questions.map(q => `${q.email} (${where(q)})\n  Question: ${q.question}\n${q.still ? `  Still unsure after your reply: ${q.still}\n` : ''}  Action: ${q.what}\n  What they did: ${q.did}\n`)).join('\n') + '\n' + mail.text,
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222"><h3 style="font-size:16px;margin:0 0 8px">${title}</h3>` +
+      questions.map(q => `<p style="margin:0 0 14px"><b>${esc(q.email)}</b> <span style="color:#666">(${esc(where(q))})</span><br><b>Question:</b> ${esc(q.question)}${q.still ? `<br><b>Still unsure after your reply:</b> ${esc(q.still)}` : ''}<br><b>Action:</b> ${esc(q.what)}<br><b>What they did:</b> ${esc(q.did)}</p>`).join('') + '</div><hr>' + mail.html
+  };
 }
 
 /** Course and unit names from the website's course files, and the Courses tab. Falls back to ids. */
@@ -333,7 +362,11 @@ function doGet(e) {
  *   { action: 'marks-load', token, course }                    admins: a course's students and marked tasks
  *   { action: 'marks-save', token, course, key, task, marks }  admins: saves one task's marks (saveMarks in Rules.gs)
  *   { action: 'marks-delete', token, course, key }             admins: removes a task and all its marks
- *   { action: 'notifications', token }   the student's review requests on every course
+ *   { action: 'notifications', token }   the student's review requests and check tests to reflect on, on every course
+ *   { action: 'reflect', token, course, key, answers, finish }   a student's reflection on a check test,
+ *                                                            or with tick, review or answer instead of answers, one of its actions
+ *   { action: 'reflect-reply', token, course, email, key, what, when, note, from }   admins: replies to a student's
+ *                                                            further question; from 'marks' gets marks-load's answer
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
@@ -381,6 +414,15 @@ function doPost(e) {
       }
     }
 
+    // The teacher replies to a further question a student asked when reviewing an action.
+    if (request.action === 'reflect-reply') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      const saved = saveReply(course, request);
+      if (!saved.ok) return json({ ok: false, error: saved.error });
+      const shared = sharedData();
+      return json(Object.assign({ ok: true, email: email }, request.from === 'marks' ? markbook(course, shared) : { courses: adminView(adminData(shared)) }));
+    }
+
     if (request.action === 'builder-load' || request.action === 'builder-save') {
       if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
       if (request.action === 'builder-save') {
@@ -396,23 +438,32 @@ function doPost(e) {
         const saved = changeMarks(course, request);
         if (!saved.ok) return json({ ok: false, error: saved.error });
       }
-      const shared = sharedData();
-      return json(Object.assign({ ok: true, email: email }, marksView(course, { access: shared.access, lessons: shared.lessons, marks: readMarks() })));
+      return json(Object.assign({ ok: true, email: email }, markbook(course, sharedData())));
     }
 
     if (request.action === 'mycourses') {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data), courses: myCourses(email, data), marks: studentMarks(email, shared), streak: streakFor(email, shared, mine) });
+      const marks = studentMarks(email, shared);
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks), courses: myCourses(email, data), marks: marks, streak: streakFor(email, shared, mine) });
     }
 
     // Everything the student's teacher has asked them to do (courses/notifications.html).
     if (request.action === 'notifications') {
       const shared = sharedData();
       const data = withStudent(shared, studentData(email, shared, false));
-      const list = notificationsFor(email, data);
+      const list = reflectionNotices(studentMarks(email, shared)).concat(notificationsFor(email, data));
       return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: list.filter(n => n.open).length, list: list });
+    }
+
+    // A student looks back at a check test and sets their own learning targets.
+    if (request.action === 'reflect') {
+      const saved = saveReflection(email, course, request);
+      if (!saved.ok) return json({ ok: false, error: saved.error });
+      const data = withStudent(saved.shared, studentData(email, saved.shared, false));
+      const emailed = request.finish ? emailReflection(email, course, saved.marks.find(m => m.course === course && m.key === String(request.key)), saved.shared) : undefined;
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks), marks: saved.marks, emailed: emailed });
     }
 
     if (request.action === 'streak-answer') {
@@ -431,7 +482,7 @@ function doPost(e) {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data), units: courseView(email, course, data), streak: streakFor(email, shared, mine) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared)), units: courseView(email, course, data), streak: streakFor(email, shared, mine) });
     }
 
     // Saving: one request at a time, so a step is never finished twice or half saved.
@@ -465,7 +516,7 @@ function doPost(e) {
         });
       });
       if (changed) saveStudent(mine);
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data), correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, course, data) });
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)), correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, course, data) });
     } finally {
       lock.releaseLock();
     }
@@ -480,6 +531,7 @@ function makeTab(name) {
   sheet.appendRow(SHEETS[name]);
   sheet.setFrozenRows(1);
   sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
+  if (name === 'Reflections') sheet.hideColumns(SHEETS.Reflections.indexOf('answers') + 1);
   return sheet;
 }
 
@@ -487,7 +539,7 @@ function makeTab(name) {
 function adminData(shared) {
   const book = SpreadsheetApp.getActive();
   return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], progress: readTab('Progress'), activity: readTab('Activity'),
-    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks() };
+    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), reflections: readReflections() };
 }
 
 /* ── Markbook (courses/admin/marks.html) ── */
@@ -500,6 +552,11 @@ function readMarks() {
   return readTab('Marks').map(row => (row.date instanceof Date ? Object.assign({}, row, { date: Utilities.formatDate(row.date, zone, 'yyyy-MM-dd') }) : row));
 }
 
+/** What the markbook page shows for a course, read fresh from the sheet. */
+function markbook(course, shared) {
+  return marksView(course, { access: shared.access, lessons: shared.lessons, marks: readMarks(), reflections: readReflections(), checkTests: readOptional('CheckTests') });
+}
+
 /** Saves or deletes one task's marks, touching only that task's rows in the Marks tab. */
 function changeMarks(course, request) {
   const lock = LockService.getScriptLock();
@@ -507,7 +564,7 @@ function changeMarks(course, request) {
   try {
     const shared = sharedData();
     const marks = readMarks();
-    let change;
+    let change, about = null;
     if (request.action === 'marks-delete') {
       const rows = taskRows(course, request.key, marks);
       if (!rows.length) return { ok: false, error: 'Someone renamed or removed this task since you opened it. Reload the page.' };
@@ -515,6 +572,10 @@ function changeMarks(course, request) {
     } else {
       change = saveMarks(course, request, { access: shared.access, lessons: shared.lessons, marks: marks });
       if (!change.ok) return change;
+      if (request.setup && isReflected(change.task)) {
+        about = cleanCheckTest(change.task, request.setup);
+        if (!about.ok) return about;
+      }
     }
     const sheet = SpreadsheetApp.getActive().getSheetByName('Marks') || makeTab('Marks');
     addMissingColumns('Marks');
@@ -532,6 +593,8 @@ function changeMarks(course, request) {
       sheet.getRange(first, 1, change.append.length, head.length).setValues(change.append.map(row => head.map(h => (h in row ? cell(row, h) : ''))));
     }
     change.remove.slice().reverse().forEach(i => sheet.deleteRow(i + 2)); // from the bottom, so the places above stay right
+    if (request.action === 'marks-save' && request.key && change.key !== request.key) moveReflections(course, request.key, change.task);
+    if (about) saveCheckTest(course, change.key, about.row);
     SpreadsheetApp.flush();
     forget('marks'); // students see the change on their next click
     return { ok: true };
@@ -540,27 +603,141 @@ function changeMarks(course, request) {
   }
 }
 
-/**
- * One student's released marks, for My courses. On a cache miss the Marks tab is read once and
- * every student in Access gets a saved copy of their own. null means they couldn't be read, so
- * a problem here never stops the courses loading.
- */
-function studentMarks(email, shared) {
+/** The Reflections tab: each student's reflection on each check test (none until the first one is saved). */
+function readReflections() {
+  return readOptional('Reflections');
+}
+
+/** Saves what is in a check test, over its last description. A blank one isn't added. */
+function saveCheckTest(course, key, row) {
+  const index = taskRows(course, key, readOptional('CheckTests')).pop();
+  if (index === undefined && !row.topics && !row.questions && !row.revision) return;
+  putRow('CheckTests', index === undefined ? -1 : index, row);
+}
+
+/** Emails a student a copy of the reflection they have just finished. The reflection is already saved, so a problem here only means no email: returns whether it was sent. */
+function emailReflection(email, course, mark, shared) {
   try {
-    if (!shared.access.some(row => norm(row.email) === email)) return [];
+    const name = courseNameMap(shared.courses)[course];
+    const mail = reflectionEmail(mark, (name && name.title) || course.charAt(0).toUpperCase() + course.slice(1), SITE_URL + 'courses/my.html');
+    MailApp.sendEmail({ to: email, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: 'CSTeach' });
+    return true;
+  } catch (err) {
+    console.error(err);
+    return false;
+  }
+}
+
+/** Puts one row in a tab, in place of the row at index (counted from 0 below the header) or at the end. */
+function putRow(name, index, row) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(name) || makeTab(name);
+  addMissingColumns(name);
+  const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+  const at = index >= 0 ? index + 2 : sheet.getLastRow() + 1;
+  if (at > sheet.getMaxRows()) sheet.insertRowAfter(sheet.getMaxRows());
+  const before = index >= 0 ? sheet.getRange(at, 1, 1, head.length).getValues()[0] : []; // columns the teacher has added keep what is in them
+  // The ' keeps what people type as text, so nothing they write can become a formula or a date.
+  sheet.getRange(at, 1, 1, head.length).setValues([head.map((h, i) => (h in row ? (typeof row[h] === 'string' && row[h] ? "'" + row[h] : row[h]) : (before[i] == null ? '' : before[i])))]);
+}
+
+/** When a teacher renames a task or moves it to another unit, its description and students' reflections go with it. */
+function moveReflections(course, oldKey, task) {
+  ['CheckTests', 'Reflections'].forEach(name => {
+    const places = taskRows(course, oldKey, readOptional(name));
+    if (!places.length) return;
+    const sheet = SpreadsheetApp.getActive().getSheetByName(name);
+    const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+    places.forEach(i => ['unit', 'source', 'task'].forEach(col => {
+      if (head.includes(col)) sheet.getRange(i + 2, head.indexOf(col) + 1).setValue(task[col] ? "'" + task[col] : '');
+    }));
+  });
+}
+
+/** Saves a student's reflection on a check test over their last one, and returns their marks with it in. */
+function saveReflection(email, course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const shared = sharedData();
     const gen = generation('marks');
-    const key = who => 'marks1:' + gen + ':' + who;
-    let mine = getBig(key(email));
-    if (!mine) {
-      const packs = {};
-      shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = []; });
-      readMarks().forEach(row => { if (isReleased(row) && packs[norm(row.email)]) packs[norm(row.email)].push(pick(row, SHEETS.Marks)); });
-      const entries = {};
-      Object.keys(packs).forEach(who => addBig(entries, key(who), packs[who]));
-      putAll(entries, STUDENT_SECONDS);
-      mine = packs[email];
-    }
-    return myMarks(email, { access: shared.access, marks: mine });
+    const mine = studentMarkRows(email, shared, true);
+    const made = reflectionRow(email, course, request, marksOf(email, shared, mine));
+    if (!made.ok) return made;
+    const row = Object.assign({ time: new Date() }, made.row);
+    const same = r => norm(r.email) === email && norm(r.course) === row.course && taskKey(r) === taskKey(row);
+    const rows = readReflections();
+    let index = -1;
+    rows.forEach((r, i) => { if (same(r)) index = i; });
+    putRow('Reflections', index, row);
+    SpreadsheetApp.flush();
+    mine.reflections = mine.reflections.filter(r => !same(r)).concat(pick(row, SHEETS.Reflections));
+    const entries = {};
+    addBig(entries, markCopyKey(gen, email), mine);
+    putAll(entries, STUDENT_SECONDS);
+    return { ok: true, shared: shared, marks: marksOf(email, shared, mine) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Adds a teacher's reply to a student's row in Reflections. */
+function saveReply(course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const made = reflectionReply(course, request, readReflections());
+    if (!made.ok) return made;
+    putRow('Reflections', made.index, made.row);
+    SpreadsheetApp.flush();
+    forget('marks'); // the student sees the reply on their next click
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+const marksOf = (email, shared, mine) => myMarks(email, { access: shared.access, marks: mine.marks, reflections: mine.reflections, checkTests: mine.checkTests });
+
+const markCopyKey = (gen, who) => 'marks3:' + gen + ':' + who;
+
+/**
+ * One student's released rows in Marks and their rows in Reflections. On a cache miss both tabs are
+ * read once and every student in Access gets a saved copy of their own. That rebuild holds the lock,
+ * so a reflection can't be saved between reading the sheet and saving the copies.
+ */
+function studentMarkRows(email, shared, haveLock) {
+  const gen = generation('marks');
+  const saved = getBig(markCopyKey(gen, email));
+  if (saved) return saved;
+  if (!shared.access.some(row => norm(row.email) === email)) return { marks: [], reflections: [], checkTests: [] };
+  const lock = haveLock ? null : LockService.getScriptLock();
+  if (lock) lock.waitLock(30000);
+  try {
+    const again = getBig(markCopyKey(gen, email)); // another request may have just rebuilt the copies
+    if (again) return again;
+    const packs = {};
+    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { marks: [], reflections: [], checkTests: [] }; });
+    readMarks().forEach(row => { if (isReleased(row) && packs[norm(row.email)]) packs[norm(row.email)].marks.push(pick(row, SHEETS.Marks)); });
+    readReflections().forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].reflections.push(pick(row, SHEETS.Reflections)); });
+    const tests = readOptional('CheckTests').map(row => pick(row, SHEETS.CheckTests));
+    Object.keys(packs).forEach(who => { packs[who].checkTests = tests.filter(t => packs[who].marks.some(m => norm(m.course) === norm(t.course) && taskKey(m) === taskKey(t))); });
+    const entries = {};
+    Object.keys(packs).forEach(who => addBig(entries, markCopyKey(gen, who), packs[who]));
+    putAll(entries, STUDENT_SECONDS);
+    return packs[email];
+  } finally {
+    if (lock) lock.releaseLock();
+  }
+}
+
+/**
+ * One student's released marks, for My courses. null means they couldn't be read, so a problem here
+ * never stops the courses loading.
+ */
+function studentMarks(email, shared, haveLock) {
+  try {
+    const mine = studentMarkRows(email, shared, haveLock);
+    return marksOf(email, shared, mine);
   } catch (err) {
     console.error(err);
     return null;

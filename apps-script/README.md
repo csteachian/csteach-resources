@@ -32,6 +32,8 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
+| **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
+| **CheckTests** | `course`, `unit`, `source`, `task`, `topics`, `questions`, `revision` | What was in each check test, filled in from the markbook. Made automatically. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
 For National 5 (course `n5`) they are `cs`, `wdd`, `sdd`, `dbdd`, `assignment` and `revision`.
@@ -189,7 +191,8 @@ you to allow the script to send email and run on a timer; say yes. From then on,
 6pm and 7pm (UK time; Google picks the minute), everyone in the **Admins** tab gets an email
 listing the students who rated a step 😟 or 😕 and haven't been asked to review it yet, grouped by
 step with how long ago they rated it, and a button to the dashboard. A student who reviewed a step
-but still rated it low counts as waiting again. On a day when nobody is waiting, no email is sent.
+but still rated it low counts as waiting again. Any further questions students asked when reviewing their
+action plans since the last email are at the top. On a day with neither, no email is sent.
 **Send the support email now** sends one straight away (even if nobody is waiting) so you can see
 it, and **Daily support email: turn off** stops it. Course and unit names come from the website;
 if it can't be reached the email uses the ids.
@@ -226,6 +229,63 @@ outside the lessons, such as Achieve homework, check tests and prelims.
 
 You can edit the **Marks** tab by hand too; `released` is *yes* or *no*. The script leaves alone any row whose
 mark isn't a number.
+
+### Reflections after a check test
+
+When you show students their marks for a task from *Check test*, each student with a mark is asked to fill in
+a reflection sheet, with their marked paper in front of them. It is under their mark on *My courses*, and in
+their **Notifications** until they finish it.
+
+1. **Prediction and mark:** their mark is filled in, and the page works out the difference.
+2. **How I prepared:** when they started, what they did, what helped and what they will change.
+3. **Confidence by sub-topic:** red, amber or green, before the test and now.
+4. **Why did I lose each mark?** Each question with the marks lost, the cause (knowledge, slip, vague, question
+   or other) and what they should have written. The totals are added up for them.
+5. **Action plan and re-test:** up to three actions with a resource and a date. Afterwards they tick actions
+   off on *My courses*.
+6. **For my teacher:** what would help most, and whether they would like a chat.
+
+Unfinished work is saved once a minute and when they press *Save and close*. To finish, they need a
+prediction, when they started revising, a rating for every sub-topic, a cause for each mark lost they have
+filled in, and at least one action with a date. The other boxes can be left empty.
+
+**Describing the test.** Open the check test in the markbook and press *Reflection sheet for this test*. Each
+box takes one entry per line, and all are optional:
+
+| Box | Example | Without it |
+| --- | --- | --- |
+| Sub-topics | `SQL \| 7 \| GROUP BY, ORDER BY` (name, marks, examples) | Section 3 is left out |
+| Questions | `1a \| SQL` (number, and one of the sub-topics) | Students type the question numbers |
+| Ways to revise | `practised writing SQL by hand` | A general list is used |
+
+**Reviewing actions.** On an action's date (UK time), it appears in the student's **Notifications**, and under the
+test's mark on *My courses* they are shown the action and asked *What have I done to meet this?* and *Do I have
+any further questions?* It stays there until they answer. If they change an action or its date, they are asked
+about it again on the new date. Their answers appear under the action in the markbook and on the dashboard. The
+number of questions still to answer is beside *8 of 11 reflected*, students with one come first in the list, and
+new questions are at the top of the daily support email (when it is on; see above).
+
+**Replying to questions.** This works like asking for a confidence review. Press *Reply…* beside the question in
+the markbook, or under *Action plan questions* at the top of the dashboard, and answer it or say what you did
+together. The reply appears in the student's **Notifications** and on *My courses*, where they write a sentence
+about what helped and rate how confident they feel now. If they choose 😟 or 😕, the question comes back to you
+to reply again. The replies are kept with the reflection, in the `answers` column.
+
+**The student's copy.** Pressing *Finish* emails the student a copy of the whole sheet, from the Google account
+that owns the script. *Save changes* on a finished sheet sends a new copy; ticking off an action doesn't. Google
+limits how many emails a script can send in a day (see <https://developers.google.com/apps-script/guides/services/quotas>).
+If one can't be sent, the reflection is still saved and the student is told.
+
+**Reading them.** In the markbook, under the test's name, you see how many students have finished (*📝 8 of 11
+reflected*). Press it for each student's action plan, re-test, reviews and section 6. Students with a question to
+answer, then those who asked for a chat, come first. The same is under the test's mark on the dashboard. Sections 1 to 4 are private to the student: the
+script never sends them to the teacher pages, and students are told so. They are stored in the sheet, in the
+`answers` column of **Reflections**, which starts hidden. Anyone who can open the sheet could unhide it.
+
+- Only *Check test* tasks ask for a reflection, and only while they are shown to students. This includes
+  check tests you showed students before this was added.
+- Each student has one row per test in **Reflections**, updated when they save. The test's description is in
+  **CheckTests**. Both follow a task if you rename it in the markbook, and stay in the sheet if you delete it.
 
 ### Progress reports
 

@@ -226,6 +226,7 @@
       `${selected.students.length} student${selected.students.length === 1 ? '' : 's'} registered · ${pct(done, total)}% of all steps done` +
       (students.length !== selected.students.length ? ` · showing ${students.length}` : '');
 
+    renderQuestions(students);
     renderSupport(students);
     renderReviews(students);
     table.innerHTML = '';
@@ -383,6 +384,10 @@
         const line = el('div', 'linked-line', `📋 ${m.source ? m.source + ' · ' : ''}${m.task}: ${m.mark}/${m.max} (${m.percent}%)`);
         line.appendChild(el('span', 'muted', `${ratedWhen(m.date) ? ', ' + ratedWhen(m.date) : ''}${m.released ? '' : ' · not shown to student'}`));
         box.appendChild(line);
+        if (m.reflection) {
+          if (m.reflection.done) box.appendChild(Reflection.summary(m.reflection));
+          else box.appendChild(el('div', 'muted', 'Reflection started, not finished'));
+        } else if (m.reflection === null && m.released) box.appendChild(el('div', 'muted', 'No reflection yet'));
       });
       item.appendChild(box);
     }
@@ -528,6 +533,47 @@
     return form;
   }
 
+  // Further questions students asked when reviewing their action plans: those waiting for a reply first,
+  // then those replied to and waiting for the student to say if it helped.
+  function renderQuestions(students) {
+    const box = document.getElementById('questionBox');
+    const list = [];
+    students.forEach(s => s.marks.filter(m => m.reflection).forEach(m => ['teacher', 'student'].forEach(who =>
+      questionsFor(who, m.reflection).forEach(r => list.push({ email: s.email, m, r, waiting: who === 'teacher' })))));
+    box.hidden = !list.length;
+    if (!list.length) return;
+    list.sort((a, b) => (b.waiting - a.waiting) || a.r.time.localeCompare(b.r.time));
+    const waiting = list.filter(q => q.waiting).length, replied = list.length - waiting;
+    document.getElementById('questionSummary').textContent = waiting
+      ? `❓ Action plan questions: ${waiting} waiting for a reply${replied ? ` (${replied} more replied to)` : ''}`
+      : `✅ Action plan questions: ${replied} replied to, waiting for the student${replied === 1 ? '' : 's'}`;
+    const holder = document.getElementById('questionList');
+    holder.innerHTML = '';
+    list.forEach(({ email, m, r, waiting }) => {
+      const item = el('div', 'question-row' + (waiting ? '' : ' addressed'));
+      const course = selected.course, key = taskKey(m);
+      item.append(el('p', 'support-step', email), el('p', 'muted', `${m.task} · ${r.what}`), Reflection.reviewed(r));
+      if (waiting) item.appendChild(Reflection.replyBox([course, email, key, r.what, r.when].join('|'), email, async note => {
+        const result = await sendReply({ course, email, key, what: r.what, when: r.when, note });
+        courses = result.courses;
+        selected = courses.find(c => c.course === selected.course) || selected;
+        renderCourses();
+        renderTable(); // keeps the search and the group
+      }));
+      holder.appendChild(item);
+    });
+  }
+
+  async function sendReply(reply) {
+    if (demo) {
+      const made = reflectionReply(reply.course, reply, demoState.reflections);
+      if (!made.ok) throw new Error(made.error);
+      demoState.reflections[made.index] = made.row;
+      return { ok: true, courses: adminView(demoState) };
+    }
+    return post(Object.assign({ action: 'reflect-reply' }, reply));
+  }
+
   async function askForReviews(requests, note) {
     if (demo) {
       const made = reviewRequestRows(requests, note, demoState);
@@ -536,10 +582,14 @@
       made.rows.forEach(row => demoState.activity.push(Object.assign({ time: now }, row)));
       return { ok: true, courses: adminView(demoState) };
     }
+    return post({ action: 'review-request', requests, note });
+  }
+
+  async function post(body) {
     const response = await fetch(config.scriptUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'review-request', token: getToken(), requests, note })
+      body: JSON.stringify(Object.assign({ token: getToken() }, body))
     });
     const result = await response.json();
     keepSession(result);
