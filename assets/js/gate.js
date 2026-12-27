@@ -1,0 +1,62 @@
+// Only registered people can use this site. Load this first in the <head> of every page.
+//
+// Registered means the signed-in Google account is in the Access tab (students) or the Admins
+// tab (teachers) of the course sheet. The sheet is asked on sign-in.html, and the answer is
+// remembered in this browser, so other pages open without waiting for it. Anyone else is sent
+// to sign-in.html, which links to www.csteach.uk.
+//
+// This hides the pages; it can't lock the files, because GitHub Pages gives every file to
+// anyone who has its exact address. Students' own data is locked: the course sheet checks
+// every request itself. See "What is and isn't locked" in apps-script/README.md.
+(function () {
+  const REGISTERED_KEY = 'csteach-registered'; // { email, at }: who the sheet said is registered, and when
+  const root = new URL('../../', document.currentScript.src).href;
+  // On your own computer (python -m http.server) Google sign-in isn't set up, so nothing is hidden.
+  const off = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+
+  /** The email in a saved sign-in that hasn't run out, or ''. */
+  function emailIn(key) {
+    try {
+      const part = localStorage.getItem(key).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(decodeURIComponent(escape(atob(part))));
+      return payload.exp * 1000 > Date.now() + 60000 ? String(payload.email || '').toLowerCase() : '';
+    } catch (err) { return ''; }
+  }
+  const signedInEmail = () => emailIn('csteach-session') || emailIn('csteach-id-token');
+
+  function saved() {
+    try { return JSON.parse(localStorage.getItem(REGISTERED_KEY)) || {}; } catch (err) { return {}; }
+  }
+
+  const gate = window.csteachGate = {
+    off,
+    /** True if the person signed in now is known to be registered. */
+    open() {
+      const email = signedInEmail();
+      return off || Boolean(email && saved().email === email);
+    },
+    /** How long ago the sheet last said so, in milliseconds. */
+    age() { return Date.now() - (Number(saved().at) || 0); },
+    remember(email) { localStorage.setItem(REGISTERED_KEY, JSON.stringify({ email: String(email).toLowerCase(), at: Date.now() })); },
+    forget() { localStorage.removeItem(REGISTERED_KEY); },
+    /** Go to the sign-in page, and come back here afterwards. signedOut stops Google signing straight back in. */
+    leave(signedOut) {
+      if (off) return;
+      document.documentElement.style.visibility = 'hidden';
+      const here = location.pathname + location.search + location.hash;
+      location.replace(`${root}sign-in.html?${signedOut ? 'out=1&' : ''}next=${encodeURIComponent(here)}`);
+    }
+  };
+
+  if (!document.documentElement.hasAttribute('data-sign-in-page') && !gate.open()) gate.leave();
+
+  // A sign-in can run out while a page is open. The page then shows its own sign-in box, and
+  // that box's demo, which shows real lessons, is only for registered people too.
+  document.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('#demoButton') && !gate.open()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      gate.leave();
+    }
+  }, true);
+})();

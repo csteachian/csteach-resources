@@ -460,6 +460,25 @@ Limits to know about:
 - If the Activity tab ever gets very large (well over 100,000 rows), copy old rows to
   another spreadsheet, or use one spreadsheet and script per year group.
 
+## Registered people only
+
+Every page on the site needs a sign-in. A person is **registered** if their Google email is in the
+**Access** tab with a course, or in the **Admins** tab. Anyone else is sent to `sign-in.html`, which has
+the Google button and a link to <https://www.csteach.uk/>. Someone who signs in but isn't registered is told
+so, and can use a course code there, which registers them. After signing in, people go on to the page they
+were opening. *Try the demo* and `?demo` pages also need a registered sign-in.
+
+- **To register someone**, add them to **Access** or **Admins**, or give them a course code.
+- **To remove someone**, delete all their rows in those tabs. The site checks again once an hour, when they
+  open a page, so they lose the pages within about an hour of using it. The script refuses them course data straight away.
+- The answer is kept in the browser with the sign-in, so pages open without waiting for the sheet.
+- Pages on your own computer (`localhost`) aren't limited, because Google sign-in isn't set up there.
+
+It works with an older copy of the script, but the check is quicker once `Code.gs` and `Rules.gs` are up to date.
+
+**New pages** need `<script src="…/assets/js/gate.js"></script>` in the `<head>`, before the title.
+`node apps-script/test.js` fails if a page doesn't have it.
+
 ## Staying signed in
 
 A Google sign-in only lasts an hour. So the first time the script sees one, it sends the
@@ -476,13 +495,19 @@ moment isn't lost: it is kept in the tab and saved once the student signs in aga
 
 ## What is and isn't locked
 
+- The limit to registered people hides the site's pages. GitHub Pages can't check who is asking for a file,
+  so someone who knows a file's exact address (such as `courses/data/higher.json`), or who looks in this public
+  repository, can still read the notes, questions and lesson links. Someone who knows how to use a browser's
+  developer tools can also get past the sign-in page.
+- Student names, progress and marks are really locked: they are only in the Google Sheet, and the script checks
+  the sign-in on every request.
 - The lesson list and links in the **Lessons** sheet are only sent to signed-in students,
   and links for steps they haven't reached are never sent.
-- The public course overview (`courses/course.html`) still lists every link from
+- The course overview (`courses/course.html`) shows every registered person every link from
   `courses/data/higher.json`. If students shouldn't see lessons early, remove the links
   from that file or stop linking to the overview.
-- Google Slides, notes pages and practice pages are still reachable by anyone who has their
-  address, as they are today. Locking is about the order students work in, not secrecy.
+- Google Slides, videos and pages on other sites (such as the SQL Simulator) are still reachable by
+  anyone who has their address. Locking is about the order students work in, not secrecy.
 
 ## Making the lessons CSV again
 

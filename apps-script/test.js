@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
@@ -565,6 +565,23 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.strictEqual(cleanQuizzes('c', quizzes, [row]).quizzes.length, 3);
   assert.ok(!cleanQuizzes('c', [{ quiz: 'My quiz', question: 'q', answer: '' }], [row]).ok);
   assert.strictEqual(cleanQuizzes('c', [{ quiz: 'Old name', question: 'q', answer: '' }], [row]).quizzes.length, 1, 'questions of a renamed quiz are kept');
+}
+
+// Only people in Access (with a course) or Admins may use the site, and every page loads the gate.
+{
+  const admins = [{ email: 'Head@school.org' }, { email: '' }];
+  assert.ok(isRegistered('amy@school.org', data.access, admins));
+  assert.ok(isRegistered('head@school.org', data.access, admins), 'a teacher who is only in Admins');
+  assert.ok(!isRegistered('nobody@school.org', data.access, admins));
+  assert.ok(!isRegistered('new@school.org', [{ email: 'new@school.org', course: '' }], admins), 'a row with no course');
+  assert.ok(!isRegistered('', [{ email: '', course: 'higher' }], admins), 'blank rows let nobody in');
+
+  const fs = require('fs');
+  const root = path.join(__dirname, '..');
+  const pages = fs.readdirSync(root, { recursive: true }).map(String)
+    .filter(f => f.endsWith('.html') && !/^(\.git|node_modules)|courses.notes./.test(f));
+  assert.ok(pages.length > 10);
+  pages.forEach(f => assert.match(fs.readFileSync(path.join(root, f), 'utf8'), /<script src="[./]*assets\/js\/gate\.js"><\/script>[\s\S]*<\/head>/, f + ' needs gate.js in its <head>'));
 }
 
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));

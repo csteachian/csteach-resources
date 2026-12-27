@@ -93,7 +93,7 @@ async function savePracticeScore(result) {
     const answer = await response.json();
     keepSession(answer);
     if (answer.ok) scoreNote(`✓ Score saved: ${result.score} / ${result.max}`);
-    else if (/sign in/i.test(answer.error || '')) { forgetSignIn(); scoreNote('Your sign-in has run out. Sign in again to save your scores.', SITE_ROOT + 'courses/my.html', 'Sign in'); }
+    else if (/sign in/i.test(answer.error || '')) { forgetSignIn(true); scoreNote('Your sign-in has run out. Sign in again to save your scores.', SITE_ROOT + 'courses/my.html', 'Sign in'); }
     else if (/unknown action/i.test(answer.error || '')) scoreNote('Score not saved: the course sheet needs updating. Please tell your teacher.');
     else scoreNote('Score not saved: ' + (answer.error || 'something went wrong.'));
   } catch (err) {
@@ -197,10 +197,69 @@ function notificationCount(email) {
   } catch (err) { return 0; }
 }
 
-function forgetSignIn() {
+/** Signs out in this browser and goes to the sign-in page, or stays on this page if stay is true. */
+function forgetSignIn(stay) {
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(NOTIFY_KEY);
   localStorage.removeItem(GOOGLE_TOKEN_KEY);
+  if (!window.csteachGate) return;
+  window.csteachGate.forget();
+  if (!stay) window.csteachGate.leave(true);
+}
+
+/* ── Registered people only (see gate.js) ── */
+
+/** One request to the course sheet as the signed-in person. Throws a message to show if it says no. */
+async function askSheet(config, body) {
+  let result;
+  try {
+    const response = await fetch(config.scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // a "simple" request, so no CORS preflight
+      body: JSON.stringify(Object.assign({ token: currentToken() }, body))
+    });
+    result = await response.json();
+  } catch (err) {
+    throw new Error('The course sheet did not answer. Check your internet connection and try again.');
+  }
+  keepSession(result);
+  if (!result.ok) throw new Error(result.error || 'Something went wrong.');
+  return result;
+}
+
+/** Asks the course sheet whether the signed-in person is registered: { email, registered }. */
+async function checkRegistration(config) {
+  try {
+    const result = await askSheet(config, { action: 'registered' });
+    return { email: result.email, registered: result.registered };
+  } catch (err) {
+    if (!/unknown action/i.test(err.message)) throw err;
+  }
+  // The course sheet's script is older than this page: work it out from the student's courses.
+  const mine = await askSheet(config, { action: 'mycourses' });
+  return { email: mine.email, registered: mine.courses.length > 0 || mine.admin === true };
+}
+
+// Now and then, check in the background that this person is still registered, so someone taken
+// out of the sheet loses the site too. No answer changes nothing.
+const RECHECK_MS = 60 * 60 * 1000;
+async function recheckRegistration() {
+  const gate = window.csteachGate;
+  if (!gate || gate.off || !gate.open() || gate.age() < RECHECK_MS) return;
+  try {
+    const result = await checkRegistration(await loadJSON(SITE_ROOT + 'courses/data/vle-config.json'));
+    if (result.registered) gate.remember(result.email);
+    else { gate.forget(); gate.leave(); }
+  } catch (err) { /* try again on the next page */ }
+}
+
+if (window.csteachGate) {
+  recheckRegistration();
+} else {
+  // A page without gate.js in its <head> still gets it, just a moment later.
+  const script = document.createElement('script');
+  script.src = SITE_ROOT + 'assets/js/gate.js';
+  document.head.appendChild(script);
 }
 
 /* ── "Not signed in" banner on the practice pages ──
