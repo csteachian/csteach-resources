@@ -17,9 +17,11 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | Sheet | Columns | What it does |
 | --- | --- | --- |
 | **Access** | `email`, `course`, `units`, `groups` | One row per student and course. `units` is a list of unit ids, e.g. `cs, sdd`, or `all`. `groups` is optional, e.g. `Set B, needs support`. |
-| **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students`, `focus` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). `focus` names what the step is about (only the first one in a step is used); the course builder fills it in. |
+| **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students`, `focus`, `backup_link` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). `focus` names what the step is about (only the first one in a step is used); the course builder fills it in. `backup_link` is for schools without Edpuzzle (below). |
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
+| **Quizzes** | `course`, `quiz`, `question`, `options`, `answer`, `feedback` | Questions for quizzes done on the site, one row each (below). |
+| **Settings** | `setting`, `value`, `about` | `edpuzzle` is `yes` or `no`: whether this school uses Edpuzzle (below). |
 | **Links** | `course`, `unit`, `step`, `level`, `to_course`, `to_unit`, `to_step`, `title`, `link`, `students` | Optional links from a step to an easier or harder lesson in another course (below). The course builder fills it in, and makes the tab the first time you save a link. |
 | **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
@@ -27,8 +29,8 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Streaks** | `email`, `streak`, `best`, `last_day`, `state`, `challenge`, `updated` | Written by the script: each student's daily streak. |
 | **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
-| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
-| **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page (below). Made automatically the first time a score is saved. |
+| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
+| **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
@@ -36,6 +38,58 @@ For Advanced Higher (course `ah`) they are `home`, `analysis`, `sdd`, `dbdd`, `w
 `type` is one of `slides`, `video`, `notes`, `quiz`, `practice`, `sheet`, `task` or `link`;
 slides, YouTube and Edpuzzle links (see below) open in the viewer on the page. A `task` can have no link: its
 title is the instruction, e.g. *Write −1000 as a 16-bit two's complement number*.
+
+### Quizzes on the site
+
+A `quiz` item in Lessons with questions in **Quizzes** is done on the site, in the same pop-up as slides,
+and needs no link (if it has one, it isn't used). The easiest way to write one is in the course builder:
+choose *Quiz* as the type and open *Questions*. A whole quiz can be typed or pasted as text:
+
+```
+What is 101 in binary as a decimal number?
+- 3
+* 5
+- 6
+> Add up the place values: 4 + 0 + 1.
+
+Which of these are logic gates?
+* AND
+* OR
+- PLUS
+
+What does RAM stand for?
+= random access memory | random-access memory
+```
+
+Leave a blank line between questions. `*` is a right choice (more than one means *tick all that apply*),
+`-` a wrong one, `=` a typed answer with `|` between the answers you accept, and `>` a hint shown when a
+student gets it wrong. Typed answers ignore case, spaces and a full stop at the end.
+
+In the sheet, `quiz` is the quiz item's title, `options` has one choice per line in the cell (Alt+Enter) or
+`|` between them, and `answer` is the right choice or choices, or the accepted typed answers when `options`
+is blank. If you type answers in the sheet yourself, put `'` in front of any that start with 0 or `=`
+(`'00000101`), or Sheets will change them. The builder does this for you.
+
+The script marks the quiz, so answers never reach the browser. Students see which questions they got right,
+the hints, and their score, and can try again; it doesn't show the right answers. A main quiz has to be
+done once to finish the step, whatever the score. Every try is a row in **Scores**, with the wrong
+answers in `detail`, and the dashboard shows each student's best and latest.
+
+### Schools without Edpuzzle
+
+Give an Edpuzzle item a second link in `backup_link` (the box under it in the course builder), such as the
+same video on YouTube. Which one students get depends on one setting for the whole sheet: *This school uses
+Edpuzzle* at the top of the course builder, or `edpuzzle` in the **Settings** tab.
+
+| `edpuzzle` | Edpuzzle item with a backup link | Edpuzzle item without one |
+| --- | --- | --- |
+| `yes` (or missing) | the Edpuzzle link | the Edpuzzle link |
+| `no` | the backup link | hidden from students |
+
+A quiz with its own questions works the same either way. A YouTube backup counts as a video, so
+students must watch 90% of it. To set up another school, make a copy of the sheet, delete the student rows
+(every tab except Lessons, Checks, Quizzes, Links, Challenges, Courses and Settings), set `edpuzzle` to `no`, and
+follow the setup steps for that copy. It needs its own web app and its own copy of the site.
 
 ### Edpuzzle quizzes and lessons
 
@@ -58,6 +112,7 @@ The **I've finished this step** button stays greyed out, and the script refuses 
 
 - every main item with a link in the step has been **opened** (support and extension extras don't count);
 - every YouTube video in the step has been **watched to 90%**, counted in seconds actually played, so skipping ahead doesn't count;
+- every main **quiz** on the site has been done at least once;
 - every **check question** for the step has been answered correctly.
 
 Answers are checked by the script and never sent to the browser. Case, spaces and a full stop at the

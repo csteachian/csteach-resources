@@ -3,9 +3,13 @@
  *
  * The sheet has these tabs (Extensions → Apps Script → run setupSheets once to create them):
  *   Access    email | course | units | groups         which units each student may open
- *   Lessons   course | unit | step | section | type | title | link | kind | students | focus
+ *   Lessons   course | unit | step | section | type | title | link | kind | students | focus | backup_link
  *             kind is blank for the main lessons, or "support" / "extension" for extras;
  *             students is blank for everyone, or emails and/or group names (comma-separated)
+ *             backup_link is used instead of an Edpuzzle link when Settings says edpuzzle is no
+ *   Quizzes   course | quiz | question | options | answer | feedback
+ *             questions for quizzes done on the site; quiz is the title of a quiz item in Lessons
+ *   Settings  setting | value | about   edpuzzle: yes or no, whether this school uses Edpuzzle
  *   Progress  email | course | unit | step | completed   one row per finished step
  *   Checks    course | unit | step | question | answer | students
  *             optional exit-ticket questions; "|" separates accepted answers
@@ -23,11 +27,11 @@
  *             only asked about steps they have finished.
  *   Streaks   email | streak | best | last_day | state | challenge | updated   written by the script
  *   Activity  email | course | unit | step | item | event | detail | time
- *             written by the script: opened, watched (90% of a video), answered, attempt (wrong answer),
+ *             written by the script: opened, watched (90% of a video), quiz (with the score), answered, attempt (wrong answer),
  *             and link-opened, link-answered, link-attempt, link-score for lessons linked from a step
  *   Scores    email | course | unit | step | item | resource | score | max | percent | detail | time
  *             written by the script: one row for each finished attempt at a practice page
- *             (two's complement, floating point, pseudocode → Python) opened from the lessons page
+ *             (two's complement, floating point, pseudocode → Python) opened from the lessons page, or a quiz
  *   Marks     email | course | unit | step | source | task | mark | max | date | released
  *             marks from outside the lessons (Achieve, check tests, prelims…), one row per student per
  *             task, written by courses/admin/marks.html. Students see their own once released is "yes".
@@ -44,10 +48,12 @@
 
 const SHEETS = {
   Access:   ['email', 'course', 'units', 'groups'],
-  Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students', 'focus'],
+  Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students', 'focus', 'backup_link'],
   Progress: ['email', 'course', 'unit', 'step', 'completed'],
   Checks:   ['course', 'unit', 'step', 'question', 'answer', 'students'],
   Links:    ['course', 'unit', 'step', 'level', 'to_course', 'to_unit', 'to_step', 'title', 'link', 'students'],
+  Quizzes:  ['course', 'quiz', 'question', 'options', 'answer', 'feedback'],
+  Settings: ['setting', 'value', 'about'],
   Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time'],
   Badges:   ['email', 'course', 'unit', 'earned'],
   Admins:   ['email', 'name'],
@@ -63,6 +69,9 @@ const SHEETS = {
 // new feature works before the teacher has run CSTeach → Set up sheets again.
 const SELF_MADE = ['Scores', 'Marks'];
 
+// Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
+const TEXT_COLUMNS = { Checks: ['question', 'answer'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
+
 // A streak day starts at 8am UK time, so students can catch their streak before school.
 const DAY_START_HOUR = 8;
 
@@ -70,6 +79,8 @@ const DAY_START_HOUR = 8;
 // browser its own signed session token, which keeps a student signed in for this many days.
 const SESSION_DAYS = 7;
 const TIME_ZONE = 'Europe/London';
+
+const EDPUZZLE_ABOUT = 'yes or no. With no, items with an Edpuzzle link use their backup_link in Lessons instead.';
 
 /* ── Sheet menu and setup ── */
 
@@ -106,6 +117,8 @@ function setupSheets() {
     sheet.setFrozenRows(1);
     sheet.getRange(1, 1, 1, sheet.getLastColumn()).setFontWeight('bold');
   });
+  const settings = book.getSheetByName('Settings');
+  if (!readTab('Settings').some(r => norm(r.setting) === 'edpuzzle')) settings.appendRow(['edpuzzle', 'yes', EDPUZZLE_ABOUT]);
   // The person setting up the sheet becomes the first administrator.
   const admins = book.getSheetByName('Admins');
   const me = Session.getEffectiveUser().getEmail();
@@ -119,7 +132,7 @@ function setupSheets() {
  */
 function onEdit(e) {
   const name = e && e.range ? e.range.getSheet().getName() : '';
-  if (!name || ['Access', 'Lessons', 'Checks', 'Links', 'Challenges', 'Courses', 'Admins'].includes(name)) forget('static');
+  if (!name || ['Access', 'Lessons', 'Checks', 'Quizzes', 'Settings', 'Links', 'Challenges', 'Courses', 'Admins'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity'].includes(name)) forget('students');
   if (!name || name === 'Marks') forget('marks');
@@ -165,7 +178,7 @@ function sendSupportEmail(options) {
   const always = Boolean(options && options.always);
   const admins = readTab('Admins').map(r => String(r.email || '').trim()).filter(e => /^[^@\s]+@[^@\s]+$/.test(e));
   if (!admins.length) return 0;
-  const data = { access: readTab('Access'), lessons: readTab('Lessons'), checks: readTab('Checks'), progress: readTab('Progress'), activity: readTab('Activity') };
+  const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), readOptional('Quizzes')), checks: readTab('Checks'), quizzes: readOptional('Quizzes'), progress: readTab('Progress'), activity: readTab('Activity') };
   const digest = supportDigest(adminView(data), Date.now());
   if (!digest.steps.length && !always) return 0;
   const names = siteNames();
@@ -302,6 +315,7 @@ function doGet(e) {
  *   { action: 'event',    token, course, unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer',   token, course, unit, step, question, answer }
  *   { action: 'score',    token, course, unit, step, item, resource, score, max, detail }
+ *   { action: 'quiz',     token, course, unit, step, item, answers, link }   marks one of the site's own quizzes
  *   { action: 'link-event' | 'link-answer' | 'link-score', token, course, unit, step, link, … }   a lesson linked from a step
  *   { action: 'practice-score', token, resource, score, max, detail }   a practice page opened on its own
  *   { action: 'complete', token, course, unit, step }
@@ -310,7 +324,7 @@ function doGet(e) {
  *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
  *   { action: 'streak-answer', token, answer }   answers a question to revive a streak
  *   { action: 'builder-load', token, course }                  admins: one course's Lessons and Checks rows
- *   { action: 'builder-save', token, course, stamp, lessons, checks, links, title, emoji }   admins: replaces those rows
+ *   { action: 'builder-save', token, course, stamp, lessons, checks, links, quizzes, edpuzzle, title, emoji }   admins: replaces those rows
  *                                                            and sets the course's name in the Courses tab
  *   { action: 'review-request', token, requests: [{ email, course, unit, step }], note }   admins: asks students to review a step
  *   { action: 'review', token, course, unit, step, text, rating }   a student's review of that step
@@ -442,7 +456,7 @@ function doPost(e) {
         });
       });
       if (changed) saveStudent(mine);
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data), correct: result.correct, badge: result.badge, units: courseView(email, course, data) });
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data), correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, course, data) });
     } finally {
       lock.releaseLock();
     }
@@ -463,7 +477,7 @@ function makeTab(name) {
 /** What the dashboard is built from, with every student's rows read fresh from the sheet. */
 function adminData(shared) {
   const book = SpreadsheetApp.getActive();
-  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, progress: readTab('Progress'), activity: readTab('Activity'),
+  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], progress: readTab('Progress'), activity: readTab('Activity'),
     scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks() };
 }
 
@@ -576,16 +590,19 @@ function loadCourse(course) {
   const lessons = readTab('Lessons');
   const checks = readTab('Checks');
   const links = readLinks();
+  const quizzes = readOptional('Quizzes');
   const ids = [];
   lessons.forEach(row => { const id = norm(row.course); if (id && !ids.includes(id)) ids.push(id); });
   const mine = {
     lessons: lessons.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Lessons)),
     checks: checks.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Checks)),
-    links: links.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Links))
+    links: links.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Links)),
+    quizzes: quizzes.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Quizzes))
   };
   const names = courseNameMap(readCourses());
   const named = names[course] || { title: '', emoji: '' };
   return { courses: ids, names: names, course: course, title: named.title, emoji: named.emoji, lessons: mine.lessons, checks: mine.checks,
+    quizzes: mine.quizzes, edpuzzle: usesEdpuzzle(readOptional('Settings')),
     links: builderLinks(mine.links, lessons), library: linkableSteps(lessons), stamp: stampOf(mine) };
 }
 
@@ -598,12 +615,16 @@ function stampOf(value) {
 }
 
 /**
- * Replaces every Lessons, Checks and Links row of one course with the builder's rows, keeping all other
+ * Replaces every Lessons, Checks, Quizzes and Links row of one course with the builder's rows, keeping all other
  * courses as they are. Refuses if the course changed in the sheet since the builder loaded it.
  */
 function saveCourse(course, request) {
-  const clean = cleanCourse(course, request.lessons, request.checks);
+  // A builder page from before quizzes were added doesn't send any: then the sheet's quizzes are left alone.
+  const keep = request.quizzes === undefined;
+  const clean = cleanCourse(course, request.lessons, request.checks, keep ? readOptional('Quizzes').filter(row => norm(row.course) === norm(course)) : request.quizzes);
   if (!clean.ok) return clean;
+  const quizzes = keep ? null : cleanQuizzes(course, request.quizzes, clean.lessons);
+  if (quizzes && !quizzes.ok) return quizzes;
   // A builder page from before links were added doesn't send any: then the sheet's links are left alone.
   const linked = request.links === undefined ? null : cleanLinks(course, request.links, clean.lessons);
   if (linked && !linked.ok) return linked;
@@ -620,6 +641,8 @@ function saveCourse(course, request) {
     replaceRows('Lessons', norm(course), clean.lessons);
     replaceRows('Checks', norm(course), clean.checks);
     if (linked) saveLinks(norm(course), linked.links);
+    if (quizzes) saveQuizzes(norm(course), quizzes.quizzes);
+    if (typeof request.edpuzzle === 'boolean') saveEdpuzzle(request.edpuzzle);
     if (request.title !== undefined) saveCourseName(norm(course), name);
     forget('static'); // students see the new lessons on their next click
     return { ok: true };
@@ -631,6 +654,34 @@ function saveCourse(course, request) {
 /** The Courses tab, or nothing if Set up sheets hasn't added it yet. */
 function readCourses() {
   return SpreadsheetApp.getActive().getSheetByName('Courses') ? readTab('Courses') : [];
+}
+
+/** A tab that may not have been made yet: its rows, or none. */
+function readOptional(name) {
+  return SpreadsheetApp.getActive().getSheetByName(name) ? readTab(name) : [];
+}
+
+/** Replaces one course's quiz questions, making the Quizzes tab the first time there are some. */
+function saveQuizzes(course, quizzes) {
+  if (!SpreadsheetApp.getActive().getSheetByName('Quizzes')) {
+    if (!quizzes.length) return;
+    makeTab('Quizzes');
+  }
+  addMissingColumns('Quizzes');
+  replaceRows('Quizzes', course, quizzes);
+}
+
+/** Sets whether this school uses Edpuzzle, for every course. */
+function saveEdpuzzle(on) {
+  const rows = readOptional('Settings');
+  if (usesEdpuzzle(rows) === on) return;
+  const sheet = SpreadsheetApp.getActive().getSheetByName('Settings') || makeTab('Settings');
+  addMissingColumns('Settings');
+  const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+  const at = rows.findIndex(r => norm(r.setting) === 'edpuzzle');
+  const row = { setting: 'edpuzzle', value: on ? 'yes' : 'no', about: EDPUZZLE_ABOUT };
+  if (at >= 0) sheet.getRange(at + 2, head.indexOf('value') + 1).setValue(row.value);
+  else sheet.appendRow(head.map(h => (h in row ? row[h] : '')));
 }
 
 /** The Links tab, or nothing if it hasn't been made yet. */
@@ -676,7 +727,10 @@ function replaceRows(name, course, rows) {
   const kept = values.slice(1).filter(row => norm(row[at]) !== course && row.some(v => v !== '')).map(row => head.map((h, i) => (i < row.length ? row[i] : '')));
   const all = kept.concat(rows.map(row => head.map(h => (h in row ? row[h] : ''))));
   if (values.length > 1) sheet.getRange(2, 1, values.length - 1, head.length).clearContent();
-  if (all.length) sheet.getRange(2, 1, all.length, head.length).setValues(all);
+  // Every course's rows are written back, so text columns get a ' in front, which Sheets doesn't show.
+  const asText = head.map(h => (TEXT_COLUMNS[name] || []).includes(h));
+  const cells = all.map(row => row.map((v, i) => (asText[i] && typeof v === 'string' && v !== '' ? "'" + v : v)));
+  if (cells.length) sheet.getRange(2, 1, cells.length, head.length).setValues(cells);
 }
 
 function json(value) {
@@ -831,13 +885,14 @@ function getBig(key) {
   return JSON.parse(keys.map(k => found[k]).join(''));
 }
 
-/** Access, Lessons, Checks, Links, Challenges, Courses and Admins: from the cache, or read from the sheet and saved there. */
+/** Access, Lessons (with the links this school uses), Checks, Quizzes, Links, Challenges, Courses and Admins: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared5:' + generation('static');
+  const key = 'shared6:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
-  const data = { access: readTab('Access'), lessons: readTab('Lessons'), checks: readTab('Checks'), links: readLinks(),
+  const quizzes = readOptional('Quizzes');
+  const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), quizzes), checks: readTab('Checks'), quizzes: quizzes, links: readLinks(),
     challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [], courses: readCourses(),
     admins: readTab('Admins') };
   const entries = {};
@@ -894,11 +949,11 @@ function unpackStudent(email, gen, pack) {
 
 const WRONG_ANSWERS = ['attempt', 'link-attempt']; // only the dashboard needs these, so they aren't in the saved copies
 
-/** One Activity row for a student's saved copy. Only ratings, reviews and linked lessons need their detail. */
+/** One Activity row for a student's saved copy. Only ratings, reviews, quizzes and linked lessons need their detail. */
 function packActivity(row) {
   const packed = [row.course, row.unit, row.step, row.item, row.event];
   if (['confidence', 'review', 'review-request'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
-  if (['link-opened', 'link-answered'].includes(norm(row.event))) packed.push(String(row.detail));
+  if (['link-opened', 'link-answered', 'quiz'].includes(norm(row.event))) packed.push(String(row.detail));
   return packed;
 }
 
@@ -994,7 +1049,7 @@ function saveStreak(found, row, email) {
 }
 
 function withStudent(shared, mine) {
-  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, links: shared.links || [], progress: mine.progress, activity: mine.activity };
+  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], links: shared.links || [], progress: mine.progress, activity: mine.activity };
 }
 
 // The rules (courseView, handleRequest and helpers) are in Rules.gs,

@@ -1,5 +1,5 @@
 // Course builder: courses/admin/builder.html (administrators only).
-// Loads one course's rows from the Lessons, Checks and Links tabs, lets a teacher edit them as
+// Loads one course's rows from the Lessons, Checks, Quizzes and Links tabs, lets a teacher edit them as
 // units → steps → items, check questions and links to other levels, and saves them back. The Apps Script checks
 // the teacher is in the Admins tab and that the rows are sensible (cleanCourse in vle-rules.js).
 
@@ -28,6 +28,8 @@
   // The course being edited: { course, title, emoji, stamp, units: [{ unit, steps: [{ section, items, checks, links }] }] }
   let state = null;
   let courseIds = [];
+  let spareQuizzes = []; // questions whose quiz item isn't in Lessons (renamed in the sheet): kept when saving
+  let canQuiz = false; // whether the course sheet's script knows about quizzes and backup links
   let sheetNames = {}; // the Courses tab: { id: { title, emoji } }
   let library = [];    // every step in every course, for linking to: { course, unit, step, title, focus }
   let canLink = true;  // false when the sheet's script is from before links were added
@@ -114,19 +116,23 @@
       sheet.links = DEMO_LINKS.slice();
       if (!sheet.lessons.some(r => r.course === 'ah')) sheet.lessons = sheet.lessons.concat(await demoLinkedLessons('higher', '../'));
     }
+    if (!sheet.quizzes) sheet.quizzes = DEMO_QUIZZES.slice();
     const course = norm(body.course);
     sheet.names = sheet.names || {};
     const view = () => {
       const lessons = sheet.lessons.filter(r => r.course === course);
       const checks = sheet.checks.filter(r => r.course === course);
       const links = sheet.links.filter(r => r.course === course);
+      const quizzes = sheet.quizzes.filter(r => r.course === course);
       const named = sheet.names[course] || { title: '', emoji: '' };
-      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks,
-        links: builderLinks(links, sheet.lessons), library: linkableSteps(sheet.lessons), stamp: JSON.stringify([lessons, checks, links]).length + ':' + lessons.length };
+      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks, quizzes, edpuzzle: sheet.edpuzzle !== false,
+        links: builderLinks(links, sheet.lessons), library: linkableSteps(sheet.lessons), stamp: JSON.stringify([lessons, checks, links, quizzes]).length + ':' + lessons.length };
     };
     if (body.action === 'builder-save') {
-      const clean = cleanCourse(course, body.lessons, body.checks);
+      const clean = cleanCourse(course, body.lessons, body.checks, body.quizzes);
       if (!clean.ok) throw new Error(clean.error);
+      const quizzed = cleanQuizzes(course, body.quizzes, clean.lessons);
+      if (!quizzed.ok) throw new Error(quizzed.error);
       const linked = cleanLinks(course, body.links, clean.lessons);
       if (!linked.ok) throw new Error(linked.error);
       const name = cleanCourseName(body.title, body.emoji);
@@ -135,6 +141,8 @@
       sheet.lessons = sheet.lessons.filter(r => r.course !== course).concat(clean.lessons);
       sheet.checks = sheet.checks.filter(r => r.course !== course).concat(clean.checks);
       sheet.links = sheet.links.filter(r => r.course !== course).concat(linked.links);
+      sheet.quizzes = sheet.quizzes.filter(r => r.course !== course).concat(quizzed.quizzes);
+      sheet.edpuzzle = body.edpuzzle;
       if (name.title || name.emoji) sheet.names[course] = { title: name.title, emoji: name.emoji }; else delete sheet.names[course];
       localStorage.setItem(DEMO_KEY, JSON.stringify(sheet));
     }
@@ -143,8 +151,10 @@
 
   /* ── Rows ⇄ units and steps ── */
 
-  function fromRows(lessons, checks, links) {
+  function fromRows(lessons, checks, links, quizzes) {
     const units = [];
+    const asked = new Map(); // quiz title → its rows
+    (quizzes || []).forEach(r => { const t = norm(r.quiz); if (!asked.has(t)) asked.set(t, []); asked.get(t).push(r); });
     const unitOf = id => {
       let u = units.find(x => x.unit === id);
       if (!u) { u = { unit: id, stepNos: [], steps: {} }; units.push(u); }
@@ -158,7 +168,10 @@
       const st = stepOf(unitOf(norm(r.unit)), Number(r.step) || 1);
       if (r.section && !st.section) st.section = String(r.section);
       if (r.focus && !st.focus) st.focus = String(r.focus);
-      st.items.push({ type: norm(r.type) || 'link', title: String(r.title || ''), link: String(r.link || ''), kind: kindOf(r) === 'core' ? '' : kindOf(r), students: String(r.students || '') });
+      st.items.push({ type: norm(r.type) || 'link', title: String(r.title || ''), link: String(r.link || ''), kind: kindOf(r) === 'core' ? '' : kindOf(r), students: String(r.students || ''),
+        backup_link: String(r.backup_link || ''), quiz: '' });
+      const rows = norm(r.type) === 'quiz' && asked.get(norm(r.title));
+      if (rows) { st.items[st.items.length - 1].quiz = quizText(rows); asked.delete(norm(r.title)); }
     });
     checks.forEach(r => {
       const st = stepOf(unitOf(norm(r.unit)), Number(r.step) || 1);
@@ -171,25 +184,31 @@
       st.links.push({ level: norm(r.level).startsWith('hard') ? 'harder' : 'easier', to_course: norm(r.to_course), to_unit: norm(r.to_unit), to_step: Number(r.to_step) || '',
         title: String(r.title || ''), link: String(r.link || ''), students: String(r.students || ''), web: Boolean(String(r.link || '').trim()), missing: Boolean(r.missing) });
     });
+    spareQuizzes = [].concat(...asked.values());
     return units.map(u => ({ unit: u.unit, steps: u.stepNos.sort((a, b) => a - b).map(no => u.steps[no]) }));
   }
 
   function toRows() {
-    const lessons = [], checks = [], links = [];
+    const lessons = [], checks = [], links = [], quizzes = [];
     state.units.forEach(u => u.steps.forEach((st, i) => {
-      st.items.forEach(item => lessons.push(Object.assign({ unit: u.unit, step: i + 1, section: st.section, focus: st.focus || '' }, item)));
+      st.items.forEach(item => {
+        const { quiz, ...row } = item;
+        lessons.push(Object.assign({ unit: u.unit, step: i + 1, section: st.section, focus: st.focus || '' }, row));
+        if (item.type === 'quiz') parseQuiz(quiz).questions.forEach(q => quizzes.push(Object.assign({ quiz: item.title }, q)));
+      });
       st.checks.forEach(c => checks.push(Object.assign({ unit: u.unit, step: i + 1 }, c)));
       st.links.forEach(l => links.push({ unit: u.unit, step: i + 1, level: l.level, to_course: l.to_course, to_unit: l.web ? '' : l.to_unit, to_step: l.web ? '' : l.to_step,
         title: l.title, link: l.web ? l.link : '', students: l.students }));
     }));
-    return canLink ? { lessons, checks, links } : { lessons, checks };
+    return Object.assign({ lessons, checks }, canLink ? { links } : {}, canQuiz ? { quizzes: quizzes.concat(spareQuizzes.filter(r => !quizzes.some(q => norm(q.quiz) === norm(r.quiz)))), edpuzzle: state.edpuzzle } : {});
   }
 
   function stateFrom(result) {
     sheetNames = result.names || {};
     canLink = Array.isArray(result.links);
+    canQuiz = Array.isArray(result.quizzes);
     library = result.library || [];
-    return { course: result.course, title: result.title || '', emoji: result.emoji || '', stamp: result.stamp, units: fromRows(result.lessons, result.checks, result.links) };
+    return { course: result.course, title: result.title || '', emoji: result.emoji || '', stamp: result.stamp, edpuzzle: result.edpuzzle !== false, units: fromRows(result.lessons, result.checks, result.links, result.quizzes) };
   }
 
   // What students see: the name in the Courses tab, else the one in courses.json, else the id.
@@ -200,7 +219,7 @@
     return about && about.title ? about.title : id;
   }
 
-  const blankItem = () => ({ type: 'slides', title: '', link: '', kind: '', students: '' });
+  const blankItem = () => ({ type: 'slides', title: '', link: '', kind: '', students: '', backup_link: '', quiz: '' });
   const blankStep = () => ({ section: '', focus: '', items: [blankItem()], checks: [], links: [] });
 
   /* ── Loading and saving ── */
@@ -247,6 +266,8 @@
     });
     coursePick.appendChild(new Option('➕ New course…', NEW, false, !state.course));
     document.getElementById('newIdBox').hidden = coursePick.value !== NEW;
+    document.getElementById('schoolBox').hidden = !canQuiz;
+    document.getElementById('edpuzzle').checked = state.edpuzzle;
 
     const from = document.getElementById('fromFile');
     from.innerHTML = '';
@@ -258,6 +279,8 @@
     document.getElementById('newIdBox').hidden = coursePick.value !== NEW;
     if (coursePick.value === NEW) document.getElementById('newId').focus();
   });
+
+  document.getElementById('edpuzzle').addEventListener('change', e => { state.edpuzzle = e.target.checked; setDirty(true); render(); });
 
   document.getElementById('openCourse').addEventListener('click', () => {
     if (dirty && !window.confirm('You have unsaved changes. Open another course anyway?')) return;
@@ -285,10 +308,10 @@
   document.getElementById('save').addEventListener('click', async () => {
     const button = document.getElementById('save');
     const rows = toRows();
-    const clean = cleanCourse(state.course, rows.lessons, rows.checks);
+    const clean = cleanCourse(state.course, rows.lessons, rows.checks, rows.quizzes);
     const name = cleanCourseName(state.title, state.emoji);
     const linked = clean.ok && rows.links ? checkLinks(rows.links, clean.lessons) : { ok: true };
-    const wrong = [clean, linked, name].find(r => !r.ok);
+    const wrong = [checkQuizzes(), clean, linked, name].find(r => !r.ok);
     if (wrong) { saveState.textContent = wrong.error; saveState.className = 'bad'; return; }
     button.disabled = true;
     saveState.textContent = 'Saving to the course sheet…';
@@ -317,6 +340,20 @@
       if (st.links.some(l => l.web && !l.link.trim())) return { ok: false, error: `A link to another level in unit ${u.unit}, step ${i + 1} needs a web address.` };
     }
     return cleanLinks(state.course, links, lessons);
+  }
+
+  // Mistakes in a quiz's text, and two quizzes sharing a name (questions are kept by quiz title).
+  function checkQuizzes() {
+    if (!canQuiz) return { ok: true };
+    const titles = new Set();
+    for (const u of state.units) for (const st of u.steps) for (const item of st.items) {
+      if (item.type !== 'quiz' || !item.quiz.trim()) continue;
+      const { errors } = parseQuiz(item.quiz);
+      if (errors.length) return { ok: false, error: `${item.title || 'A quiz'}: ${errors[0]}` };
+      if (titles.has(norm(item.title))) return { ok: false, error: `Two quizzes with questions are called "${item.title}". Give each one its own title.` };
+      titles.add(norm(item.title));
+    }
+    return { ok: true };
   }
 
   function setDirty(on) {
@@ -368,6 +405,38 @@
     b.type = 'button';
     b.addEventListener('click', () => { fn(); setDirty(true); render(); });
     return b;
+  }
+
+  /* ── Quiz questions, written as plain text (parseQuiz in vle-rules.js) ── */
+
+  const openQuizzes = new WeakSet(); // items whose questions are unfolded, kept when the page redraws
+  const QUIZ_EXAMPLE = 'What is 101 in binary as a decimal number?\n- 3\n* 5\n- 6\n> Add up the place values: 4 + 0 + 1.\n\nWhat does RAM stand for?\n= random access memory | random-access memory';
+
+  function quizEditor(item, changed) {
+    const fold = el('details', 'b-quiz');
+    fold.open = openQuizzes.has(item);
+    fold.addEventListener('toggle', () => { if (fold.open) openQuizzes.add(item); else openQuizzes.delete(item); });
+    const summary = el('summary');
+    const box = el('textarea', 'check-input');
+    box.value = item.quiz;
+    box.spellcheck = true;
+    box.setAttribute('aria-label', `Questions for ${item.title || 'this quiz'}`);
+    const check = el('p', 'b-note');
+    check.setAttribute('role', 'status');
+    const update = () => {
+      const { questions, errors } = parseQuiz(item.quiz);
+      const count = questions.length + errors.length;
+      summary.textContent = count ? `❓ Questions (${count})${errors.length ? ' ⚠' : ''}` : '❓ Write the questions here, so students do the quiz on the site';
+      check.hidden = !count;
+      check.classList.toggle('warn', errors.length > 0);
+      check.textContent = errors.length ? '⚠ ' + errors.join(' ') : `✓ ${count} question${count === 1 ? '' : 's'} ready.`;
+    };
+    box.addEventListener('input', () => { item.quiz = box.value; setDirty(true); update(); changed(); });
+    fold.append(summary,
+      el('p', 'b-hint', 'Leave a blank line between questions. Start each choice with - and the right one with * (more than one * means tick all that apply). For a typed answer use = instead, with | between answers you accept. Start a hint, shown when they get it wrong, with >. For example:'),
+      el('pre', null, QUIZ_EXAMPLE), box, check);
+    update();
+    return fold;
   }
 
   const TYPE_OPTIONS = ITEM_TYPES.map(t => [t, (TYPES[t] ? TYPES[t].icon + ' ' + TYPES[t].label : t)]);
@@ -491,6 +560,7 @@
           const linkBox = input(item.link, item.type === 'task' ? 'Link (optional for a task)' : 'https://…', v => { item.link = v; showEdpuzzleNote(); }, 'b-grow b-link');
           const note = el('p', 'b-note');
           note.setAttribute('role', 'status');
+          const backup = input(item.backup_link, 'Link for schools without Edpuzzle, e.g. the same video on YouTube', v => { item.backup_link = v; showEdpuzzleNote(); }, 'b-link b-backup');
           const showEdpuzzleNote = () => {
             // A pasted embed code (<iframe src="…">) is swapped for the address inside it.
             if (/<iframe/i.test(item.link) && edpuzzleTarget(item.link)) {
@@ -498,21 +568,27 @@
               linkBox.value = item.link;
             }
             const opens = edpuzzleTarget(item.link);
+            const own = canQuiz && item.type === 'quiz' && Boolean(item.quiz.trim());
             const editor = isEdpuzzleEditor(item.link);
-            note.hidden = !opens && !editor;
-            note.classList.toggle('warn', editor);
+            backup.hidden = !canQuiz || own || !(opens || editor || item.backup_link);
+            const dropped = !backup.hidden && !item.backup_link.trim();
+            note.hidden = own ? !item.link : !opens && !editor;
+            note.classList.toggle('warn', !own && (editor || (dropped && !state.edpuzzle)));
+            if (own) { note.textContent = '✓ Students do this quiz on the site, so the link isn\'t used.'; return; }
             note.textContent = editor
-              ? '⚠ This is the quiz\'s teacher page, so students are asked for a teacher sign-in. In Edpuzzle, assign the quiz to a class, open the assignment, choose Share assignment, and paste its link or embed code here.'
+              ? '⚠ This is the quiz\'s teacher page, so students are asked for a teacher sign-in. In Edpuzzle, assign the quiz to a class, open the assignment, choose Share assignment, and paste its link or embed code here' + (canQuiz && item.type === 'quiz' ? ', or write the questions below.' : '.')
               : '✓ Edpuzzle: opens on the page, inside the lesson.';
+            if (dropped) note.textContent += state.edpuzzle ? ' Schools without Edpuzzle won\'t see it unless you add another link.' : ' Hidden from your students until you add another link, as this school doesn\'t use Edpuzzle.';
           };
           row.append(
-            select(TYPE_OPTIONS, item.type, 'Type', v => { item.type = v; }),
+            select(TYPE_OPTIONS, item.type, 'Type', v => { item.type = v; render(); }),
             input(item.title, 'Title', v => { item.title = v; }, 'b-grow'),
             linkBox,
             select(KIND_OPTIONS, item.kind, 'Kind', v => { item.kind = v; }),
             input(item.students, 'Only for (blank = everyone)', v => { item.students = v; }, 'b-students'),
             tools(st.items, ii, 'item'),
-            note);
+            backup, note);
+          if (canQuiz && item.type === 'quiz') row.appendChild(quizEditor(item, showEdpuzzleNote));
           showEdpuzzleNote();
           step.appendChild(row);
         });

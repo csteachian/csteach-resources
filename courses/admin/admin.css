@@ -87,6 +87,14 @@
 .b-row .check-input, .b-step-head .check-input { min-width: 0; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.6rem; }
 .b-note { flex-basis: 100%; margin: 0; font-size: 0.75rem; color: var(--teal); }
 .b-note.warn { color: var(--amber); }
+.b-quiz { flex-basis: 100%; }
+.b-quiz summary { cursor: pointer; font-size: 0.78rem; color: var(--info-soft); padding: 0.2rem 0; }
+.b-quiz .b-hint { margin: 0.3rem 0 0.5rem; }
+.b-quiz pre { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--muted); white-space: pre-wrap; margin-bottom: 0.6rem; }
+.b-quiz textarea { width: 100%; min-height: 220px; resize: vertical; font-family: 'DM Mono', monospace !important; line-height: 1.5; }
+.b-backup { flex: 1 1 100% !important; border-style: dashed; }
+.b-school { display: flex; gap: 0.6rem; align-items: flex-start; margin-top: 0.9rem; font-size: 0.85rem; }
+.b-school input { margin-top: 0.2rem; }
 .b-row .admin-select { padding: 6px 10px; }
 .b-grow { flex: 1 1 180px; }
 .b-link { flex: 1.3 1 200px; font-family: 'DM Mono', monospace !important; font-size: 0.72rem !important; }

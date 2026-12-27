@@ -95,6 +95,7 @@
       lessons: demoRows.concat(DEMO_EXTRAS, demoOtherRows),
       links: DEMO_LINKS,
       checks: DEMO_CHECKS,
+      quizzes: DEMO_QUIZZES,
       // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
       progress: demoSaved(courseId).progress,
       activity: demoSaved(courseId).activity
@@ -108,7 +109,7 @@
     data.activity.push(...result.add.Activity);
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
     localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, scores }));
-    const reply = { ok: true, email, correct: result.correct, badge: result.badge, units: courseView(email, courseId, data) };
+    const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, courseId, data) };
     reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0);
     keepSession(reply);
     if (body.action === 'course') reply.streak = await Streak.demo(email, data.progress, body, '');
@@ -481,7 +482,7 @@
     summary.append(el('span', 'level-course', from), el('span', 'level-name', link.name));
     const grid = el('div', 'items');
     link.items.forEach(row => {
-      const tile = itemTile(itemFromRow(row), link.course, {
+      const tile = row.quiz ? quizTile(row, () => { opened(row); startQuiz(unit, step, row, link.key); }) : itemTile(itemFromRow(row), link.course, {
         onOpen: () => opened(row),
         onEmbed: (item, target) => {
           document.getElementById('viewerProgress').textContent = '';
@@ -505,6 +506,7 @@
     answer: 'Checking your answer…',
     complete: 'Saving your progress and unlocking the next step…',
     score: 'Saving your score…',
+    quiz: 'Marking your quiz…',
     'link-event': 'Saving…',
     'link-answer': 'Checking your answer…',
     'link-score': 'Saving your score…',
@@ -515,7 +517,7 @@
   let lastSendError = '';
   async function send(body) {
     lastSendError = '';
-    const dim = !['event', 'score', 'link-event', 'link-score', 'confidence'].includes(body.action);
+    const dim = !['event', 'score', 'quiz', 'link-event', 'link-score', 'confidence'].includes(body.action);
     setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
       const result = await api(body);
@@ -556,7 +558,7 @@
     if (st.review && st.review.todo) st.review.todo = st.review.todo.filter(t => !(t.title === title && t.need === need));
     if (st.todo && row.need === need && st.todo[need] > 0) {
       st.todo[need]--;
-      st.ready = !st.todo.open && !st.todo.watch && !st.todo.answer;
+      st.ready = !st.todo.open && !st.todo.watch && !st.todo.answer && !st.todo.quiz;
     }
   }
 
@@ -646,7 +648,22 @@
     showError.timer = setTimeout(() => { box.hidden = true; }, 6000);
   }
 
+  /** Opens one of the site's own quizzes; every try is marked and saved by the course sheet. */
+  function startQuiz(unit, step, row, link) {
+    document.getElementById('viewerProgress').textContent = '';
+    openQuiz(row.title, row.quiz, async answers => {
+      const result = await send({ action: 'quiz', unit, step: step.step, item: row.title, answers, link });
+      return result && result.quiz ? result.quiz : { error: `Not marked: ${scoreProblem(lastSendError)}` };
+    });
+  }
+
   function trackedTile(row, unit, step) {
+    if (row.quiz) {
+      const tile = quizTile(row, () => startQuiz(unit, step, row));
+      const done = quizResult(row.tries);
+      if (done || row.need) tile.querySelector('.item-text').appendChild(el('span', 'item-status' + (done ? ' ok' : ''), done || 'Not done yet'));
+      return tile;
+    }
     const item = itemFromRow(row);
     const tile = itemTile(item, courseId, {
       onOpen: () => { if (!row.opened) track(unit, step.step, row.title, 'opened'); },
@@ -694,6 +711,7 @@
     const id = itemFromRow(row).youtube;
     document.getElementById('viewerTitle').textContent = row.title;
     document.getElementById('viewerOpen').href = target.href;
+    document.getElementById('viewerOpen').hidden = false;
     const progressLabel = document.getElementById('viewerProgress');
     progressLabel.textContent = row.watched ? '✓ Watched' : 'Loading…';
     const frame = document.getElementById('viewerFrame');
@@ -804,7 +822,7 @@
       todo.tabIndex = -1;
       todo.appendChild(el('p', null, 'First finish the work your teacher set you in this step:'));
       const list = el('ul');
-      review.todo.forEach(t => list.appendChild(el('li', null, `${t.title} (${t.need === 'watch' ? 'watch it' : 'open it'})`)));
+      review.todo.forEach(t => list.appendChild(el('li', null, `${t.title} (${t.need === 'watch' ? 'watch it' : t.need === 'quiz' ? 'do the quiz' : 'open it'})`)));
       todo.appendChild(list);
       box.appendChild(todo);
       return box;
@@ -945,11 +963,12 @@
 
   function finishBox(unit, step) {
     const box = el('div', 'finish');
-    const todo = step.todo || { open: 0, watch: 0, answer: 0 };
+    const todo = step.todo || { open: 0, watch: 0, answer: 0, quiz: 0 };
     const parts = [];
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     if (todo.open) parts.push(`open ${plural(todo.open, 'item')}`);
     if (todo.watch) parts.push(`watch ${plural(todo.watch, 'video')}`);
+    if (todo.quiz) parts.push(`do ${todo.quiz} quiz${todo.quiz === 1 ? '' : 'zes'}`);
     if (todo.answer) parts.push(`answer ${plural(todo.answer, 'question')}`);
 
     const btn = el('button', 'btn btn-primary finish-btn', "I've finished this step ✓");

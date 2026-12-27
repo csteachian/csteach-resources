@@ -32,7 +32,7 @@
     <div class="header-text">
       <p class="eyebrow">Course builder</p>
       <h1>Build a course</h1>
-      <p>Units, steps, lessons, check questions and links to other levels. Saving writes them to the Lessons, Checks and Links tabs of the course sheet.</p>
+      <p>Units, steps, lessons, check questions and links to other levels. Saving writes them to the Lessons, Checks, Quizzes and Links tabs of the course sheet.</p>
     </div>
   </div>
 
@@ -71,6 +71,8 @@
           <select class="admin-select" id="fromFile" aria-label="Start from a course file"></select>
         </label>
       </div>
+      <label class="b-school" id="schoolBox" hidden><input type="checkbox" id="edpuzzle">
+        <span>This school uses Edpuzzle (every course). Untick it and Edpuzzle items use their other link instead; any without one are hidden from students.</span></label>
       <p class="b-hint">Students' progress is saved against each unit id, step number and item title. Changing those for a course students have started will reset their ticks for that item or step.</p>
     </div>
 
