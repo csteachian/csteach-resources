@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" class="has-sidebar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Progress reports · CSTeach</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/css/theme.css">
+<link rel="stylesheet" href="../../assets/css/menu.css">
+<link rel="stylesheet" href="../courses.css">
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="report.css">
+<link rel="stylesheet" href="../sidebar.css">
+<link rel="stylesheet" href="../../assets/css/a11y.css">
+<script src="../../assets/js/a11y.js"></script>
+</head>
+<body data-page="report">
+
+<div class="bg"></div>
+
+<div class="wrap course admin" id="page">
+  <nav class="nav">
+    <a class="back-link" id="backToDash" href="./">← Teacher dashboard</a>
+    <span class="nav-title">Teachers only</span>
+  </nav>
+
+  <div class="header">
+    <img class="logo" src="../../assets/images/new_csteach_logo.png" alt="csteach.uk">
+    <div class="header-text">
+      <p class="eyebrow">Progress reports</p>
+      <h1>Student report</h1>
+      <p>One student's work between two dates, to share with them or their parent.</p>
+    </div>
+  </div>
+
+  <div class="card loading" id="loading" role="status" aria-live="polite" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loadingText">Loading…</p>
+    <p class="loading-hint">This can take a few seconds.</p>
+  </div>
+
+  <div class="card sign-in" id="signIn" hidden>
+    <h2>Administrators only</h2>
+    <p class="subtitle">Sign in with a Google account listed in the Admins tab of the course sheet.</p>
+    <div id="googleButton"></div>
+    <p class="no-items" id="notSetUp" hidden>Sign-in has not been set up for this site yet.</p>
+    <p class="sign-in-msg" id="signInMsg"></p>
+    <button class="btn btn-secondary" id="demoButton" type="button">Try the demo</button>
+  </div>
+
+  <div id="maker" hidden>
+    <div class="who-bar">
+      <span id="who"></span>
+      <span><button class="btn btn-secondary" id="signOut" type="button">Sign out</button></span>
+    </div>
+    <p class="demo-banner" id="demoBanner" hidden>Demo: these students and their work are made up.</p>
+
+    <form class="card r-form" id="form" autocomplete="off">
+      <div class="m-fields">
+        <label class="m-field">Course <select class="admin-select" id="coursePick"></select></label>
+        <label class="m-field">Student <select class="admin-select" id="student"></select></label>
+        <label class="m-field">From <input class="check-input" id="from" type="date" required></label>
+        <label class="m-field">To <input class="check-input" id="to" type="date" required></label>
+        <button class="btn btn-primary" id="make" type="submit">Make report</button>
+      </div>
+      <p class="m-note" id="note" role="status"></p>
+
+      <div id="options" hidden>
+        <div class="m-fields">
+          <label class="m-field">Name on the report <input class="check-input" id="name" maxlength="80"></label>
+        </div>
+        <label class="m-field r-comment">Your comment and next steps
+          <textarea class="check-input" id="comment" rows="4" maxlength="3000" placeholder="Shown at the top of the report. It isn't saved, so print or save the report before you leave this page."></textarea>
+        </label>
+        <fieldset class="r-parts" id="parts">
+          <legend>Include</legend>
+          <label><input type="checkbox" value="summary" checked> Summary</label>
+          <label><input type="checkbox" value="highlights" checked> Strengths and focus areas</label>
+          <label><input type="checkbox" value="marks" checked> Marks and scores</label>
+          <label><input type="checkbox" value="checks" checked> Check questions</label>
+          <label><input type="checkbox" value="ratings" checked> Confidence ratings</label>
+          <label><input type="checkbox" value="reviews" checked> Support and student reviews</label>
+          <label><input type="checkbox" value="todo" checked> Still to do</label>
+          <label id="hiddenBox" hidden><input type="checkbox" value="hidden"> <span id="hiddenText"></span></label>
+        </fieldset>
+        <div class="r-actions">
+          <button class="btn btn-primary" id="print" type="button">Print or save as PDF</button>
+          <span class="b-hint">In the print window, choose <b>Save as PDF</b> to get a file you can email.</span>
+        </div>
+      </div>
+    </form>
+
+    <article class="r-paper" id="paper" aria-label="Report" hidden></article>
+  </div>
+
+  <div class="footer">© 2026 I Simpson</div>
+</div>
+
+<script src="../../assets/js/common.js"></script>
+<script src="../vle-rules.js"></script>
+<script src="../courses.js"></script>
+<script src="../sidebar.js"></script>
+<script src="demo-class.js"></script>
+<script src="report.js"></script>
+</body>
+</html>

@@ -1331,6 +1331,197 @@ function practiceSummary(scores) {
   return Array.from(pages.values());
 }
 
+/* ── Progress report (courses/admin/report.html) ──
+ * One student's work in one course between two dates (both included, UK time), for sharing with
+ * them or a parent. Only call this after isAdmin() has said yes: it includes marks that haven't
+ * been released (each says whether it has, and the page leaves those out unless asked).
+ */
+
+/** The UK date ('YYYY-MM-DD') of a sheet time, or ''. */
+function ukDay(value) {
+  const time = isoTime(value);
+  return time ? streakDay(time, 0) : '';
+}
+
+/**
+ * An answer as the student typed it, or '' if the sheet no longer has it. Older rows were saved as
+ * numbers, so 00000101 became 101; a right answer can be put back from the accepted ones.
+ */
+function recordedAnswer(value, accepted, right) {
+  if (value == null || value instanceof Date) return '';
+  const text = String(value).trim();
+  if (!right || !text || accepted.some(a => normAnswer(a) === normAnswer(text))) return text;
+  return accepted.find(a => Number(normAnswer(a)) === Number(normAnswer(text))) || text;
+}
+
+/**
+ * request: { email, course, from, to } with dates as YYYY-MM-DD. Returns { ok, error?, report } where report is
+ *   { course, email, groups, from, to, progress, todo, units: [{ unit, steps }], marks, scores, undated }
+ * A step is included if it was finished between the dates, or has anything else from then. Each has:
+ *   completed (when it was first finished, or ''), inRange (finished between the dates),
+ *   checks: [{ question, tries: [{ answer, right, time }], solved, correct, from }]   correct is '' until the
+ *     student has got it right, as they still have to answer it; from is the linked lesson it came from, or null
+ *   marks (for this step), scores (quizzes and practice pages), ratings: [{ rating, time }],
+ *   reviews: [{ note, asked, text, done }]   note is what the teacher said they did together
+ * progress: { done, total } and todo: [{ unit, left: [step names] }] are how the course stands now, not at the end date.
+ * marks and scores beside units are the ones that don't belong to a step. undated counts marks left
+ * out because their date is missing or isn't written like 2026-12-03.
+ */
+function studentReport(request, data) {
+  const email = norm(request.email), course = norm(request.course);
+  const from = String(request.from || ''), to = String(request.to || '');
+  if (![from, to].every(d => /^\d{4}-\d{2}-\d{2}$/.test(d))) return { ok: false, error: 'Choose both dates.' };
+  if (from > to) return { ok: false, error: 'The first date needs to be before the second one.' };
+  if (!email || !data.access.some(r => norm(r.email) === email && norm(r.course) === course)) return { ok: false, error: 'Choose a student on this course.' };
+  const within = day => Boolean(day) && day >= from && day <= to;
+  const own = rows => (rows || []).filter(r => norm(r.email) === email);
+  const here = rows => own(rows).filter(r => norm(r.course) === course);
+  const progress = here(data.progress), activity = here(data.activity);
+
+  // Every step this student has, in course order, plus any that have since been taken out of the course.
+  const units = new Map();
+  const stepOf = (unit, step) => {
+    if (!units.has(unit)) units.set(unit, new Map());
+    const steps = units.get(unit);
+    if (!steps.has(step)) steps.set(step, { step: step, name: '', section: '', completed: '', inRange: false, checks: [], marks: [], scores: [], ratings: [], reviews: [] });
+    return steps.get(step);
+  };
+  const standing = { done: 0, total: 0 }, todo = [];
+  courseView(email, course, { access: data.access, lessons: data.lessons, checks: [], progress: progress, activity: [] }).forEach(u => {
+    const left = [];
+    u.steps.forEach(s => {
+      const main = s.items.find(i => i.kind === 'core') || s.items[0];
+      Object.assign(stepOf(u.unit, s.step), { name: s.focus || main.title, section: s.section });
+      standing.total++;
+      if (s.state === 'done') standing.done++; else left.push(s.focus || main.title);
+    });
+    if (left.length) todo.push({ unit: u.unit, left: left });
+  });
+
+  progress.forEach(r => {
+    const step = stepOf(norm(r.unit), Number(r.step));
+    const time = isoTime(r.completed);
+    if (time && (!step.completed || time < step.completed)) step.completed = time;
+  });
+
+  // Check questions, in the student's own steps and in lessons linked from them.
+  const asked = new Map();
+  const linkScores = [];
+  activity.forEach(r => {
+    const event = norm(r.event), linked = event.startsWith('link-');
+    const link = linked ? parseLinkDetail(r.detail) : null;
+    if (event === 'link-score') {
+      const [score, max] = link.extra.split('/').map(Number);
+      if (within(ukDay(r.time))) linkScores.push({ link: link, unit: norm(r.unit), row: { unit: r.unit, step: r.step, item: r.item, resource: '', score: score, max: max, time: r.time } });
+      return;
+    }
+    if (!['answered', 'attempt', 'link-answered', 'link-attempt'].includes(event)) return;
+    const unit = norm(r.unit), step = Number(r.step), question = String(r.item).trim();
+    const key = [unit, step, link ? link.lesson : '', question].join('|');
+    if (!asked.has(key)) {
+      const [inCourse, inUnit] = link ? link.lesson.split('/') : [course, unit];
+      const rows = (data.checks || []).filter(c => norm(c.course) === inCourse && norm(c.unit) === inUnit && String(c.question).trim() === question);
+      const row = rows.find(c => !link && (Number(c.step) || 1) === step) || rows[0];
+      const accepted = row ? String(row.answer).split('|').map(a => a.trim()).filter(Boolean) : [];
+      asked.set(key, { unit: unit, step: step, accepted: accepted, check: { question: question, tries: [], solved: false, correct: '', from: link ? { course: link.course, name: link.name } : null } });
+    }
+    const entry = asked.get(key), right = event.endsWith('answered');
+    if (right) entry.check.solved = true;
+    if (within(ukDay(r.time))) entry.check.tries.push({ answer: recordedAnswer(link ? link.extra : r.detail, entry.accepted, right), right: right, time: isoTime(r.time) });
+  });
+  asked.forEach(entry => {
+    if (!entry.check.tries.length) return;
+    // Two accepted answers that only differ in spaces or case are shown once.
+    if (entry.check.solved) entry.check.correct = entry.accepted.filter((a, i, all) => all.findIndex(b => normAnswer(b) === normAnswer(a)) === i).join(' or ');
+    stepOf(entry.unit, entry.step).checks.push(entry.check);
+  });
+
+  units.forEach((steps, unit) => {
+    confidenceHistory(activity.filter(r => norm(r.unit) === unit)).forEach(r => { if (within(ukDay(r.time))) stepOf(unit, r.step).ratings.push({ rating: r.rating, time: r.time }); });
+    reviewsFor(email, course, unit, activity).forEach((list, step) => list.forEach((rv, i) => {
+      const askedOn = ukDay(rv.asked), doneOn = ukDay(rv.done);
+      if (!within(askedOn) && !within(doneOn)) return;
+      if (!rv.text && i < list.length - 1) return; // asked again before they did it
+      const done = Boolean(rv.text) && doneOn <= to;
+      stepOf(unit, step).reviews.push({ note: rv.note, asked: rv.asked, text: done ? rv.text : '', done: done ? isoTime(rv.done) : '' });
+    }));
+  });
+
+  // Scores from quizzes and practice pages. Practice pages opened on their own have no course.
+  const otherScores = [];
+  practiceSummary(own(data.scores).filter(r => (norm(r.course) === course || !norm(r.course)) && within(ukDay(r.time)))).forEach(s => {
+    if (s.unit && s.step) stepOf(s.unit, s.step).scores.push(Object.assign(s, { from: null })); else otherScores.push(s);
+  });
+  const linkedLessons = new Map();
+  linkScores.forEach(s => {
+    const key = [s.unit, s.link.lesson, s.link.name].join('|');
+    if (!linkedLessons.has(key)) linkedLessons.set(key, { link: s.link, rows: [] });
+    linkedLessons.get(key).rows.push(s.row);
+  });
+  linkedLessons.forEach(l => practiceSummary(l.rows).forEach(s => stepOf(s.unit, s.step).scores.push(Object.assign(s, { from: { course: l.link.course, name: l.link.name } }))));
+
+  units.forEach(steps => steps.forEach(s => { s.inRange = within(ukDay(s.completed)); }));
+
+  // A mark for a step goes with that step if the step was finished between the dates, whenever it was marked.
+  const otherMarks = [];
+  let undated = 0;
+  here(data.marks).map(markRow).filter(Boolean).sort((a, b) => newestFirst(b, a)).forEach(m => {
+    const dated = /^\d{4}-\d{2}-\d{2}$/.test(m.date);
+    const steps = units.get(m.unit);
+    const step = m.step && steps ? steps.get(m.step) : null;
+    if (step && (step.inRange || (dated && within(m.date)))) step.marks.push(m);
+    else if (dated && within(m.date)) otherMarks.push(m);
+    else if (!dated) undated++;
+  });
+
+  const out = [];
+  units.forEach((steps, unit) => {
+    const list = Array.from(steps.values()).sort((a, b) => a.step - b.step)
+      .filter(s => s.inRange || s.checks.length || s.marks.length || s.scores.length || s.ratings.length || s.reviews.length);
+    if (list.length) out.push({ unit: unit, steps: list });
+  });
+  return { ok: true, report: { course: course, email: email, groups: studentGroupNames(email, course, data.access), from: from, to: to, progress: standing, todo: todo, units: out, marks: otherMarks, scores: otherScores, undated: undated } };
+}
+
+/**
+ * A report's strengths and focus areas: { strengths, focus }, each [{ unit, step, name, percent, rating }].
+ * A topic is a step, or a whole-unit test (then name is the test). percent is the average of its marks and
+ * best quiz and practice scores, and rating is the latest one; either can be null.
+ *   Focus: under 50%, or last rated 1 or 2. This wins, so a confident student with a low mark is a focus.
+ *   Strength: 70% or more, or rated 4 with nothing marked.
+ */
+function reportHighlights(report) {
+  const topics = [];
+  const average = list => (list.length ? Math.round(list.reduce((n, p) => n + p, 0) / list.length) : null);
+  report.units.forEach(u => u.steps.forEach(s => {
+    const own = s.scores.filter(x => !x.from).map(x => x.best); // not work from an easier or harder course
+    const last = s.ratings[s.ratings.length - 1];
+    topics.push({ unit: u.unit, step: s.step, name: s.name || `Step ${s.step}`, percent: average(s.marks.map(m => m.percent).concat(own)), rating: last ? last.rating : null });
+  }));
+  report.marks.forEach(m => topics.push({ unit: m.unit, step: 0, name: m.task, percent: m.percent, rating: null }));
+  const isFocus = t => (t.percent !== null && t.percent < 50) || (t.rating !== null && t.rating <= 2);
+  const isStrength = t => !isFocus(t) && (t.percent !== null ? t.percent >= 70 : t.rating === 4);
+  // One number to sort by: the percentage, or the rating (1 to 4) spread over the same range.
+  const level = t => (t.percent !== null ? t.percent : t.rating * 25);
+  return {
+    strengths: topics.filter(isStrength).sort((a, b) => level(b) - level(a)).slice(0, 5),
+    focus: topics.filter(isFocus).sort((a, b) => level(a) - level(b)).slice(0, 5)
+  };
+}
+
+/** Every confidence rating in some Activity rows, oldest first: [{ step, rating, time }]. */
+function confidenceHistory(activity) {
+  return activity.filter(r => norm(r.event) === 'confidence' && [1, 2, 3, 4].includes(Number(r.detail)))
+    .map(r => ({ step: Number(r.step), rating: Number(r.detail), time: isoTime(r.time) }))
+    .sort((a, b) => a.time.localeCompare(b.time));
+}
+
+/** A student's groups for a course, as the teacher typed them. */
+function studentGroupNames(email, course, access) {
+  return Array.from(new Set(access.filter(r => norm(r.email) === email && norm(r.course) === course)
+    .flatMap(r => String(r.groups || '').split(',').map(g => g.trim()).filter(Boolean))));
+}
+
 /* ── Admin dashboard ── */
 
 function isAdmin(email, admins) {
@@ -1509,4 +1700,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
