@@ -199,16 +199,16 @@
     note('');
     drawTasks();
     showQueue = showQueue.then(async () => {
-      let result = null, problem = '';
+      let result = null, problem = null;
       try {
         result = await api({ action: 'marks-save', course, key: t.key, task: Object.assign({}, t, { released, marks: undefined }), marks: [] });
-      } catch (err) { problem = err.message; }
+      } catch (err) { problem = err; }
       if (view.course !== course) return; // they have opened another course since
       if (result) view = result;
       showing.set(t.key, { state: result ? 'saved' : 'failed', released });
       drawTasks();
       if (result) note(released ? `Saved. Students can now see their mark for ${t.task}.` : `Saved. ${t.task} is hidden from students.`);
-      else note(`Couldn’t ${released ? 'show' : 'hide'} ${t.task}. ${/failed to fetch|networkerror|load failed|json/i.test(problem) ? 'The course sheet didn’t answer, so it may not have saved. Check your connection and try again.' : problem}`, true);
+      else note(`Couldn’t ${released ? 'show' : 'hide'} ${t.task}. ${Reflection.trouble(problem)}`, true);
       const button = [...$('tasks').querySelectorAll('.m-toggle')].find(b => b.dataset.key === t.key);
       if (button && document.activeElement === document.body) button.focus({ preventScroll: true }); // redrawing lost their place
     });

@@ -11,6 +11,9 @@ const Reflection = (function () {
   };
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+  /** Why something couldn't be saved, in plain words: browsers only say "Failed to fetch" when the sheet can't be reached. */
+  const trouble = err => (/failed to fetch|networkerror|load failed|json/i.test(err.message) ? 'The course sheet didn’t answer, so it may not have saved. Check your connection and try again.' : err.message);
+
   /** "2 marks higher than I predicted". */
   function comparePrediction(predicted, mark) {
     if (predicted === '' || predicted == null) return '';
@@ -265,7 +268,7 @@ const Reflection = (function () {
       });
       return queue;
     };
-    const failed = err => { state.className = 'reflect-state bad'; state.textContent = err.message; };
+    const failed = err => { state.className = 'reflect-state bad'; state.textContent = trouble(err); };
     form.addEventListener('input', () => {
       edits++;
       count();
@@ -363,7 +366,7 @@ const Reflection = (function () {
       if (!draft.rating) { error.textContent = 'Choose how confident you feel now.'; return; }
       save.disabled = true; save.textContent = 'Sending…';
       try { await send({ text: text.value, rating: draft.rating }); } catch (err) {
-        error.textContent = err.message;
+        error.textContent = trouble(err);
         save.disabled = false; save.textContent = 'Send my answer';
       }
     });
@@ -409,7 +412,7 @@ const Reflection = (function () {
       try { await send(note.value); } catch (err) {
         replyDrafts[id] = draft;
         go.disabled = false;
-        msg.textContent = err.message;
+        msg.textContent = trouble(err);
       }
     });
     box.append(open, form);
@@ -451,28 +454,59 @@ const Reflection = (function () {
       if (did.value.trim().length < REVIEW_MIN) { error.textContent = 'Write a sentence about what you have done.'; did.focus(); return; }
       save.disabled = true; save.textContent = 'Sending…';
       try { await send({ did: did.value, question: question.value, done: met.checked }); } catch (err) {
-        error.textContent = err.message;
+        error.textContent = trouble(err);
         save.disabled = false; save.textContent = 'Send my review';
       }
     });
     return form;
   }
 
-  /** The action plan. onTick(action, tickbox) is given for the student, who can tick actions off. */
-  function planList(answers, onTick, replyTo) {
+  /**
+   * The action plan. For the student, onTick(action, done) saves a tick, or throws, and pending(action) gives
+   * the tick still being saved, if any, in case the page is redrawn before the sheet answers. The row says
+   * when it is saving, saved or couldn't be saved.
+   */
+  function planList(answers, onTick, replyTo, pending) {
     const list = el('ul', 'reflect-plan');
     answers.plan.forEach(p => {
       const row = el('li');
-      const text = el('span', p.done ? 'reflect-ticked' : null, p.what);
+      const text = el('span');
+      const name = el('span', p.done ? 'reflect-ticked' : null, p.what);
+      text.appendChild(name);
       const more = [p.resource, showDay(p.when)].filter(Boolean).join(' · ');
       if (more) text.appendChild(el('span', 'reflect-sub', more));
       if (onTick) {
         const label = el('label');
         const box = el('input');
-        box.type = 'checkbox'; box.checked = p.done;
-        box.addEventListener('change', () => onTick(p, box));
+        const state = el('span', 'tick-state');
+        state.setAttribute('role', 'status');
+        const draw = (done, saving) => { box.checked = done; box.disabled = saving; name.className = done ? 'reflect-ticked' : ''; };
+        const busy = () => { state.className = 'tick-state'; state.replaceChildren(el('span', 'spinner small'), 'Saving…'); };
+        const waiting = pending && pending(p);
+        box.type = 'checkbox';
+        draw(waiting === undefined ? p.done : waiting, waiting !== undefined);
+        if (waiting !== undefined) busy();
+        box.addEventListener('change', async () => {
+          const done = box.checked;
+          p.done = done; // so opening the sheet meanwhile has it
+          draw(done, true);
+          busy();
+          try {
+            await onTick(p, done, box);
+            draw(done, false);
+            state.className = 'tick-state good';
+            state.textContent = '✓ Saved';
+          } catch (err) {
+            p.done = !done;
+            draw(!done, false);
+            state.className = 'tick-state bad';
+            state.textContent = trouble(err);
+          }
+          if (document.activeElement === document.body) box.focus({ preventScroll: true }); // it lost its place while switched off
+        });
         label.append(box, text);
-        row.appendChild(label);
+        row.className = 'can-tick';
+        row.append(label, state);
       } else row.append(p.done ? '✅ ' : '⬜ ', text);
       const review = actionReview(answers, p);
       if (review) text.appendChild(reviewed(review, Boolean(onTick)));
@@ -508,5 +542,5 @@ const Reflection = (function () {
     return box;
   }
 
-  return { sheet, planList, reviewForm, answerForm, replyBox, reviewed, summary };
+  return { trouble, sheet, planList, reviewForm, answerForm, replyBox, reviewed, summary };
 })();
