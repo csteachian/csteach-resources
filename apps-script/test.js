@@ -2,6 +2,7 @@
 const assert = require('assert');
 const path = require('path');
 const { myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { studentReport, reportHighlights } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
@@ -582,6 +583,54 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
     .filter(f => f.endsWith('.html') && !/^(\.git|node_modules)|courses.notes./.test(f));
   assert.ok(pages.length > 10);
   pages.forEach(f => assert.match(fs.readFileSync(path.join(root, f), 'utf8'), /<script src="[./]*assets\/js\/gate\.js"><\/script>[\s\S]*<\/head>/, f + ' needs gate.js in its <head>'));
+}
+
+// Progress report for one student between two dates
+{
+  const act = (email, step, item, event, detail, time) => ({ email, course: 'c', unit: 'u', step, item, event, detail, time });
+  const mark = (task, about) => ({ email: 'amy@s.org', course: 'c', unit: 'u', step: 1, source: 'Achieve', task, mark: 9, max: 10, date: '2026-12-05', released: 'yes', ...about });
+  const d = {
+    access: [{ email: 'Amy@s.org', course: 'c', units: 'all', groups: 'Set B' }, { email: 'ben@s.org', course: 'c', units: 'all' }],
+    lessons: [1, 2, 3, 4].map(step => ({ course: 'c', unit: 'u', step, type: 'slides', title: 'Lesson ' + step, link: 'https://a', focus: step === 1 ? 'Binary' : '' })),
+    checks: [{ course: 'c', unit: 'u', step: 1, question: 'Write 5', answer: '00000101 | 0000 0101 | five' }, { course: 'c', unit: 'u', step: 2, question: 'Secret', answer: 'xyz' },
+      { course: 'n5', unit: 'cs', step: 1, question: 'Easy', answer: '10' }],
+    progress: [
+      { email: 'amy@s.org', course: 'c', unit: 'u', step: 1, completed: new Date('2026-12-01T00:00:00Z') }, // midnight on the first day
+      { email: 'amy@s.org', course: 'c', unit: 'u', step: 3, completed: '2026-11-30T23:59:00Z' },
+      { email: 'ben@s.org', course: 'c', unit: 'u', step: 2, completed: '2026-12-05T10:00:00Z' }],
+    activity: [
+      act('amy@s.org', 1, 'Write 5', 'attempt', 11, '2026-12-01T10:00:00Z'),
+      act('amy@s.org', 1, 'Write 5', 'answered', 101, '2026-12-01T10:01:00Z'), // Sheets turned 00000101 into a number
+      act('amy@s.org', 2, 'Secret', 'attempt', 'abc', '2026-12-10T23:30:00Z'), // late on the last day
+      act('amy@s.org', 2, 'Easy', 'link-answered', 'easier · n5/cs/1 · Binary · 10', '2026-12-04T10:00:00Z'),
+      act('amy@s.org', 2, 'Page', 'link-score', 'easier · n5/cs/1 · Binary · 7/10', '2026-12-04T11:00:00Z'),
+      act('amy@s.org', 1, 'Confidence', 'confidence', '1', '2026-12-02T10:00:00Z'),
+      act('amy@s.org', 1, 'Review', 'review-request', 'Worked in a group', '2026-12-03T10:00:00Z'),
+      act('amy@s.org', 1, 'Review', 'review', 'It helped a lot', '2026-12-04T10:00:00Z'),
+      act('amy@s.org', 1, 'Confidence', 'confidence', '3', '2026-12-04T10:00:00Z'),
+      act('amy@s.org', 3, 'Confidence', 'confidence', '4', '2026-12-11T10:00:00Z'),
+      act('ben@s.org', 1, 'Write 5', 'attempt', 'ben typed this', '2026-12-02T10:00:00Z')],
+    scores: [{ email: 'amy@s.org', course: 'c', unit: 'u', step: 1, item: 'Quiz', resource: 'quiz', score: 1, max: 2, time: '2026-12-02T10:00:00Z' },
+      { email: 'amy@s.org', course: '', unit: '', step: '', item: 'Practice page', resource: 'twos', score: 3, max: 3, time: '2026-12-02T10:00:00Z' }],
+    marks: [mark('Marked later', { date: '2026-12-20' }), mark('Whole unit', { step: '', mark: 2, released: 'no' }), mark('Too early', { step: 3, date: '2026-11-20' }), mark('No date', { step: '', date: '' }), mark('Bens', { email: 'ben@s.org' })]
+  };
+  const make = about => studentReport({ email: 'amy@s.org', course: 'c', from: '2026-12-01', to: '2026-12-10', ...about }, d);
+  const { report } = make();
+  const [one, two, ...rest] = report.units[0].steps;
+  assert.deepStrictEqual([one.step, one.name, one.inRange, two.step, two.name, two.inRange, rest.length], [1, 'Binary', true, 2, 'Lesson 2', false, 0], 'dates include both ends; quiet steps are left out');
+  assert.deepStrictEqual(one.checks[0].tries.map(t => [t.answer, t.right]), [['11', false], ['00000101', true]], 'lost zeros are put back for a right answer');
+  assert.strictEqual(one.checks[0].correct, '00000101 or five');
+  assert.deepStrictEqual([two.checks[0].solved, two.checks[0].correct], [false, ''], 'no answer until they have got it right');
+  assert.deepStrictEqual([two.checks[1].from, two.checks[1].tries[0].answer, two.checks[1].correct], [{ course: 'n5', name: 'Binary' }, '10', '10']);
+  assert.deepStrictEqual([two.scores[0].best, one.scores[0].best, report.scores[0].best], [70, 50, 100]);
+  assert.deepStrictEqual(one.ratings.map(r => r.rating), [1, 3]);
+  assert.deepStrictEqual(one.reviews, [{ note: 'Worked in a group', asked: '2026-12-03T10:00:00.000Z', text: 'It helped a lot', done: '2026-12-04T10:00:00.000Z' }]);
+  assert.strictEqual(make({ to: '2026-12-03' }).report.units[0].steps[0].reviews[0].text, '', 'a review written after the last date is not shown');
+  assert.deepStrictEqual([one.marks.map(m => m.task), report.marks.map(m => [m.task, m.released]), report.undated], [['Marked later'], [['Whole unit', false]], 1]);
+  assert.deepStrictEqual([report.progress, report.todo], [{ done: 2, total: 4 }, [{ unit: 'u', left: ['Lesson 2', 'Lesson 4'] }]]);
+  assert.ok(!/ben|Bens/.test(JSON.stringify(report)), 'nothing about anyone else');
+  assert.deepStrictEqual(reportHighlights(report), { strengths: [{ unit: 'u', step: 1, name: 'Binary', percent: 70, rating: 3 }], focus: [{ unit: 'u', step: 0, name: 'Whole unit', percent: 20, rating: null }] });
+  assert.ok(!make({ from: '2026-12-11' }).ok && !make({ to: '' }).ok && !make({ email: 'zed@s.org' }).ok);
 }
 
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));
