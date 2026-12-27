@@ -1,0 +1,9 @@
+/* sign-in.html: the page people see until the course sheet says they are registered. */
+.gate-public { max-width: 460px; margin: 1.2rem auto 0; text-align: center; }
+.gate-public h2 { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.15rem; margin-bottom: 0.3rem; }
+.gate-public .subtitle, .gate .sign-in .subtitle { margin-bottom: 1rem; }
+.gate-public .btn { display: inline-block; text-decoration: none; }
+.gate .check-line { justify-content: center; }
+.gate .sign-in b { overflow-wrap: anywhere; }
+.gate-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 0.6rem; }
+.gate [hidden] { display: none; }

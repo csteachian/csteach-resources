@@ -350,6 +350,7 @@ function doGet(e) {
  *   { action: 'practice-score', token, resource, score, max, detail }   a practice page opened on its own
  *   { action: 'complete', token, course, unit, step }
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
+ *   { action: 'registered', token }       whether this account may use the site (sign-in.html)
  *   { action: 'report',   token, email, course, from, to }   admins: one student's work between two dates
  *   { action: 'mycourses', token }        the student's courses and progress (courses/my.html)
  *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
@@ -439,6 +440,13 @@ function doPost(e) {
         if (!saved.ok) return json({ ok: false, error: saved.error });
       }
       return json(Object.assign({ ok: true, email: email }, markbook(course, sharedData())));
+    }
+
+    // The website only opens for people in Access or Admins (assets/js/gate.js).
+    if (request.action === 'registered') {
+      const shared = sharedData();
+      const admins = shared.admins || [];
+      return json({ ok: true, email: email, admin: isAdmin(email, admins), registered: isRegistered(email, shared.access, admins) });
     }
 
     if (request.action === 'mycourses') {

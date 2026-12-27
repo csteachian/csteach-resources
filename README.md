@@ -39,6 +39,13 @@ straight from disk. Use a web server:
 - **On your own computer:** run `python -m http.server` in this folder and open
   <http://localhost:8000>.
 
+## Who can use it
+
+Only registered students and teachers. Everyone else gets a sign-in page (`sign-in.html`) with a link to
+<https://www.csteach.uk/>. Registered means being in the Access or Admins tab of the course sheet; see
+[Registered people only](apps-script/README.md#registered-people-only), including what this doesn't lock.
+Every new page needs `assets/js/gate.js` first in its `<head>`. The limit is off on `localhost`.
+
 ## Adding to the menu
 
 Add an entry to `resources` in `data/resources.json`:

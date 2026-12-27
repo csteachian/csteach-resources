@@ -156,7 +156,7 @@
     try {
       show(await api({ action: 'mycourses' }));
     } catch (err) {
-      forgetSignIn();
+      if (/sign in/i.test(err.message)) forgetSignIn();
       showSignIn(err.message);
     } finally {
       loadingBox.hidden = true;
