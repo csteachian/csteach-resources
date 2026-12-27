@@ -145,7 +145,7 @@ by each step's **focus** (see the course builder) where it has one, such as *Two
 
 ### Admin dashboard
 
-`courses/admin/` (https://csteachian.github.io/csteach-resources/courses/admin/) shows every course with its
+`courses/admin/` (https://plus.csteach.uk/courses/admin/) shows every course with its
 number of students, average progress and badges. Choose a course to see every student registered in
 **Access**: overall progress, steps done in each unit, badges, when they were last active (amber after
 7 days) and ⚠ for 3 or more wrong check answers. Click a student to see the step each unit is up to
@@ -376,7 +376,7 @@ The demo shows one of each.
       *Contact information*: your email. Tick to agree to the policy, then **Create**.
    3. In the left menu choose **Clients**, then **Create client**. Set *Application type* to
       **Web application**, give it a name, and under **Authorised JavaScript origins** press
-      *Add URI* and enter `https://csteachian.github.io` (no slash or path at the end).
+      *Add URI* and enter `https://plus.csteach.uk` (no slash or path at the end).
       Press **Create**.
    4. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`). You don't need the
       client secret. In the sheet choose *CSTeach → Set Google client ID…* and paste it.

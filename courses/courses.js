@@ -24,10 +24,22 @@ function el(tag, className, text) {
 
 function isAbsolute(url) { return /^https?:\/\//.test(url); }
 
-/** For a page on this same site, the address to show it inside the pop-up viewer. */
+/**
+ * The site used to live at csteachian.github.io/csteach-resources, and links saved in the Lessons
+ * sheet may still say so. Point them at wherever the site is now, so those pages count as part
+ * of this site: they open in the pop-up viewer and practice scores are saved.
+ */
+function currentSiteUrl(url) {
+  return typeof url === 'string' ? url.trim().replace(/^https?:\/\/csteachian\.github\.io\/csteach-resources(?:\/|$)/i, () => SITE_ROOT) : url;
+}
+
+// Other practice pages (SQL Simulator, Signal Room…) are published here, and open in the pop-up too.
+const PRACTICE_ORIGIN = 'https://csteachian.github.io';
+
+/** For a page on this site or on PRACTICE_ORIGIN, the address to show it inside the pop-up viewer. */
 function sameSiteEmbed(href) {
   const url = new URL(href, location.href);
-  if (url.origin !== location.origin) return null;
+  if (url.origin !== location.origin && url.origin !== PRACTICE_ORIGIN) return null;
   url.searchParams.set('embed', '1');
   return url.href;
 }
@@ -53,9 +65,10 @@ function isEdpuzzleEditor(link) { return /^https?:\/\/(?:www\.)?edpuzzle\.com\/q
 function itemTarget(item, courseId) {
   const edpuzzle = edpuzzleTarget(item.url);
   if (edpuzzle) return edpuzzle;
+  const url = currentSiteUrl(item.url);
   switch (item.type) {
     case 'notes': {
-      const href = item.url || `notes.html?c=${encodeURIComponent(courseId)}&n=${encodeURIComponent(item.notes)}`;
+      const href = url || `notes.html?c=${encodeURIComponent(courseId)}&n=${encodeURIComponent(item.notes)}`;
       const embed = sameSiteEmbed(href);
       return embed ? { href, embed } : { href, external: true };
     }
@@ -71,12 +84,12 @@ function itemTarget(item, courseId) {
       };
     case 'practice': {
       // Practice pages in this repository are given relative to the site root.
-      const href = isAbsolute(item.url) ? item.url : '../' + item.url;
+      const href = isAbsolute(url) ? url : '../' + url;
       const embed = sameSiteEmbed(href);
       return embed ? { href, embed } : { href, external: true };
     }
     default:
-      return { href: item.url, external: true };
+      return { href: url, external: true };
   }
 }
 
