@@ -1,0 +1,578 @@
+{
+  "_note": "Course content for courses/course.html?c=n5. Item types: notes, slides, video, quiz, practice, sheet, link. See README.md. \"focus\" names the step in the course sheet.",
+  "id": "n5",
+  "title": "National 5 Computing Science",
+  "code": "C816 75",
+  "units": [
+    {
+      "id": "cs",
+      "title": "Computer Systems",
+      "emoji": "🖥️",
+      "intro": "Data representation, computer structure, environmental impact and security precautions.",
+      "sections": [
+        {
+          "title": "Data Representation",
+          "objectives": [
+            "Describe and use binary to represent positive integers, and convert between binary and denary.",
+            "Describe floating-point representation of positive real numbers, using mantissa and exponent.",
+            "Describe extended ASCII (8-bit) used to represent characters.",
+            "Describe vector graphics (rectangle, ellipse, line and polygon, with their attributes) and bit-mapped graphics."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 101 - Introduction to Binary",
+              "focus": "Binary",
+              "slides": "18DMZgHCW-qzpVuPzwZc8Vn4xT4GtVvJcLsREB6FVIwk"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 102 - Units of Storage",
+              "focus": "Units of storage",
+              "slides": "1sBu-JoLigqAB_zYeTh8s-c0ygG5g8BgJWYl5g4VYlfs"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 103 - Floating Point Numbers",
+              "focus": "Floating point",
+              "slides": "1O-Pm_dsAQVsm0EDPHcIAR-U2CJVUZrXopqFfDPfTeKQ"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 104 - Storing Text",
+              "focus": "Storing text (ASCII)",
+              "slides": "1TgPzrRe26we-ZemzX1VElI-aO8enxgQvDWKq-c9mSsU"
+            },
+            {
+              "type": "practice",
+              "title": "Signal Room (ASCII)",
+              "url": "https://csteachian.github.io/signal-room/"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 105 - Storing Graphics",
+              "focus": "Storing graphics",
+              "slides": "1e7sKyJq_BqG2ogssHV3jdsRnYsXx14l6S2vkzSTvMCs"
+            }
+          ]
+        },
+        {
+          "title": "Computer Structure",
+          "objectives": [
+            "Describe the purpose of the processor (registers, ALU and control unit), memory locations with unique addresses, and the data and address buses.",
+            "Explain the need for interpreters and compilers to translate high-level program code to binary."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 106 - Processor Structure",
+              "focus": "Processor structure",
+              "slides": "12SRQTt2HEup2fndQ5OvLevogDn9AZCRRgS_PWrCQF7A"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 107 - Computer Memory",
+              "focus": "Memory",
+              "slides": "1mMeSqrzgFWHXGjMSaRCrVQesP8zW5QHgaxsPv5sRZSg"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 108 - Translator Programs",
+              "focus": "Translators",
+              "slides": "15NmvcS_IO95TR2AvkwmRVxHvzNJEMJ3GEqYoBPbwaCY"
+            }
+          ]
+        },
+        {
+          "title": "Environmental Impact",
+          "objectives": [
+            "Describe the energy use of computer systems, how settings can reduce it, and its effect on the environment."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 109 - Environmental Impact",
+              "focus": "Environmental impact",
+              "slides": "1pMQ1WHnaXW5HD_moRqoIygtRJNIaRP2LfZMj1H5vtTs"
+            }
+          ]
+        },
+        {
+          "title": "Security Precautions",
+          "objectives": [
+            "Describe the role of firewalls and the use made of encryption in electronic communications."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 110 - Security Precautions",
+              "focus": "Security precautions",
+              "slides": "1E3Em_JTdDnzecQJufVDU6WTiz_UI4YaRivLGafFRk90"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wdd",
+      "title": "Web Design",
+      "emoji": "🌐",
+      "intro": "Web design and development: analysis, design, HTML, CSS, JavaScript, testing and evaluation.",
+      "sections": [
+        {
+          "title": "Analysis",
+          "objectives": [
+            "Identify the end-user and functional requirements of a website."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 201 - Introduction and Analysis",
+              "focus": "Web analysis",
+              "slides": "1QAeowigwXpx7q_k5ZNR8nV-znonbDNBngeNMJFJr2R0"
+            }
+          ]
+        },
+        {
+          "title": "Design",
+          "objectives": [
+            "Describe and use a website structure with a home page, linked multimedia pages and external links.",
+            "Describe, use and read wireframes and low-fidelity prototypes.",
+            "Describe the implications of the Copyright, Designs and Patents Act 1988 for web content.",
+            "Compare standard file formats, and explain the factors affecting file size and quality and the need for compression."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 202 - Navigation and Wireframes",
+              "focus": "Navigation and wireframes",
+              "slides": "1IJRzrFB-UPab5IFX-MisrQN95vcEVR-sf0piA8JZ0eo"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 203 - Copyright, Designs and Patents Act",
+              "focus": "Copyright",
+              "slides": "1Em7Pnk3vb-R_MaK_nyICk4-QUk1GLNvg6-SIsFAQ6TI"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 204 - Standard File Formats",
+              "focus": "File formats",
+              "slides": "1b2z4NsGYXwO_cZVvGSl4J5QOpC7vjyy0cDkZFUiwHaQ"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 205 - Factors Affecting Size and Quality of Multimedia",
+              "focus": "Multimedia size and quality",
+              "slides": "1Ug9Fz3EUbLlmpKhWKoiNCWiYuhnul8qbps58J-lbOgI"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 206 - The Need for Compression",
+              "focus": "Compression",
+              "slides": "1prmEQIJ8kOMHreHc_9OfSEwqdybqpgq5mV36XsqM6Uc"
+            }
+          ]
+        },
+        {
+          "title": "Implementation and prototyping",
+          "objectives": [
+            "Describe and use internal and external CSS, with selectors, classes and IDs, to style web pages.",
+            "Describe and use HTML tags for page structure, headings, text, images, audio, video and lists.",
+            "Implement internal and external hyperlinks, using relative and absolute addressing.",
+            "Describe and identify JavaScript for mouse events (onmouseover and onmouseout)."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 207 - Introduction to CSS",
+              "focus": "Introduction to CSS",
+              "slides": "1W1zwjcDlH-B0TWVgm8NR2rsSdFn_38faD-bAYlI2ukw"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 208 - Low Fidelity Prototyping",
+              "focus": "Low-fidelity prototypes",
+              "slides": "1Z4FS-g07gJtT8lQo1ZL2kw4dLn0X_39-jrjx8wAlauo"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 209 - More CSS",
+              "focus": "More CSS",
+              "slides": "1fCj0SJA4Lvirbu0k0JThA4AF8PtRaz1rV-wB5FdX7SA"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 210a - HTML Tags",
+              "focus": "HTML tags (part 1)",
+              "slides": "1PeFLaPJkFSn69Z9LvqTkLRJpYvro45bfYCQyumErIqA"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 210b - HTML Tags",
+              "focus": "HTML tags (part 2)",
+              "slides": "1jypCr9e5weAvNxGUiEgQ5bzJbSnOv5WJ83nllLISq04"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 211 - Hyperlinks",
+              "focus": "Hyperlinks",
+              "slides": "1lK-6lXeJpvpPKyQ83SSDKCzZQUKlhejGfn1lCJ84t4U"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 212 - JavaScript",
+              "focus": "JavaScript",
+              "slides": "1nVGsJvC7rmmPVbYgA8ImdZDKZVwL8IbEH1IOZuvMIbI"
+            }
+          ]
+        },
+        {
+          "title": "Testing and evaluation",
+          "objectives": [
+            "Describe and use testing to check that a website matches its design, and that its links and navigation work.",
+            "Evaluate a website in terms of fitness for purpose."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 213 - Testing",
+              "focus": "Web testing",
+              "slides": "1XwI9lh8gKJmnwY4wx0_9deI-JEOeFK9sCI1dMwWi-8w"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 214 - Evaluation",
+              "focus": "Web evaluation",
+              "slides": "1DzssyKgFicsVN3H3d3dFMsluGBLQZAXERUAPgdjuMOk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sdd",
+      "title": "Software",
+      "emoji": "🐍",
+      "intro": "Software design and development: analysis, design, Python, standard algorithms, testing and evaluation.",
+      "sections": [
+        {
+          "title": "Development and analysis",
+          "objectives": [
+            "Describe the stages of an iterative development process.",
+            "Identify the purpose and functional requirements of a problem, in terms of inputs, processes and outputs."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 301 - Development Methodologies",
+              "focus": "Development methodologies",
+              "slides": "1bNJxG37Y1qulGT9lZB8oNcpuaJeLQJIOPOaE2XwyQNk"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 302 - Analysis",
+              "focus": "Software analysis",
+              "slides": "1sTwuDSuAOU7dNITujR5rBYUGFYbZDUUiN4OgPV7NM10"
+            }
+          ]
+        },
+        {
+          "title": "Data types and structures",
+          "objectives": [
+            "Describe and use character, string, numeric (integer and real) and Boolean data types, and 1D arrays."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 303 - Data Types and Structures",
+              "focus": "Data types and structures",
+              "slides": "1HT-VtYkUfzu6Je0SJp5kk2UJhmmI_u67L8mppcGPKDc"
+            }
+          ]
+        },
+        {
+          "title": "Design",
+          "objectives": [
+            "Read and use structure diagrams, flowcharts and pseudocode to design solutions.",
+            "Describe, use and read user-interface designs, using a wireframe."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 304 - Structure Diagrams",
+              "focus": "Structure diagrams",
+              "slides": "16e6MIMY2bbNukd55nksbFxHakgS-LZiJj0PnJujOqSs"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 305 - Flow Charts",
+              "focus": "Flowcharts",
+              "slides": "12EG3pQDv5DhDzOsmOHy47BhkEAIz-7VIEwcxPde6lSg"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 306 - Pseudocode",
+              "focus": "Pseudocode",
+              "slides": "1c3u-eN05azcpyvganI8f51QZS-XA93gD8hbiEzk_gIo"
+            },
+            {
+              "type": "practice",
+              "title": "Program Design (Flowcharts + Pseudocode)",
+              "url": "https://csteachian.github.io/n5-program-design/"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 307 - Program Wireframes",
+              "focus": "Program wireframes",
+              "slides": "1PZVs-1M600tpAJ49jaBZaYHErD3FI_R5kMPn9NwmidE"
+            }
+          ]
+        },
+        {
+          "title": "Standard algorithms",
+          "objectives": [
+            "Describe and use the input validation, running total within a loop and traversing a 1D array algorithms."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 308a - Input Validation",
+              "focus": "Input validation",
+              "slides": "1MHZ5H5C8YAVe5FGuJ6gt96lK9yBaigTB2lP4bhsf4AE"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 308b - Running Total",
+              "focus": "Running total",
+              "slides": "1FdQrCxZAkWm5j6IBoA0QpWkLoKtLifUBxUaP5pO10ys"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 308c - Traversing a 1D Array",
+              "focus": "Traversing a 1D array",
+              "slides": "1okO_96g55GLBCCSEyvrkDcOltU479a8UZFq1Qqnt7p0"
+            },
+            {
+              "type": "practice",
+              "title": "Pseudocode to Python practice",
+              "url": "p2pc/"
+            }
+          ]
+        },
+        {
+          "title": "Testing and evaluation",
+          "objectives": [
+            "Describe, identify and use normal, extreme and exceptional test data.",
+            "Describe and identify syntax, execution and logic errors.",
+            "Evaluate a solution in terms of fitness for purpose, efficient use of coding constructs, robustness and readability."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 309 - Testing",
+              "focus": "Software testing",
+              "slides": "1WR5x_ZO-iaZIa229crmSkI6aTJi7gbZ5dBBNK_X-FU4"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 310 - Evaluation",
+              "focus": "Software evaluation",
+              "slides": "18Xn49o-nxpLy0HgY-YiyM3AQGBeQQ0K32iLODojhBrI"
+            }
+          ]
+        },
+        {
+          "title": "Python",
+          "objectives": [
+            "Use variables, arithmetic operations and string concatenation in a program.",
+            "Use selection with simple and complex conditions, and fixed and conditional loops.",
+            "Use predefined functions with parameters: random, round and length."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 311a - Python: Variables + Operations",
+              "focus": "Python: variables and operations",
+              "slides": "1npqs2zAS2-7QSUxDcKJ_daFsQRjvHaqkN_8Hz3xUrbA"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 311b - Python: Strings",
+              "focus": "Python: strings",
+              "slides": "1ozNZPyAL7OGWXEx7ehLeXG4ze8Ucb9y4lRdqDKRieZc"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 311c - Python: Selection Statements",
+              "focus": "Python: selection",
+              "slides": "1L7CltoGJu7VEm4EU8bvuTIiVaJxhy_zA6yoqAqulN0I"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 311d - Python: Fixed + Conditional Loops",
+              "focus": "Python: loops",
+              "slides": "11lvu6IztLdTBewtlt6W8ugaIS6T1QE6W3_CuuPTX4H8"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 311e - Python: Predefined Functions",
+              "focus": "Python: predefined functions",
+              "slides": "15bccJf--IKo5BE70XycCjYuKfow4wtC29AQMwSfuuxk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dbdd",
+      "title": "Databases",
+      "emoji": "🗄️",
+      "intro": "Database design and development: analysis, design, implementation, testing and evaluation.",
+      "sections": [
+        {
+          "title": "Analysis and data protection",
+          "objectives": [
+            "Identify the end-user and functional requirements of a database problem.",
+            "Describe the implications of the UK General Data Protection Regulation (UK GDPR)."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 401 - What is a Database?",
+              "focus": "What is a database?",
+              "slides": "1FbriK6z3zVcyqEltt7DXK1eda1E1HnMlIV-hhIJejkc"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 402 - General Data Protection Regulation (GDPR)",
+              "focus": "GDPR",
+              "slides": "1zDG_-Ax-wEclcCtJlyBKtFm5mDR9K2nhMF6L4Fdc2Kg"
+            }
+          ]
+        },
+        {
+          "title": "Design",
+          "objectives": [
+            "Describe and use a data dictionary, with attribute types and validation.",
+            "Describe and use entity-relationship diagrams with two entities, including primary and foreign keys and one-to-many relationships."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 403 - Data Dictionaries",
+              "focus": "Data dictionaries",
+              "slides": "19LjEghMszjyBy9KpWNev0RZLXjRaNs77d88ujcCMII0"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 404a - A Relational Database Example",
+              "focus": "Relational databases",
+              "slides": "1SqolUEWlsnRzRtKw_P0FE7txffc9z0Rsi8Oe6OCxoxg"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 404b - Entity Relationship Diagrams",
+              "focus": "Entity-relationship diagrams",
+              "slides": "1pRyDAvst1MtDvSuAw74TtjuPOsvvjrCnsbr0Zq7MD1s"
+            }
+          ]
+        },
+        {
+          "title": "Implementation and queries",
+          "objectives": [
+            "Implement a relational database with two linked tables and referential integrity.",
+            "Design and use queries to search and sort data."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 406 - Creating Databases using MS Access",
+              "focus": "Creating a database",
+              "slides": "1Rbi4R1Rs7Q0HqHxm6DaSUkJqK4PO1IblGRi3xa7ZORo"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 407 - Query Design",
+              "focus": "Query design",
+              "slides": "19K6to2y1tAyu9LrSbdYjfLq2K15jJXgTHGAQjoF8enM"
+            }
+          ]
+        },
+        {
+          "title": "Testing and evaluation",
+          "objectives": [
+            "Describe and use testing to check that queries give the expected output.",
+            "Evaluate a database in terms of fitness for purpose and accuracy of output."
+          ],
+          "items": [
+            {
+              "type": "slides",
+              "title": "Lesson 408 - Testing",
+              "focus": "Database testing",
+              "slides": "173hoFYAexCF-hIlfJi4qRdEbvz2WVgFMNL5uXfd4gNc"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 409 - Evaluation",
+              "focus": "Database evaluation",
+              "slides": "114tccypkjXSdK7aUnnl4qiVXW1x4BXHR92cm5sDMLcU"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "revision",
+      "title": "Revision",
+      "emoji": "📚",
+      "intro": "Past papers, practice and useful websites.",
+      "sections": [
+        {
+          "title": "Past papers and practice",
+          "objectives": [
+            "Revise the whole course with past papers and interactive practice."
+          ],
+          "items": [
+            {
+              "type": "sheet",
+              "title": "Past papers aligned to course specification",
+              "url": "https://docs.google.com/spreadsheets/d/1Jsj9YSlRvhQf_CQSh2TcViksFyQ4q2fdMij84G3yRtg/view"
+            },
+            {
+              "type": "link",
+              "title": "SQA past papers",
+              "url": "https://www.sqa.org.uk/pastpapers/findpastpaper.htm"
+            },
+            {
+              "type": "practice",
+              "title": "Pseudocode to Python converter",
+              "url": "p2pc/"
+            }
+          ]
+        },
+        {
+          "title": "Useful revision websites",
+          "objectives": [],
+          "items": [
+            {
+              "type": "link",
+              "title": "Current National 5 site (videos and quizzes)",
+              "url": "https://n5cs.csteach.uk"
+            },
+            {
+              "type": "link",
+              "title": "Achieve (Hashtag Learning)",
+              "url": "https://achieve.hashtag-learning.co.uk/"
+            },
+            {
+              "type": "link",
+              "title": "Anki flashcards",
+              "url": "https://apps.ankiweb.net/"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
