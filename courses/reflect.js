@@ -46,7 +46,7 @@ const Reflection = (function () {
     title.tabIndex = -1;
     form.append(title, el('p', 'reflect-help', 'Have your marked paper open in front of you. This isn’t marked, so be honest. It takes about 20 minutes, and you can save it and come back. When you finish, a copy is emailed to you.'));
 
-    form.appendChild(el('p', 'reflect-private', '🔒 Your teacher sees only section 5 (your action plan) and section 6. The rest is for you.'));
+    form.appendChild(el('p', 'reflect-private', '🔒 Your teacher sees only section 5 (your action plan, and what you write when you review it) and section 6. The rest is for you.'));
 
     const section = (n, name, help) => {
       const part = el('section', 'card reflect-part');
@@ -307,10 +307,61 @@ const Reflection = (function () {
 
   /* ── Afterwards ── */
 
-  /** The action plan. onTick(index, done) is given for the student, who can tick actions off. */
+  /** What a student wrote when an action's date came. */
+  function reviewed(review, mine) {
+    const box = el('span', 'reflect-review');
+    const line = (label, text) => { const l = el('span'); l.append(el('b', null, label), ` ${text}`); box.appendChild(l); };
+    line(mine ? 'What I did:' : 'What they did:', review.did);
+    if (review.question) line(mine ? 'My question:' : '❓ Question:', review.question);
+    return box;
+  }
+
+  /**
+   * The question a student is asked when an action's date comes. draft keeps what is half written if the
+   * page is redrawn. send({ did, question, done }) saves it and redraws the page, or throws.
+   */
+  function reviewForm(action, draft, send) {
+    const form = el('form', 'reflect-due');
+    form.noValidate = true;
+    form.append(el('p', 'reflect-due-title', `⏰ Time to review your action from ${showDay(action.when)}`), el('blockquote', null, action.what));
+    const ask = (label, key, help) => {
+      const box = el('textarea', 'check-input review-input');
+      box.rows = 2; box.maxLength = 600; box.value = draft[key] || ''; if (help) box.placeholder = help;
+      const tag = el('label', 'reflect-q', label);
+      tag.appendChild(box);
+      box.addEventListener('input', () => { draft[key] = box.value; });
+      form.appendChild(tag);
+      return box;
+    };
+    const did = ask('What have I done to meet this?', 'did');
+    const question = ask('Do I have any further questions? (optional)', 'question', 'Your teacher will get this question');
+    const label = el('label', 'reflect-met');
+    const met = el('input');
+    met.type = 'checkbox'; met.checked = 'done' in draft ? draft.done : action.done;
+    met.addEventListener('change', () => { draft.done = met.checked; });
+    label.append(met, el('span', null, 'I have finished this action'));
+    const error = el('p', 'review-error');
+    error.setAttribute('role', 'alert');
+    const save = el('button', 'btn btn-primary', 'Send my review');
+    save.type = 'submit';
+    form.append(label, el('p', 'reflect-help', 'Your teacher can read this review.'), error, save);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      error.textContent = '';
+      if (did.value.trim().length < REVIEW_MIN) { error.textContent = 'Write a sentence about what you have done.'; did.focus(); return; }
+      save.disabled = true; save.textContent = 'Sending…';
+      try { await send({ did: did.value, question: question.value, done: met.checked }); } catch (err) {
+        error.textContent = err.message;
+        save.disabled = false; save.textContent = 'Send my review';
+      }
+    });
+    return form;
+  }
+
+  /** The action plan. onTick(action, tickbox) is given for the student, who can tick actions off. */
   function planList(answers, onTick) {
     const list = el('ul', 'reflect-plan');
-    answers.plan.forEach((p, i) => {
+    answers.plan.forEach(p => {
       const row = el('li');
       const text = el('span', p.done ? 'reflect-ticked' : null, p.what);
       const more = [p.resource, showDay(p.when)].filter(Boolean).join(' · ');
@@ -319,10 +370,12 @@ const Reflection = (function () {
         const label = el('label');
         const box = el('input');
         box.type = 'checkbox'; box.checked = p.done;
-        box.addEventListener('change', () => onTick(i, box));
+        box.addEventListener('change', () => onTick(p, box));
         label.append(box, text);
         row.appendChild(label);
       } else row.append(p.done ? '✅ ' : '⬜ ', text);
+      const review = actionReview(answers, p);
+      if (review) text.appendChild(reviewed(review, Boolean(onTick)));
       list.appendChild(row);
     });
     const r = answers.retest;
@@ -347,10 +400,12 @@ const Reflection = (function () {
     say('What would help most:', a.help);
     box.appendChild(el('p', null)).appendChild(el('b', null, 'Action plan'));
     box.appendChild(planList(a));
+    // Reviews of actions the student has since changed.
+    a.reviews.filter(r => !a.plan.some(p => actionReview(a, p) === r)).forEach(r => { const p = el('p'); p.append(el('b', null, 'Earlier action:'), ` ${r.what}`, reviewed(r)); box.appendChild(p); });
     say('Resources for the re-test:', a.resources);
     say('To keep it fresh:', a.fresh);
     return box;
   }
 
-  return { sheet, planList, summary };
+  return { sheet, planList, reviewForm, summary };
 })();

@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, reflectionRow, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
@@ -572,6 +572,29 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
     assert.ok(sent.includes('Convert 5 numbers') && !/Flip the bits|the night before|re-read my notes|predicted|"lost"|"before"/.test(sent), 'sections 1 to 4 stay private');
   });
   assert.deepStrictEqual(adminView(d)[0].students.map(s => s.marks.filter(m => m.task === 'CS test').map(m => m.reflection && m.reflection.answers.chat)), [['yes'], [null]]);
+  // On an action's date the student is asked about it
+  const action = { what: 'Convert 5 numbers', when: '2026-12-30' };
+  const change = (request, today) => reflectionRow('amy@s.org', 'higher', Object.assign({ key }, request), marks(), today);
+  const review = Object.assign({ did: 'I converted all five', question: 'What about -128?', done: true }, action);
+  assert.deepStrictEqual([dueActions(marks()[0].reflection, '2026-12-29').length, dueActions(marks()[0].reflection, '2026-12-30').length], [0, 1]);
+  assert.match(change({ review }, '2026-12-29').error, /not come yet/);
+  assert.match(change({ review: Object.assign({}, review, { did: 'yes' }) }, '2026-12-30').error, /sentence/);
+  assert.match(change({ review: Object.assign({}, review, { what: 'Other' }) }, '2026-12-30').error, /changed/);
+  assert.strictEqual(JSON.parse(change({ tick: Object.assign({ done: true }, action) }).row.answers).plan[0].done, true);
+  const before = Date.now() - 1000;
+  const sent = change({ review }, '2026-12-30');
+  assert.ok(sent.ok, sent.error);
+  assert.strictEqual(sent.row.questions, 'Convert 5 numbers: What about -128?');
+  d.reflections = [Object.assign({ time: new Date() }, sent.row)];
+  assert.deepStrictEqual([marks()[0].reflection.answers.plan[0].done, dueActions(marks()[0].reflection, '2027-01-30').length], [true, 0]);
+  assert.match(change({ review }, '2026-12-30').error, /already/);
+  assert.strictEqual(JSON.parse(make().row.answers).reviews.length, 1, 'saving the sheet from an old page keeps reviews');
+  assert.ok(JSON.stringify(marksView('higher', d).tasks).includes('What about -128?'), 'the teacher gets the question');
+  assert.deepStrictEqual(reflectionNotices(marks()).map(n => [n.kind, n.open]), [['action', false], ['reflection', false]]);
+  assert.deepStrictEqual([reflectionQuestions(d.reflections, before).map(q => [q.email, q.question]), reflectionQuestions(d.reflections, Date.now() + 1000)], [[['amy@s.org', 'What about -128?']], []]);
+  d.reflections = [Object.assign({ time: new Date() }, make({ plan: [{ what: 'Convert 5 numbers', when: '2027-01-05' }] }).row)];
+  assert.strictEqual(dueActions(marks()[0].reflection, '2027-01-05').length, 1, 'a new date is asked about again');
+  d.reflections[0].answers = JSON.stringify(Object.assign(JSON.parse(d.reflections[0].answers), { reviews: [] }));
   d.reflections[0].time = '2020-01-01T00:00:00Z';
   assert.strictEqual(reflectionNotices(marks()).length, 0, 'done long ago');
   d.reflections[0].answers = 'edited by hand';

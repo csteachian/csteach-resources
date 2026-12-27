@@ -175,6 +175,26 @@
   }
 
   // A check test to look back at. The form is beside the mark, on My courses.
+  function actionCard(n) {
+    const course = courseInfo(n.course);
+    const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
+    const top = el('div', 'notify-top');
+    top.append(el('span', 'notify-icon', n.open ? '⏰' : '✅'),
+      el('span', 'notify-what', n.open ? 'Review an action from your plan' : 'You reviewed an action'),
+      el('span', 'notify-when', n.open ? `due ${when(n.date)}` : `done ${when(n.done)}`));
+    box.append(top, el('h3', 'notify-step', n.what), el('p', 'notify-where', `${course.emoji || ''} ${course.title} · ${n.task}`.trim()));
+    if (n.open) {
+      box.appendChild(el('p', 'notify-status', 'Say what you have done to meet this, and ask your teacher any further questions.'));
+      const go = el('a', 'btn btn-primary notify-go', 'Review this action');
+      go.href = `my.html?${demo ? 'demo&' : ''}action=${encodeURIComponent(n.course + '|' + n.key)}`;
+      box.appendChild(go);
+    } else {
+      box.appendChild(el('p', 'notify-answer', `“${n.did}”`));
+      if (n.question) box.appendChild(el('p', 'notify-answer', `Your question: ${n.question}`));
+    }
+    return box;
+  }
+
   function reflectionCard(n) {
     const course = courseInfo(n.course);
     const unit = (unitNames[n.course] || []).find(u => u.id === n.unit);
@@ -201,6 +221,7 @@
   }
 
   function card(n) {
+    if (n.kind === 'action') return actionCard(n);
     if (n.kind === 'reflection') return reflectionCard(n);
     const course = courseInfo(n.course);
     const unit = (unitNames[n.course] || []).find(u => u.id === n.unit) || { title: n.unit, emoji: '' };

@@ -213,18 +213,33 @@
 
   const saveReflection = (m, answers, finish) => api({ action: 'reflect', course: m.course, key: m.key, answers, finish });
 
+  const changeAction = (m, change) => api(Object.assign({ action: 'reflect', course: m.course, key: m.key }, change));
+  const reviewDrafts = {}; // half-written reviews, so ticking an action or signing in again doesn't lose them
+  let showReview = params.get('action') || ''; // from the notifications page
+
   function reflectionRowFor(m) {
     const row = el('li', 'my-reflection');
+    if (showReview === m.course + '|' + m.key) { showReview = ''; setTimeout(() => row.scrollIntoView({ block: 'start' }), 50); }
     const r = m.reflection;
     if (r && r.done) {
       row.appendChild(el('p', 'reflect-heading', 'My action plan'));
       const error = el('p', 'review-error');
       error.setAttribute('role', 'alert');
-      row.appendChild(Reflection.planList(r.answers, async (i, tick) => {
-        const answers = Object.assign({}, r.answers, { plan: r.answers.plan.map((p, j) => (j === i ? Object.assign({}, p, { done: tick.checked }) : p)) });
+      dueActions(r).forEach(p => {
+        const id = [m.course, m.key, p.what, p.when].join('|');
+        const draft = reviewDrafts[id] = reviewDrafts[id] || {};
+        row.appendChild(Reflection.reviewForm(p, draft, async review => {
+          const result = await changeAction(m, { review: Object.assign({ what: p.what, when: p.when }, review) });
+          delete reviewDrafts[id];
+          showMarks(result.marks);
+          marksBox.querySelector('h2').after(Object.assign(el('p', 'reflect-sent', review.question.trim() ? 'Saved. Your question has been passed to your teacher.' : 'Saved. Your teacher can see your review.'), { role: 'status' }));
+          marksBox.scrollIntoView({ block: 'start' });
+        }));
+      });
+      row.appendChild(Reflection.planList(r.answers, async (p, tick) => {
         const boxes = [...marksBox.querySelectorAll('.reflect-plan input')];
         boxes.forEach(b => { b.disabled = true; });
-        try { showMarks((await saveReflection(m, answers, false)).marks); } catch (err) {
+        try { showMarks((await changeAction(m, { tick: { what: p.what, when: p.when, done: tick.checked } })).marks); } catch (err) {
           tick.checked = !tick.checked;
           boxes.forEach(b => { b.disabled = false; });
           error.textContent = err.message;

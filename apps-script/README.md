@@ -32,7 +32,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
-| **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
+| **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
 | **CheckTests** | `course`, `unit`, `source`, `task`, `topics`, `questions`, `revision` | What was in each check test, filled in from the markbook. Made automatically. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
@@ -191,7 +191,8 @@ you to allow the script to send email and run on a timer; say yes. From then on,
 6pm and 7pm (UK time; Google picks the minute), everyone in the **Admins** tab gets an email
 listing the students who rated a step 😟 or 😕 and haven't been asked to review it yet, grouped by
 step with how long ago they rated it, and a button to the dashboard. A student who reviewed a step
-but still rated it low counts as waiting again. On a day when nobody is waiting, no email is sent.
+but still rated it low counts as waiting again. Any further questions students asked when reviewing their
+action plans since the last email are at the top. On a day with neither, no email is sent.
 **Send the support email now** sends one straight away (even if nobody is waiting) so you can see
 it, and **Daily support email: turn off** stops it. Course and unit names come from the website;
 if it can't be reached the email uses the ids.
@@ -257,14 +258,21 @@ box takes one entry per line, and all are optional:
 | Questions | `1a \| SQL` (number, and one of the sub-topics) | Students type the question numbers |
 | Ways to revise | `practised writing SQL by hand` | A general list is used |
 
+**Reviewing actions.** On an action's date (UK time), it appears in the student's **Notifications**, and under the
+test's mark on *My courses* they are shown the action and asked *What have I done to meet this?* and *Do I have
+any further questions?* It stays there until they answer. If they change an action or its date, they are asked
+about it again on the new date. Their answers appear under the action in the markbook and on the dashboard. The
+number of questions is beside *8 of 11 reflected*, students with questions come first in the list, and new
+questions are at the top of the daily support email (when it is on; see above).
+
 **The student's copy.** Pressing *Finish* emails the student a copy of the whole sheet, from the Google account
 that owns the script. *Save changes* on a finished sheet sends a new copy; ticking off an action doesn't. Google
 limits how many emails a script can send in a day (see <https://developers.google.com/apps-script/guides/services/quotas>).
 If one can't be sent, the reflection is still saved and the student is told.
 
 **Reading them.** In the markbook, under the test's name, you see how many students have finished (*📝 8 of 11
-reflected*). Press it for each student's action plan, re-test and section 6. Students who asked for a chat come
-first. The same is under the test's mark on the dashboard. Sections 1 to 4 are private to the student: the
+reflected*). Press it for each student's action plan, re-test, reviews and section 6. Students with further questions,
+then those who asked for a chat, come first. The same is under the test's mark on the dashboard. Sections 1 to 4 are private to the student: the
 script never sends them to the teacher pages, and students are told so. They are stored in the sheet, in the
 `answers` column of **Reflections**, which starts hidden. Anyone who can open the sheet could unhide it.
 

@@ -35,7 +35,7 @@
  *   Marks     email | course | unit | step | source | task | mark | max | date | released
  *             marks from outside the lessons (Achieve, check tests, prelims…), one row per student per
  *             task, written by courses/admin/marks.html. Students see their own once released is "yes".
- *   Reflections email | course | unit | source | task | status | action_plan | for_teacher | chat | time | answers
+ *   Reflections email | course | unit | source | task | status | action_plan | for_teacher | chat | questions | time | answers
  *             written by the script: each student's reflection on a check test, one row per student per
  *             test. answers is the whole sheet, in a hidden column as students are told only
  *             their action plan and message are read; the other columns are for reading here.
@@ -69,7 +69,7 @@ const SHEETS = {
   Courses:  ['course', 'title', 'emoji'],
   Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time'],
   Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released'],
-  Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'action_plan', 'for_teacher', 'chat', 'time', 'answers'],
+  Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'action_plan', 'for_teacher', 'chat', 'questions', 'time', 'answers'],
   CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision']
 };
 
@@ -159,7 +159,8 @@ function refreshSiteData() {
 /* ── Daily support email ──
  * At about 6pm (UK time) every day, everyone in the Admins tab gets an email listing the students
  * who rated a step 😟 or 😕 and haven't been asked to review it since, so nobody waits unnoticed.
- * Nothing is sent on a day when there is nobody waiting. Turn it on from the CSTeach menu.
+ * It also has the further questions students asked when reviewing their action plans, since the last email.
+ * Nothing is sent on a day when there is nobody waiting and no questions. Turn it on from the CSTeach menu.
  */
 const SUPPORT_EMAIL_HOUR = 18;
 const SITE_URL = 'https://plus.csteach.uk/'; // where the website is published
@@ -168,7 +169,7 @@ function turnOnSupportEmail() {
   turnOffSupportEmail(true);
   ScriptApp.newTrigger('sendSupportEmail').timeBased().atHour(SUPPORT_EMAIL_HOUR).everyDays(1).inTimezone(TIME_ZONE).create();
   SpreadsheetApp.getUi().alert('Daily support email is on',
-    `Every day between ${SUPPORT_EMAIL_HOUR}:00 and ${SUPPORT_EMAIL_HOUR + 1}:00 (UK time), everyone in the Admins tab gets an email listing students who rated a step 😟 or 😕 and haven't been asked to review it yet. No email is sent on days when nobody is waiting.\n\nUse "Send the support email now" to see what it looks like.`,
+    `Every day between ${SUPPORT_EMAIL_HOUR}:00 and ${SUPPORT_EMAIL_HOUR + 1}:00 (UK time), everyone in the Admins tab gets an email listing students who rated a step 😟 or 😕 and haven't been asked to review it yet, and any questions students asked about their action plans. No email is sent on days when there is nothing to tell you.\n\nUse "Send the support email now" to see what it looks like.`,
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
@@ -189,15 +190,34 @@ function sendSupportEmail(options) {
   if (!admins.length) return 0;
   const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), readOptional('Quizzes')), checks: readTab('Checks'), quizzes: readOptional('Quizzes'), progress: readTab('Progress'), activity: readTab('Activity') };
   const digest = supportDigest(adminView(data), Date.now());
-  if (!digest.steps.length && !always) return 0;
+  // Each question goes in one email: those asked since the last run (or in the last day, the first time).
+  const props = PropertiesService.getScriptProperties();
+  const now = Date.now();
+  const questions = reflectionQuestions(readReflections(), Number(props.getProperty('QUESTIONS_SENT')) || now - 86400000);
+  if (!digest.steps.length && !questions.length && !always) { props.setProperty('QUESTIONS_SENT', String(now)); return 0; }
   const names = siteNames();
   const day = Utilities.formatDate(new Date(), TIME_ZONE, 'EEE d MMM');
-  const subject = digest.students
+  const asked = questions.length ? `${questions.length} question${questions.length === 1 ? '' : 's'} from students` : '';
+  const subject = asked ? `CSTeach: ${asked}${digest.students ? `, ${digest.students} waiting for support` : ''} (${day})` : digest.students
     ? `CSTeach: ${digest.students} student${digest.students === 1 ? '' : 's'} waiting for support (${day})`
     : `CSTeach: nobody waiting for support (${day})`;
-  const mail = supportEmailBody(digest, names);
+  const mail = addQuestions(supportEmailBody(digest, names), questions, names);
   MailApp.sendEmail({ to: admins.join(','), subject: subject, body: mail.text, htmlBody: mail.html, name: 'CSTeach' });
+  props.setProperty('QUESTIONS_SENT', String(now)); // only once it has been sent, so a failed email loses nothing
   return admins.length;
+}
+
+/** Puts the questions students asked about their action plans at the top of the support email. */
+function addQuestions(mail, questions, names) {
+  if (!questions.length) return mail;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '<br>');
+  const title = 'Questions from students about their action plans';
+  const where = q => `${(names.courses[q.course] && names.courses[q.course].title) || q.course} · ${q.task}`;
+  return {
+    text: [title, ''].concat(questions.map(q => `${q.email} (${where(q)})\n  Question: ${q.question}\n  Action: ${q.what}\n  What they did: ${q.did}\n`)).join('\n') + '\n' + mail.text,
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222"><h3 style="font-size:16px;margin:0 0 8px">${title}</h3>` +
+      questions.map(q => `<p style="margin:0 0 14px"><b>${esc(q.email)}</b> <span style="color:#666">(${esc(where(q))})</span><br><b>Question:</b> ${esc(q.question)}<br><b>Action:</b> ${esc(q.what)}<br><b>What they did:</b> ${esc(q.did)}</p>`).join('') + '</div><hr>' + mail.html
+  };
 }
 
 /** Course and unit names from the website's course files, and the Courses tab. Falls back to ids. */
@@ -341,7 +361,8 @@ function doGet(e) {
  *   { action: 'marks-save', token, course, key, task, marks }  admins: saves one task's marks (saveMarks in Rules.gs)
  *   { action: 'marks-delete', token, course, key }             admins: removes a task and all its marks
  *   { action: 'notifications', token }   the student's review requests and check tests to reflect on, on every course
- *   { action: 'reflect', token, course, key, answers, finish }   a student's reflection on a check test
+ *   { action: 'reflect', token, course, key, answers, finish }   a student's reflection on a check test,
+ *                                                            or with tick or review instead of answers, one of its actions
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {

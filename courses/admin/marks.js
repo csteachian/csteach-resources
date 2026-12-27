@@ -201,10 +201,11 @@
       first.appendChild(name);
       // A check test: how many students have finished their reflection, once they can see their marks.
       const set = Object.values(t.reflections || {}).filter(r => r.done).length;
+      const questions = Object.values(t.reflections || {}).reduce((n, r) => n + (r.done ? r.answers.reviews.filter(x => x.question).length : 0), 0);
       if (t.reflections && (t.released || Object.keys(t.reflections).length)) {
-        const read = el('button', 'm-open m-read', `📝 ${set} of ${Object.keys(t.marks).length} reflected`);
+        const read = el('button', 'm-open m-read', `📝 ${set} of ${Object.keys(t.marks).length} reflected${questions ? ` · ❓ ${questions} question${questions === 1 ? '' : 's'}` : ''}`);
         read.type = 'button';
-        read.setAttribute('aria-label', `Read reflections on ${t.task}: ${set} of ${Object.keys(t.marks).length} finished`);
+        read.setAttribute('aria-label', `Read reflections on ${t.task}: ${set} of ${Object.keys(t.marks).length} finished${questions ? `, ${questions} further question${questions === 1 ? '' : 's'}` : ''}`);
         read.addEventListener('click', () => openReflections(t));
         first.appendChild(read);
       }
@@ -260,8 +261,9 @@
     const groupsOf = email => (view.students.find(s => s.email === email) || { groups: [] }).groups;
     const emails = Object.keys(reading.marks).filter(e => !group || groupsOf(e).includes(group)).sort();
     const of = email => reading.reflections[email];
-    // Students who asked for a chat come first.
-    const done = emails.filter(e => of(e) && of(e).done).sort((a, b) => (of(b).answers.chat === 'yes') - (of(a).answers.chat === 'yes'));
+    // Students who asked a further question come first, then those who asked for a chat.
+    const first = e => (of(e).answers.reviews.some(r => r.question) ? 2 : 0) + (of(e).answers.chat === 'yes' ? 1 : 0);
+    const done = emails.filter(e => of(e) && of(e).done).sort((a, b) => first(b) - first(a));
     $('reflectionsCount').textContent = `${done.length} of ${emails.length} students have finished. You see their action plan and what they wrote for you; the rest is private to them.`;
     const holder = $('reflectionsList');
     holder.innerHTML = '';
