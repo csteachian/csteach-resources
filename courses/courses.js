@@ -13,6 +13,10 @@ const TYPES = {
   link:     { label: 'Website',  plural: 'Websites', icon: '🔗' }
 };
 
+/** A practice or quiz score's name: the item it was opened from, or the page when it was opened on its own. */
+const PRACTICE_NAMES = { twos: "Two's complement", floatingpoint: 'Floating point', p2pc: 'Pseudocode → Python' };
+const practiceName = score => (score.unit ? score.item : PRACTICE_NAMES[score.resource] || score.resource || score.item);
+
 const params = new URLSearchParams(location.search);
 
 function el(tag, className, text) {

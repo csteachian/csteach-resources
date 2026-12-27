@@ -112,51 +112,10 @@
     return result;
   }
 
-  // Made-up students for the demo, built with the same rules as the real sheet.
+  // Made-up students for the demo (demo-class.js), built with the same rules as the real sheet.
   let demoState = null;
   async function demoData() {
-    const course = await courseInfo('higher');
-    const lessons = lessonRows(course, new URL('../../', location.href).href);
-    demoFocus(lessons);
-    let seed = 7;
-    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    const access = [], progress = [], activity = [];
-    const day = 86400000;
-    DEMO_CLASS.forEach((name, i) => {
-      const email = `${name}@demo-school.org`;
-      const units = i % 4 === 3 ? 'cs, sdd' : 'all';
-      access.push({ email, course: 'higher', units, groups: i % 2 ? 'Set B' : 'Set A' });
-      const unitIds = units === 'all' ? course.units.map(u => u.id) : ['cs', 'sdd'];
-      unitIds.forEach(unit => {
-        const steps = [...new Set(lessons.filter(l => l.unit === unit).map(l => l.step))];
-        const done = Math.floor(rand() * rand() * (steps.length + 1) * 1.6) % (steps.length + 1);
-        const daysAgo = Math.floor(rand() * 20);
-        steps.slice(0, done).forEach((step, k) => progress.push({ email, course: 'higher', unit, step, completed: new Date(Date.now() - (daysAgo + done - k) * day).toISOString() }));
-        // Made-up confidence ratings for the steps this student has reached.
-        steps.slice(0, done + 1).forEach(step => {
-          if (rand() < 0.6) activity.push({ email, course: 'higher', unit, step, item: 'Confidence', event: 'confidence', detail: String(1 + Math.floor(rand() * 4)), time: new Date(Date.now() - Math.floor(rand() * 14) * day).toISOString() });
-        });
-        if (rand() < 0.3) for (let a = 0; a < 1 + Math.floor(rand() * 4); a++) activity.push({ email, course: 'higher', unit, step: done + 1, item: 'Check', event: 'attempt', time: new Date(Date.now() - daysAgo * day).toISOString() });
-      });
-    });
-    // Two made-up rounds of reviews: one last week (in the archive), one this week.
-    const at = days => new Date(Date.now() - days * day).toISOString();
-    const row = (who, event, detail, days) => activity.push({ email: who + '@demo-school.org', course: 'higher', unit: 'cs', step: 1, item: event === 'confidence' ? 'Confidence' : 'Review', event, detail, time: at(days) });
-    ['amy.b', 'ben.c'].forEach(who => row(who, 'review-request', 'Binary group at lunchtime', 10));
-    row('amy.b', 'review', 'We practised converting numbers with the place value table.', 9); row('amy.b', 'confidence', '3', 9);
-    row('ben.c', 'review', 'Went over how to count in binary using fingers.', 8); row('ben.c', 'confidence', '4', 8);
-    ['chloe.d', 'daniel.e'].forEach(who => row(who, 'review-request', 'Worked through examples on the whiteboard', 2));
-    row('chloe.d', 'review', 'Did more examples and checked them with a partner.', 1); row('chloe.d', 'confidence', '3', 1);
-    // Made-up work in lessons linked from the first Computer Systems step.
-    const link = (who, event, item, detail, days) => activity.push({ email: who + '@demo-school.org', course: 'higher', unit: 'cs', step: 1, item, event, detail, time: at(days) });
-    link('ben.c', 'link-opened', 'Binary slides', 'easier · n5/cs/1 · Binary', 3);
-    link('ben.c', 'link-attempt', 'What is 1010 in denary?', 'easier · n5/cs/1 · Binary · 12', 3);
-    link('ben.c', 'link-answered', 'What is 1010 in denary?', 'easier · n5/cs/1 · Binary · 10', 3);
-    link('erin.f', 'link-opened', 'Binary slides', 'easier · n5/cs/1 · Binary', 1);
-    link('grace.h', 'link-opened', 'Data structures practice', 'harder · ah/sdd/1 · Data structures', 2);
-    link('grace.h', 'link-score', 'Data structures practice', 'harder · ah/sdd/1 · Data structures · 7/9', 2);
-    const score = (who, percent, days) => ({ email: who + '@demo-school.org', course: '', unit: '', step: '', item: 'Practice page', resource: 'twos', score: percent, max: 100, time: at(days) });
-    demoState = { access, lessons, progress, activity, checks: [], marks: demoMarks(), reflections: demoClassReflections(), scores: [score('amy.b', 56, 6), score('amy.b', 89, 2), score('ben.c', 33, 5)] };
+    demoState = demoClass(await courseInfo('higher'));
     return { ok: true, email: 'demo.teacher@example.org', courses: adminView(demoState) };
   }
 
@@ -173,6 +132,7 @@
       if (!demo) localStorage.setItem(ADMIN_KEY, result.email); // lets the course hub show the dashboard link
       document.getElementById('builderLink').href = 'builder.html' + (demo ? '?demo' : '');
       document.getElementById('marksLink').href = 'marks.html' + (demo ? '?demo' : '');
+      document.getElementById('reportLink').href = 'report.html' + (demo ? '?demo' : '');
       document.getElementById('demoBanner').hidden = !demo;
       renderCourses();
       const fromHash = courses.find(c => '#' + c.course === location.hash);
@@ -232,6 +192,7 @@
     document.getElementById('courseDetail').hidden = false;
     document.getElementById('detailTitle').textContent = info.title;
     document.getElementById('marksLink').href = `marks.html?c=${encodeURIComponent(id)}${demo ? '&demo' : ''}`;
+    document.getElementById('reportLink').href = `report.html?c=${encodeURIComponent(id)}${demo ? '&demo' : ''}`;
     const groups = [...new Set(selected.students.flatMap(s => s.groups))].sort();
     groupFilter.innerHTML = '';
     groupFilter.appendChild(new Option('All groups', ''));
@@ -344,6 +305,9 @@
     row.className = 'detail';
     const cell = row.insertCell();
     cell.colSpan = units.length + 5;
+    const report = el('a', 'btn btn-secondary report-link', '📄 Progress report…');
+    report.href = `report.html?c=${encodeURIComponent(selected.course)}&s=${encodeURIComponent(s.email)}${demo ? '&demo' : ''}`;
+    cell.appendChild(report);
     const list = el('ul', 'detail-list');
     units.forEach(u => {
       const p = s.units[u];
@@ -412,7 +376,6 @@
     cell.appendChild(list);
   }
 
-  const PRACTICE_NAMES = { twos: "Two's complement", floatingpoint: 'Floating point', p2pc: 'Pseudocode → Python' };
   function addMarks(item, marks, practice) {
     if (marks.length) {
       const box = el('div', 'linked-list');
@@ -432,7 +395,7 @@
       const box = el('div', 'linked-list');
       box.appendChild(el('span', 'muted', 'Practice and quiz scores:'));
       practice.forEach(x => {
-        const name = x.unit ? x.item : PRACTICE_NAMES[x.resource] || x.resource || x.item;
+        const name = practiceName(x);
         const line = el('div', 'linked-line', `${x.resource === 'quiz' ? '❓' : '🧠'} ${name}: best ${x.best}%`);
         line.appendChild(el('span', 'muted', (x.tries > 1 ? `, latest ${x.latest}%, ${x.tries} tries` : ', 1 try') + (ratedWhen(x.time) ? `, ${ratedWhen(x.time)}` : '')));
         box.appendChild(line);

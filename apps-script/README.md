@@ -287,7 +287,33 @@ script never sends them to the teacher pages, and students are told so. They are
 - Each student has one row per test in **Reflections**, updated when they save. The test's description is in
   **CheckTests**. Both follow a task if you rename it in the markbook, and stay in the sheet if you delete it.
 
-### Course builder
+### Progress reports
+
+*Progress reports* on the dashboard and in the teachers' sidebar (`courses/admin/report.html`) makes one student's
+report for one course between two dates, to share with them or a parent. You can also click a student on the
+dashboard and press *Progress report…*. Choose the dates (both are included), press *Make report*, add your
+comment, then *Print or save as PDF*. The report has:
+
+- a summary: steps completed, the average of their marks, and how much of the course they have done so far;
+- your comment, then their strengths and areas to focus on;
+- each step they finished or worked on: when it was completed, its marks, quiz and practice scores, check questions
+  (what they answered, any earlier tries and the correct answer), confidence ratings, and each review you asked for
+  with your note and what they wrote;
+- marks and practice that don't belong to a step, and the steps still to do.
+
+Untick anything you don't want to share. Some things to know:
+
+- **Marks students can't see yet** are left out unless you tick them.
+- A mark for a step is included if the step was finished between the dates, even if it was marked later. Any other
+  mark goes by its own date, so a mark with no date is left out (the page tells you).
+- The correct answer to a check question is left off until the student has got it right.
+- *Strengths* are topics at 70% or more, or rated 😄 with nothing marked. *Focus* is under 50%, or last rated
+  😟 or 😕. The percentage is the average of the topic's marks and best quiz and practice scores. Up to five of each are shown.
+- *So far* and *Still to do* are as of today, not the end date.
+- The name and comment you type aren't saved anywhere. The sheet only has students' emails, so type the name you want.
+- Answers saved before this was added may have lost their zeros at the front, as Sheets turned `0101` into `101`. The report
+  puts them back for right answers but can't for wrong ones. New answers are kept as typed.
+
 ### Course builder
 
 *Course builder* on the dashboard (`courses/admin/builder.html`) edits a course's rows in

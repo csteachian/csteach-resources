@@ -58,6 +58,7 @@
 .detail-list li { border: 1px solid rgba(var(--accent-rgb),0.25); border-radius: 10px; padding: 0.6rem 0.8rem; font-size: 0.78rem; line-height: 1.45; }
 .detail-list li b { display: block; color: var(--heading); font-size: 0.82rem; margin-bottom: 2px; }
 .detail-list .muted { color: var(--muted); }
+.report-link { display: inline-block; margin-bottom: 0.7rem; padding: 0.35rem 0.9rem; font-size: 0.78rem; text-decoration: none; }
 .admin-key { font-size: 0.72rem; color: var(--muted); margin-top: 0.7rem; }
 .no-students { padding: 1.5rem; color: var(--muted); font-style: italic; }
 
