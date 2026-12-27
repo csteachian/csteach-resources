@@ -70,7 +70,8 @@ const SHEETS = {
 const SELF_MADE = ['Scores', 'Marks'];
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
-const TEXT_COLUMNS = { Checks: ['question', 'answer'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
+// The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
+const TEXT_COLUMNS = { Activity: ['detail'], Scores: ['detail'], Checks: ['question', 'answer'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
 
 // A streak day starts at 8am UK time, so students can catch their streak before school.
 const DAY_START_HOUR = 8;
@@ -320,6 +321,7 @@ function doGet(e) {
  *   { action: 'practice-score', token, resource, score, max, detail }   a practice page opened on its own
  *   { action: 'complete', token, course, unit, step }
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
+ *   { action: 'report',   token, email, course, from, to }   admins: one student's work between two dates
  *   { action: 'mycourses', token }        the student's courses and progress (courses/my.html)
  *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
  *   { action: 'streak-answer', token, answer }   answers a question to revive a streak
@@ -348,6 +350,13 @@ function doPost(e) {
       return json({ ok: true, email: email, courses: adminView(adminData(shared)) });
     }
 
+    // One student's work between two dates (courses/admin/report.html).
+    if (request.action === 'report') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      const made = studentReport(request, adminData(sharedData()));
+      return json(made.ok ? { ok: true, email: email, report: made.report } : { ok: false, error: made.error });
+    }
+
     // The teacher asks students to review a step they rated low (after working with them).
     if (request.action === 'review-request') {
       if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
@@ -362,7 +371,7 @@ function doPost(e) {
         const now = new Date();
         made.rows.forEach(row => {
           row.time = now;
-          sheet.appendRow(SHEETS.Activity.map(col => row[col]));
+          sheet.appendRow(SHEETS.Activity.map(col => asCell('Activity', col, row[col])));
           data.activity.push(row);
         });
         forget('students'); // each student's saved copy is rebuilt with the request in it
@@ -450,7 +459,7 @@ function doPost(e) {
         result.add[name].forEach(row => {
           const columns = SHEETS[name];
           ['completed', 'time', 'earned'].forEach(col => { if (columns.includes(col)) row[col] = now; });
-          book.getSheetByName(name).appendRow(columns.map(col => row[col]));
+          book.getSheetByName(name).appendRow(columns.map(col => asCell(name, col, row[col])));
           if (name === 'Progress') { mine.progress.push(row); changed = true; }
           if (name === 'Activity') { mine.activity.push(row); changed = true; }
         });
@@ -718,6 +727,11 @@ function addMissingColumns(name) {
   SHEETS[name].filter(col => !head.includes(col)).forEach(col => sheet.getRange(1, sheet.getLastColumn() + 1).setValue(col));
 }
 
+/** A value ready to write: in a text column it gets a ' in front, which Sheets doesn't show, so it stays as typed. */
+function asCell(name, column, value) {
+  return (TEXT_COLUMNS[name] || []).includes(column) && typeof value === 'string' && value !== '' ? "'" + value : value;
+}
+
 function replaceRows(name, course, rows) {
   const sheet = SpreadsheetApp.getActive().getSheetByName(name);
   if (!sheet) throw new Error(`The "${name}" sheet is missing. Run CSTeach → Set up sheets.`);
@@ -727,9 +741,8 @@ function replaceRows(name, course, rows) {
   const kept = values.slice(1).filter(row => norm(row[at]) !== course && row.some(v => v !== '')).map(row => head.map((h, i) => (i < row.length ? row[i] : '')));
   const all = kept.concat(rows.map(row => head.map(h => (h in row ? row[h] : ''))));
   if (values.length > 1) sheet.getRange(2, 1, values.length - 1, head.length).clearContent();
-  // Every course's rows are written back, so text columns get a ' in front, which Sheets doesn't show.
-  const asText = head.map(h => (TEXT_COLUMNS[name] || []).includes(h));
-  const cells = all.map(row => row.map((v, i) => (asText[i] && typeof v === 'string' && v !== '' ? "'" + v : v)));
+  // Every course's rows are written back, so text columns need marking as text each time.
+  const cells = all.map(row => row.map((v, i) => asCell(name, head[i], v)));
   if (cells.length) sheet.getRange(2, 1, cells.length, head.length).setValues(cells);
 }
 
