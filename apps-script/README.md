@@ -34,7 +34,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
-For National 5 (course `n5`) they are `cs`, `wdd`, `sdd`, `dbdd` and `revision`.
+For National 5 (course `n5`) they are `cs`, `wdd`, `sdd`, `dbdd`, `assignment` and `revision`.
 For Advanced Higher (course `ah`) they are `home`, `analysis`, `sdd`, `dbdd`, `wdd`, `testing`, `project` and `revision`.
 `type` is one of `slides`, `video`, `notes`, `quiz`, `practice`, `sheet`, `task` or `link`;
 slides, YouTube and Edpuzzle links (see below) open in the viewer on the page. A `task` can have no link: its

@@ -13,10 +13,12 @@
         {
           "title": "Data Representation",
           "objectives": [
-            "Describe and use binary to represent positive integers, and convert between binary and denary.",
-            "Describe floating-point representation of positive real numbers, using mantissa and exponent.",
-            "Describe extended ASCII (8-bit) used to represent characters.",
-            "Describe vector graphics (rectangle, ellipse, line and polygon, with their attributes) and bit-mapped graphics."
+            "Describe and exemplify the use of binary to represent positive integers.",
+            "Convert from binary to denary and vice-versa.",
+            "Describe floating point representation of positive real numbers using the terms mantissa and exponent.",
+            "Describe extended ASCII code (8-bit) used to represent characters.",
+            "Describe the vector graphics method of graphic representation for common objects: rectangle, ellipse, line, polygon with attributes: co-ordinates, fill colour, line colour",
+            "Describe the bit-mapped method of graphics representation."
           ],
           "items": [
             {
@@ -24,6 +26,30 @@
               "title": "Lesson 101 - Introduction to Binary",
               "focus": "Binary",
               "slides": "18DMZgHCW-qzpVuPzwZc8Vn4xT4GtVvJcLsREB6FVIwk"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q8(c)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2022 past paper: Q1",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2022/N5_Computing-Science_QP_2022.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q1",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2018 past paper: Q22(a)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2018/N5_Computing-Science_QP_2018.pdf",
+              "kind": "extension"
             },
             {
               "type": "slides",
@@ -38,10 +64,58 @@
               "slides": "1O-Pm_dsAQVsm0EDPHcIAR-U2CJVUZrXopqFfDPfTeKQ"
             },
             {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q10(a)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2022 past paper: Q5",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2022/N5_Computing-Science_QP_2022.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q13(d)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2018 past paper: Q4(b)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2018/N5_Computing-Science_QP_2018.pdf",
+              "kind": "extension"
+            },
+            {
               "type": "slides",
               "title": "Lesson 104 - Storing Text",
               "focus": "Storing text (ASCII)",
               "slides": "1TgPzrRe26we-ZemzX1VElI-aO8enxgQvDWKq-c9mSsU"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q6(a)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2022 past paper: Q9(c)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2022/N5_Computing-Science_QP_2022.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q13(b)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2018 past paper: Q22(b)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2018/N5_Computing-Science_QP_2018.pdf",
+              "kind": "extension"
             },
             {
               "type": "practice",
@@ -59,8 +133,8 @@
         {
           "title": "Computer Structure",
           "objectives": [
-            "Describe the purpose of the processor (registers, ALU and control unit), memory locations with unique addresses, and the data and address buses.",
-            "Explain the need for interpreters and compilers to translate high-level program code to binary."
+            "Describe the purpose of the basic computer architecture components and how they are linked together: processor (registers, ALU, control unit), memory locations with unique addresses, buses (data and address)",
+            "Explain the need for interpreters and compilers to translate high level program code to binary (machine code instructions)."
           ],
           "items": [
             {
@@ -86,7 +160,7 @@
         {
           "title": "Environmental Impact",
           "objectives": [
-            "Describe the energy use of computer systems, how settings can reduce it, and its effect on the environment."
+            "Describe the energy use of computer systems, the implications on the environment and how these could be reduced through: settings on monitors, power down settings, leaving computers on standby."
           ],
           "items": [
             {
@@ -100,7 +174,8 @@
         {
           "title": "Security Precautions",
           "objectives": [
-            "Describe the role of firewalls and the use made of encryption in electronic communications."
+            "Describe the role of firewalls.",
+            "Describe the use made of encryption in electronic communications."
           ],
           "items": [
             {
@@ -122,7 +197,7 @@
         {
           "title": "Analysis",
           "objectives": [
-            "Identify the end-user and functional requirements of a website."
+            "Identify the end-user and functional requirements of a website problem that relates to the design and implementation at this level."
           ],
           "items": [
             {
@@ -130,16 +205,24 @@
               "title": "Lesson 201 - Introduction and Analysis",
               "focus": "Web analysis",
               "slides": "1QAeowigwXpx7q_k5ZNR8nV-znonbDNBngeNMJFJr2R0"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q15",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
             }
           ]
         },
         {
           "title": "Design",
           "objectives": [
-            "Describe and use a website structure with a home page, linked multimedia pages and external links.",
-            "Describe, use and read wireframes and low-fidelity prototypes.",
-            "Describe the implications of the Copyright, Designs and Patents Act 1988 for web content.",
-            "Compare standard file formats, and explain the factors affecting file size and quality and the need for compression."
+            "Describe and exemplify the website structure with a home page, a maximum of four linked multimedia pages, and any necessary external links.",
+            "Describe, exemplify and implement, taking into account end-user requirements, effective user-interface design (visual layout and readability) using wire-framing: navigational links; consistency across multiple pages; relative vertical positioning of the media displayed; file formats of the media (text, graphics, video, and audio)",
+            "Describe and identify the implications for individuals and businesses of the Copyright, Designs and Patents Act 1988 relating to: web content (text, graphics, video, and audio)",
+            "Compare a range of standard file formats: audio WAV and MP3 in terms of compression, quality, and file size bit-mapped graphic JPEG, GIF, and PNG in terms of compression, animation, transparency, and colour depth",
+            "Describe the factors affecting file size and quality, relating to resolution, colour depth, and sampling rate.",
+            "Describe the need for compression."
           ],
           "items": [
             {
@@ -149,10 +232,40 @@
               "slides": "1IJRzrFB-UPab5IFX-MisrQN95vcEVR-sf0piA8JZ0eo"
             },
             {
+              "type": "sheet",
+              "title": "SQA 2022 past paper: Q18(a)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2022/N5_Computing-Science_QP_2022.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q20(a), Q20(b)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
+            },
+            {
               "type": "slides",
               "title": "Lesson 203 - Copyright, Designs and Patents Act",
               "focus": "Copyright",
               "slides": "1Em7Pnk3vb-R_MaK_nyICk4-QUk1GLNvg6-SIsFAQ6TI"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q15(b)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2022 past paper: Q19(d)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2022/N5_Computing-Science_QP_2022.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q17(b)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
             },
             {
               "type": "slides",
@@ -171,16 +284,37 @@
               "title": "Lesson 206 - The Need for Compression",
               "focus": "Compression",
               "slides": "1prmEQIJ8kOMHreHc_9OfSEwqdybqpgq5mV36XsqM6Uc"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q19(b)(ii)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q15(b)(ii)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2018 past paper: Q3",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2018/N5_Computing-Science_QP_2018.pdf",
+              "kind": "extension"
             }
           ]
         },
         {
           "title": "Implementation and prototyping",
           "objectives": [
-            "Describe and use internal and external CSS, with selectors, classes and IDs, to style web pages.",
-            "Describe and use HTML tags for page structure, headings, text, images, audio, video and lists.",
-            "Implement internal and external hyperlinks, using relative and absolute addressing.",
-            "Describe and identify JavaScript for mouse events (onmouseover and onmouseout)."
+            "Describe, exemplify and implement prototyping (low-fidelity) from wireframe design at this level.",
+            "Describe, exemplify and implement internal and external Cascading Style Sheets (CSS): selectors, classes and IDs; properties including text: (font (family, size); color; alignment) and background colour.",
+            "Read and explain code that makes use of the above CSS.",
+            "Describe, exemplify and implement HTML code: HTML; head; title; body; heading; paragraph; DIV; link; anchor; IMG; audio; video; lists (ol, ul and li)",
+            "Describe and implement hyperlinks (internal and external), relative and absolute addressing.",
+            "Read and explain code that makes use of the above HTML.",
+            "Describe and identify Javascript coding related to mouse events: Onmouseover; Onmouseout"
           ],
           "items": [
             {
@@ -224,14 +358,20 @@
               "title": "Lesson 212 - JavaScript",
               "focus": "JavaScript",
               "slides": "1nVGsJvC7rmmPVbYgA8ImdZDKZVwL8IbEH1IOZuvMIbI"
+            },
+            {
+              "type": "link",
+              "title": "Example program (JS Bin)",
+              "url": "https://jsbin.com/bagucok/edit?html,output",
+              "kind": "support"
             }
           ]
         },
         {
           "title": "Testing and evaluation",
           "objectives": [
-            "Describe and use testing to check that a website matches its design, and that its links and navigation work.",
-            "Evaluate a website in terms of fitness for purpose."
+            "Describe and exemplify testing: matches user-interface design; links and navigation work correctly; media (such as text, graphics, and video) display correctly; consistency.",
+            "Evaluate solution in terms of: fitness for purpose."
           ],
           "items": [
             {
@@ -259,8 +399,8 @@
         {
           "title": "Development and analysis",
           "objectives": [
-            "Describe the stages of an iterative development process.",
-            "Identify the purpose and functional requirements of a problem, in terms of inputs, processes and outputs."
+            "Describe and implement the phases of an iterative development process: analysis, design, implementation, testing, documentation, and evaluation, within general programming problem-solving.",
+            "Identify the purpose and functional requirements of a problem that relates to the design and implementation at this level, in terms of: inputs; processes; outputs."
           ],
           "items": [
             {
@@ -280,7 +420,8 @@
         {
           "title": "Data types and structures",
           "objectives": [
-            "Describe and use character, string, numeric (integer and real) and Boolean data types, and 1D arrays."
+            "Identify the data types and structures required for a problem that relates to the implementation at this level.",
+            "Describe, exemplify, and implement appropriately the following data types and structures: character; string; numeric (integer and real); Boolean; 1-D arrays."
           ],
           "items": [
             {
@@ -294,8 +435,9 @@
         {
           "title": "Design",
           "objectives": [
-            "Read and use structure diagrams, flowcharts and pseudocode to design solutions.",
-            "Describe, use and read user-interface designs, using a wireframe."
+            "Describe, identify, and be able to read and understand: structure diagrams; flowcharts; pseudocode.",
+            "Exemplify and implement one of the above design techniques to design efficient solutions to a problem.",
+            "Describe, exemplify, and implement user-interface design, in terms of input and output, using a wireframe."
           ],
           "items": [
             {
@@ -332,7 +474,7 @@
         {
           "title": "Standard algorithms",
           "objectives": [
-            "Describe and use the input validation, running total within a loop and traversing a 1D array algorithms."
+            "Describe, exemplify, and implement standard algorithms: input validation, running total within loop, traversing a 1-D array."
           ],
           "items": [
             {
@@ -363,9 +505,9 @@
         {
           "title": "Testing and evaluation",
           "objectives": [
-            "Describe, identify and use normal, extreme and exceptional test data.",
-            "Describe and identify syntax, execution and logic errors.",
-            "Evaluate a solution in terms of fitness for purpose, efficient use of coding constructs, robustness and readability."
+            "Describe, identify, exemplify, and implement normal, extreme, and exceptional test data for a specific problem, using a test table.",
+            "Describe and identify syntax, execution, and logic errors.",
+            "Describe, identify, and exemplify the evaluation of a solution in terms of: fitness for purpose; efficient use of coding constructs; robustness; readability: (internal commentary; meaningful identifiers; indentation; white space)"
           ],
           "items": [
             {
@@ -385,9 +527,14 @@
         {
           "title": "Python",
           "objectives": [
-            "Use variables, arithmetic operations and string concatenation in a program.",
-            "Use selection with simple and complex conditions, and fixed and conditional loops.",
-            "Use predefined functions with parameters: random, round and length."
+            "Expressions to assign values.",
+            "Expressions to return values using arithmetic operations (addition, subtraction, multiplication, division, and exponentiation).",
+            "Expressions to concatenate strings.",
+            "Selection constructs using simple conditional statements with <, >, ≤, ≥, =, ≠ operators.",
+            "Selection constructs using complex conditional statements.",
+            "Logical operators (AND, OR, NOT).",
+            "Iteration and repetition using fixed and conditional loops.",
+            "Predefined functions (with parameters): random; round; length."
           ],
           "items": [
             {
@@ -433,8 +580,8 @@
         {
           "title": "Analysis and data protection",
           "objectives": [
-            "Identify the end-user and functional requirements of a database problem.",
-            "Describe the implications of the UK General Data Protection Regulation (UK GDPR)."
+            "Identify the end-user and functional requirements of a database problem that relates to the implementation at this level.",
+            "Describe and identify the implications for individuals and businesses of the UK General Data Protection Regulation (UK GDPR) that data must be: processed lawfully, fairly and in a transparent manner in relation to individuals; used for the declared purpose only limited to the data needed for the declared purpose; accurate; not kept for longer than necessary; held securely."
           ],
           "items": [
             {
@@ -448,14 +595,21 @@
               "title": "Lesson 402 - General Data Protection Regulation (GDPR)",
               "focus": "GDPR",
               "slides": "1zDG_-Ax-wEclcCtJlyBKtFm5mDR9K2nhMF6L4Fdc2Kg"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q14(d)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
             }
           ]
         },
         {
           "title": "Design",
           "objectives": [
-            "Describe and use a data dictionary, with attribute types and validation.",
-            "Describe and use entity-relationship diagrams with two entities, including primary and foreign keys and one-to-many relationships."
+            "Describe and exemplify a data dictionary: entity name; attribute name; primary and foreign key; attribute type: (text, number, date, time, Boolean); attribute size; validation: (presence check, restricted choice, field length, range)",
+            "Describe and exemplify entity-relationship diagrams with two entities indicating: entity name; attributes; relationship (one-to-many)",
+            "Exemplify a design of a solution to the query: multiple tables; fields; search criteria; sort order"
           ],
           "items": [
             {
@@ -463,6 +617,30 @@
               "title": "Lesson 403 - Data Dictionaries",
               "focus": "Data dictionaries",
               "slides": "19LjEghMszjyBy9KpWNev0RZLXjRaNs77d88ujcCMII0"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2018 past paper: Q23(b)(i), Q23(b)(ii)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2018/N5_Computing-Science_QP_2018.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q8(a), Q14(c)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2022 past paper: Q14(a)(ii)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2022/N5_Computing-Science_QP_2022.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q12(a), Q12(b)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
             },
             {
               "type": "slides",
@@ -475,14 +653,45 @@
               "title": "Lesson 404b - Entity Relationship Diagrams",
               "focus": "Entity-relationship diagrams",
               "slides": "1pRyDAvst1MtDvSuAw74TtjuPOsvvjrCnsbr0Zq7MD1s"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2018 past paper: Q23(a)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2018/N5_Computing-Science_QP_2018.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q14(b)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2022 past paper: Q13(a), Q14(a)(i)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2022/N5_Computing-Science_QP_2022.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q14(a)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "slides",
+              "title": "Lesson 405 - Query Design",
+              "focus": "Query design",
+              "slides": "19K6to2y1tAyu9LrSbdYjfLq2K15jJXgTHGAQjoF8enM"
             }
           ]
         },
         {
-          "title": "Implementation and queries",
+          "title": "Implementation",
           "objectives": [
-            "Implement a relational database with two linked tables and referential integrity.",
-            "Design and use queries to search and sort data."
+            "Implement relational databases with two linked tables, to match the design with referential integrity.",
+            "Describe, exemplify and implement SQL operations for pre-populated relational databases, with a maximum of two linked tables: select: (from, where with AND, OR, <, >, =, order by with a maximum of two fields); insert; update; delete; equi-join between tables.",
+            "Read and explain code that makes use of the above SQL."
           ],
           "items": [
             {
@@ -493,17 +702,29 @@
             },
             {
               "type": "slides",
-              "title": "Lesson 407 - Query Design",
-              "focus": "Query design",
-              "slides": "19K6to2y1tAyu9LrSbdYjfLq2K15jJXgTHGAQjoF8enM"
+              "title": "Lesson 407 - Referential Integrity",
+              "focus": "Referential integrity",
+              "slides": "19RaFDG2Vk5m7qxzUwPGI_4hi4_Wzt5O8e238DJahoEc"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2018 past paper: Q20(e)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2018/N5_Computing-Science_QP_2018.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q14(c)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
             }
           ]
         },
         {
           "title": "Testing and evaluation",
           "objectives": [
-            "Describe and use testing to check that queries give the expected output.",
-            "Evaluate a database in terms of fitness for purpose and accuracy of output."
+            "Describe and exemplify testing: SQL operations work correctly at this level.",
+            "Evaluate solution in terms of: fitness for purpose; accuracy of output."
           ],
           "items": [
             {
@@ -517,6 +738,217 @@
               "title": "Lesson 409 - Evaluation",
               "focus": "Database evaluation",
               "slides": "114tccypkjXSdK7aUnnl4qiVXW1x4BXHR92cm5sDMLcU"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2019 past paper: Q17(c)(i)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_QP_2019.pdf",
+              "kind": "extension"
+            },
+            {
+              "type": "sheet",
+              "title": "SQA 2023 past paper: Q15(c)(i)",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf",
+              "kind": "extension"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "assignment",
+      "title": "Assignment",
+      "emoji": "📝",
+      "intro": "Practice assignments with worked solutions on video. The solutions shown are not official SQA solutions.",
+      "sections": [
+        {
+          "title": "Planning",
+          "objectives": [
+            "Plan your time for the assignment."
+          ],
+          "items": [
+            {
+              "type": "link",
+              "title": "Assignment time planning tool",
+              "url": "https://csteachian.github.io/n5-assignment-time-planning-tool/"
+            }
+          ]
+        },
+        {
+          "title": "2018-19 practice assignment",
+          "objectives": [
+            "Attempt the assignment, then use the walkthrough videos to mark it yourself."
+          ],
+          "items": [
+            {
+              "type": "sheet",
+              "title": "SQA assignment task 2018-19",
+              "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2019/N5_Computing-Science_Assignment_2019.pdf",
+              "focus": "2018-19 practice assignment"
+            },
+            {
+              "type": "link",
+              "title": "Task 1a - Data dictionary (video)",
+              "url": "https://drive.google.com/file/d/16PnHcvckHwkJuBoru-SzFWuCF6CevqcL/view",
+              "kind": "support"
+            },
+            {
+              "type": "link",
+              "title": "Task 1b - Range check (video)",
+              "url": "https://drive.google.com/file/d/1jl_oYcVFSq3lX1JReoi4T35AHDcXAAet/view",
+              "kind": "support"
+            },
+            {
+              "type": "link",
+              "title": "Task 1b - Restricted choice (video)",
+              "url": "https://drive.google.com/file/d/16fbCcOjyPz07378euoYI01Yxg9gHK6Wz/view",
+              "kind": "support"
+            },
+            {
+              "type": "link",
+              "title": "Task 1c(i) - SQL (video)",
+              "url": "https://drive.google.com/file/d/1emw3XA-YKqi_kLCu80HV4C_lr4oMiQPT/view",
+              "kind": "support"
+            },
+            {
+              "type": "link",
+              "title": "Task 1c(ii) - SQL (video)",
+              "url": "https://drive.google.com/file/d/1OJEPPTXh83tM5KVBm8NQ8DoynvFgzi13/view",
+              "kind": "support"
+            }
+          ]
+        },
+        {
+          "title": "2020-21 practice assignment",
+          "objectives": [
+            "Attempt the assignment, then use the walkthrough videos to mark it yourself."
+          ],
+          "items": [
+            {
+              "type": "sheet",
+              "title": "SQA assignment task 2020-21",
+              "url": "https://marrcomputing.co.uk/n5/docs/N5Assign2021.pdf",
+              "focus": "2020-21 practice assignment"
+            },
+            {
+              "type": "video",
+              "title": "Task 1a: Analysis",
+              "kind": "support",
+              "youtube": "xBqXz6IviPs"
+            },
+            {
+              "type": "video",
+              "title": "Task 1b: Program Design",
+              "kind": "support",
+              "youtube": "Eub8j8g_wxA"
+            },
+            {
+              "type": "video",
+              "title": "Task 1c: Implementation",
+              "kind": "support",
+              "youtube": "hEqQx_4Nptc"
+            },
+            {
+              "type": "video",
+              "title": "Task 1d(i): Testing",
+              "kind": "support",
+              "youtube": "SJyQ5pwarBc"
+            },
+            {
+              "type": "video",
+              "title": "Task 1d(ii): Testing",
+              "kind": "support",
+              "youtube": "yfGBpB7Ajtc"
+            },
+            {
+              "type": "video",
+              "title": "Task 1e: Evaluation",
+              "kind": "support",
+              "youtube": "u_gGHL8SnYM"
+            },
+            {
+              "type": "video",
+              "title": "Task 2a: Analysis",
+              "kind": "support",
+              "youtube": "ob4Iac3wB7Y"
+            },
+            {
+              "type": "video",
+              "title": "Task 2b: Design",
+              "kind": "support",
+              "youtube": "3SXm_6qdxGM"
+            },
+            {
+              "type": "video",
+              "title": "Task 2c: Implementation (Validation)",
+              "kind": "support",
+              "youtube": "DYcylYxwLKw"
+            },
+            {
+              "type": "video",
+              "title": "Task 2d(i): Implementation (SQL UPDATE)",
+              "kind": "support",
+              "youtube": "9kIAl1_Rk9I"
+            },
+            {
+              "type": "video",
+              "title": "Task 2d(ii): Implementation (SQL SELECT)",
+              "kind": "support",
+              "youtube": "40BZKk2p3M0"
+            },
+            {
+              "type": "video",
+              "title": "Task 2e: Testing",
+              "kind": "support",
+              "youtube": "Dq8VSFNcVQ0"
+            },
+            {
+              "type": "video",
+              "title": "Task 2f: Testing and Evaluation",
+              "kind": "support",
+              "youtube": "Kj9FGH8kaBE"
+            },
+            {
+              "type": "video",
+              "title": "Task 3a: End-user requirements",
+              "kind": "support",
+              "youtube": "m_D52AdeMkc"
+            },
+            {
+              "type": "video",
+              "title": "Task 3b: Wireframe Design",
+              "kind": "support",
+              "youtube": "P0TYNKZLNyU"
+            },
+            {
+              "type": "video",
+              "title": "Task 3c: HTML",
+              "kind": "support",
+              "youtube": "qjDuzgDmO28"
+            },
+            {
+              "type": "video",
+              "title": "Task 3d(i)",
+              "kind": "support",
+              "youtube": "DaTYho0nV_g"
+            },
+            {
+              "type": "video",
+              "title": "Task 3d(ii)",
+              "kind": "support",
+              "youtube": "UINXEdyGdQ0"
+            },
+            {
+              "type": "video",
+              "title": "Task 3e",
+              "kind": "support",
+              "youtube": "YwmgZ_SuUUA"
+            },
+            {
+              "type": "video",
+              "title": "Task 3f",
+              "kind": "support",
+              "youtube": "3exUh2VwivI"
             }
           ]
         }
@@ -534,6 +966,11 @@
             "Revise the whole course with past papers and interactive practice."
           ],
           "items": [
+            {
+              "type": "link",
+              "title": "Video playlist for this course",
+              "url": "https://www.youtube.com/playlist?list=PLDiDmxRlRCdE04Jy6_es44rvIay3MaO2n"
+            },
             {
               "type": "sheet",
               "title": "Past papers aligned to course specification",
@@ -557,13 +994,48 @@
           "items": [
             {
               "type": "link",
-              "title": "Current National 5 site (videos and quizzes)",
-              "url": "https://n5cs.csteach.uk"
+              "title": "Course files on GitHub",
+              "url": "https://github.com/csteachian/SQA_N5_ComputingScience"
+            },
+            {
+              "type": "link",
+              "title": "GitHub files (all N5 projects)",
+              "url": "https://github.com/stars/csteachian/lists/5-n5-computing-science"
             },
             {
               "type": "link",
               "title": "Achieve (Hashtag Learning)",
               "url": "https://achieve.hashtag-learning.co.uk/"
+            },
+            {
+              "type": "link",
+              "title": "BBC Bitesize",
+              "url": "https://www.bbc.co.uk/bitesize/subjects/zfs3kqt"
+            },
+            {
+              "type": "link",
+              "title": "SQA Computing Science",
+              "url": "https://www.sqa.org.uk/sqa/56923.html"
+            },
+            {
+              "type": "link",
+              "title": "RGC N5 Computing Science revision",
+              "url": "https://sites.google.com/rgc.aberdeen.sch.uk/rgc-n5computing"
+            },
+            {
+              "type": "link",
+              "title": "SQA Understanding Standards",
+              "url": "https://www.understandingstandards.org.uk/Subjects/ComputingScience/national5"
+            },
+            {
+              "type": "link",
+              "title": "Marr Computing",
+              "url": "https://marrcomputing.co.uk/n5/index.html"
+            },
+            {
+              "type": "link",
+              "title": "Save My Exams",
+              "url": "https://www.savemyexams.com/national-5/computer-science/sqa/computing-science/23/"
             },
             {
               "type": "link",
