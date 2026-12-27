@@ -145,7 +145,8 @@ add it and `a11y.css` to the `<head>` of any new page.
 
 `courses/` is a prototype of the csteach.uk course sites (notes, slides, videos,
 quizzes and practice) in the same style as the practice menu. Higher is filled in
-with the lessons from `hcs.csteach.uk`; the other courses link to their current sites.
+with the lessons from `hcs.csteach.uk`, Advanced Higher from `ahcs.csteach.uk` and National 5
+from `n5cs.csteach.uk`; the other courses link to their current sites.
 
 ```
 courses/index.html          course hub, built from courses/data/courses.json

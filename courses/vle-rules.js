@@ -1502,7 +1502,7 @@ function lessonRows(course, siteUrl) {
         if (item.type === 'video' && item.youtube) link = `https://www.youtube.com/watch?v=${item.youtube}`;
         if (item.type === 'notes') link = `${site}courses/notes.html?c=${course.id}&n=${item.notes}`;
         if (item.type === 'practice' && !/^https?:/.test(link)) link = site + link;
-        rows.push({ course: course.id, unit: unit.id, step: step, section: section.title, focus: item.focus || '', type: item.type, title: item.title, link: link, kind: '', students: '' });
+        rows.push({ course: course.id, unit: unit.id, step: step, section: section.title, focus: item.focus || '', type: item.type, title: item.title, link: link, kind: item.kind || '', students: '' });
       });
     });
   });
