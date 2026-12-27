@@ -153,7 +153,7 @@ function refreshSiteData() {
  * Nothing is sent on a day when there is nobody waiting. Turn it on from the CSTeach menu.
  */
 const SUPPORT_EMAIL_HOUR = 18;
-const SITE_URL = 'https://csteachian.github.io/csteach-resources/'; // where the website is published
+const SITE_URL = 'https://plus.csteach.uk/'; // where the website is published
 
 function turnOnSupportEmail() {
   turnOffSupportEmail(true);

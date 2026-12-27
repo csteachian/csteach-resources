@@ -31,9 +31,11 @@ p2pc/  twos/  floatingpoint/   one folder per resource: index.html, CSS, JS and 
 The pages load their questions with `fetch()`, which browsers block for files opened
 straight from disk. Use a web server:
 
-- **GitHub Pages:** in the repository go to *Settings → Pages*, choose
-  *Deploy from a branch*, pick `main` and `/ (root)`. The site will appear at
-  `https://csteachian.github.io/csteach-resources/`.
+- **GitHub Pages:** the site is published at <https://plus.csteach.uk/> by the workflow in
+  `.github/workflows/static.yml` whenever `main` changes. The address is set in
+  *Settings → Pages → Custom domain* (a `CNAME` file is not used with a workflow), and the DNS
+  for `csteach.uk` has a CNAME record from `plus` to `csteachian.github.io`. The old address,
+  `https://csteachian.github.io/csteach-resources/`, redirects to it.
 - **On your own computer:** run `python -m http.server` in this folder and open
   <http://localhost:8000>.
 
