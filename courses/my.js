@@ -71,6 +71,14 @@
       keepSession(saved);
       return saved;
     }
+    if (body.action === 'hide-mark') {
+      const ids = access.map(a => a.course);
+      const made = hideMark(body.course, body, demoMyMarks(ids));
+      if (!made.ok) throw new Error(made.error);
+      const others = JSON.parse(localStorage.getItem(DEMO_HIDDEN_KEY) || '[]').filter(id => id !== body.id);
+      localStorage.setItem(DEMO_HIDDEN_KEY, JSON.stringify(made.hidden ? others.concat(body.id) : others));
+      return { ok: true, email: DEMO_EMAIL, marks: demoMyMarks(ids) };
+    }
     if (body.action === 'redeem') {
       const result = redeemCode(DEMO_EMAIL, body.code, codes);
       if (!result.ok) throw new Error(result.error);
@@ -142,6 +150,7 @@
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
     localStorage.removeItem(DEMO_REFLECTIONS_KEY);
+    localStorage.removeItem(DEMO_HIDDEN_KEY);
     load();
   });
 
@@ -184,8 +193,10 @@
       const about = info(id);
       const card = el('div', 'card my-marks-course');
       card.appendChild(el('h3', null, `${about.emoji || '📘'} ${about.title}`));
-      const rows = el('ul');
+      const rows = el('ul'), put = el('ul');
       list.forEach(m => {
+        const hidden = m.hidden && markFinished(m);
+        const to = hidden ? put : rows;
         if (m.key && openReflection === m.course + '|' + m.key) { openReflection = ''; setTimeout(() => openSheet(m), 0); }
         const row = el('li');
         const what = el('span', 'my-mark-task', m.task);
@@ -197,12 +208,60 @@
         if (m.unit && about.data) loadJSON(about.data).then(file => label((file.units.find(u => u.id === m.unit) || {}).title || '')).catch(() => {});
         what.appendChild(under);
         row.append(what, el('span', 'my-mark-score', `${m.mark} / ${m.max}`), el('span', 'my-mark-pct', `${m.percent}%`));
-        rows.appendChild(row);
-        if (m.key) rows.appendChild(reflectionRowFor(m));
+        to.appendChild(row);
+        // Hide appears once they have finished with it. A sheet whose script is older sends no id, and can't save it.
+        const slot = el('li', 'my-hide');
+        const offer = () => { slot.innerHTML = ''; if (m.id && markFinished(m)) slot.appendChild(hideButton(m, hidden)); };
+        offer();
+        if (m.key) to.appendChild(reflectionRowFor(m, offer));
+        to.appendChild(slot);
       });
-      card.appendChild(rows);
+      if (rows.children.length) card.appendChild(rows);
+      const count = list.filter(m => m.hidden && markFinished(m)).length;
+      if (count) {
+        const box = el('details', 'my-hidden');
+        box.open = hiddenOpen.has(id);
+        box.addEventListener('toggle', () => { if (box.open) hiddenOpen.add(id); else hiddenOpen.delete(id); });
+        box.append(el('summary', null, `Hidden marks (${count})`), put);
+        card.appendChild(box);
+      }
       marksBox.appendChild(card);
     });
+  }
+
+  const hiddenOpen = new Set(); // courses whose hidden marks are open, for when the page is redrawn
+
+  /** Hides a mark the student has finished with, or shows it again. It is saved in the sheet, so it is the same on every computer. */
+  function hideButton(m, hidden) {
+    const box = el('span', 'my-hide-box');
+    const button = el('button', 'btn btn-secondary', hidden ? 'Show again' : 'Hide');
+    button.type = 'button';
+    button.setAttribute('aria-label', `${button.textContent}: ${m.task}`);
+    const error = el('span', 'tick-state bad');
+    error.setAttribute('role', 'alert');
+    button.addEventListener('click', async () => {
+      const who = signedInAs, was = button.textContent;
+      button.disabled = true;
+      button.textContent = hidden ? 'Showing…' : 'Hiding…';
+      error.textContent = '';
+      try {
+        const saving = tickQueue.then(() => api({ action: 'hide-mark', course: m.course, id: m.id, hidden: !hidden }));
+        tickQueue = saving.catch(() => {}); // after any ticks still on their way
+        const result = await saving;
+        if (sheet || signedInAs !== who) return;
+        showMarks(result.marks);
+        const note = Object.assign(el('p', 'reflect-sent', hidden ? `${m.task} is back in your marks.` : `${m.task} is hidden. It is under Hidden marks if you need it again.`), { tabIndex: -1 });
+        marksBox.querySelector('h2').after(note);
+        note.focus({ preventScroll: true });
+        note.scrollIntoView({ block: 'nearest' });
+      } catch (err) {
+        button.disabled = false;
+        button.textContent = was;
+        error.textContent = Reflection.trouble(err);
+      }
+    });
+    box.append(button, error);
+    return box;
   }
 
   // After a check test the student fills in a reflection sheet (reflect.js). It takes the place of the
@@ -220,7 +279,8 @@
   let tickQueue = Promise.resolve();
   let showReview = params.get('action') || ''; // from the notifications page
 
-  function reflectionRowFor(m) {
+  /** onTick is called when a tick has been saved or put back. */
+  function reflectionRowFor(m, onTick) {
     const row = el('li', 'my-reflection');
     if (showReview === m.course + '|' + m.key) { showReview = ''; setTimeout(() => row.scrollIntoView({ block: 'start' }), 50); }
     const r = m.reflection;
@@ -257,6 +317,8 @@
         const saving = tickQueue.then(() => changeAction(m, { tick: { what: p.what, when: p.when, done } })).finally(() => ticking.delete(tickId(p)));
         // Only a page redrawn in the meantime needs drawing again; otherwise anything being typed is left alone.
         tickQueue = saving.then(result => { if (!box.isConnected && !sheet && signedInAs === who) showMarks(result.marks); }, () => { if (!box.isConnected && !sheet && signedInAs === who) load(); });
+        const after = () => setTimeout(onTick, 0); // once planList has put back a tick that didn't save
+        saving.then(after, after);
         return saving;
       }, null, p => ticking.get(tickId(p))));
     } else row.appendChild(el('p', 'reflect-ask', r ? '📝 You have started your reflection on this test.' : '📝 Look back at this test with your marked paper, and plan what to do next.'));

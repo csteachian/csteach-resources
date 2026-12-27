@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { studentReport, reportHighlights } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
@@ -489,7 +489,7 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   // Students see nothing until it is released, then only their own
   assert.deepStrictEqual(myMarks('amy@s.org', d), []);
   assert.ok(save(renamed.key, task({ task: 'Binary hw', max: '25', released: true }), []).ok);
-  assert.deepStrictEqual(myMarks('Amy@s.org', d), [{ course: 'higher', unit: 'cs', source: 'Achieve', task: 'Binary hw', mark: 9, max: 25, percent: 36, date: '2026-12-01' }]);
+  assert.deepStrictEqual(myMarks('Amy@s.org', d), [{ id: 'cs|achieve|binary hw', course: 'higher', unit: 'cs', source: 'Achieve', task: 'Binary hw', mark: 9, max: 25, percent: 36, date: '2026-12-01', hidden: false }]);
   assert.deepStrictEqual(myMarks('cat@s.org', d), []);
   assert.deepStrictEqual(myMarks('amy@s.org', { access: [], marks: d.marks }), [], 'not once they leave the course');
   // The teacher's pages
@@ -619,6 +619,18 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   d.reflections[0].answers = JSON.stringify(Object.assign(JSON.parse(d.reflections[0].answers), { reviews: [] }));
   d.reflections[0].time = '2020-01-01T00:00:00Z';
   assert.strictEqual(reflectionNotices(marks()).length, 0, 'done long ago');
+  // Hiding a mark once there is nothing left to do for it
+  const only = () => marks()[0];
+  const hide = hidden => hideMark('higher', { id: only().id, hidden }, marks());
+  const setPlan = plan => { d.reflections[0].answers = JSON.stringify(Object.assign(JSON.parse(d.reflections[0].answers), { plan, reviews: [] })); };
+  setPlan([{ what: 'Later', when: '2099-01-05', done: false }]);
+  assert.match(hide(true).error, /action plan first/);
+  assert.strictEqual(hide(false).ok, true, 'showing it again is always fine');
+  setPlan([{ what: 'Later', when: '2099-01-05', done: true }]);
+  assert.strictEqual(hide(true).hidden, 'yes');
+  assert.strictEqual(markFinished(only(), '2099-01-05'), false, 'its review date brings it back');
+  assert.match(hideMark('higher', { id: 'someone else', hidden: true }, marks()).error, /Reload/);
+  assert.strictEqual(markFinished({ source: 'Achieve' }), true, 'other marks have no plan to finish');
   d.reflections[0].answers = 'edited by hand';
   assert.strictEqual(marks()[0].reflection, null);
 }

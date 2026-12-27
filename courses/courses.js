@@ -314,10 +314,12 @@ function demoMyMarks(courses) {
 }
 
 /** The demo student's own marks on My courses. */
+const DEMO_HIDDEN_KEY = 'csteach-demo-hidden-marks';
 function demoStudentMarks() {
   const mine = about => Object.assign({ email: DEMO_STUDENT, course: 'higher', released: 'yes' }, about);
+  const hidden = JSON.parse(localStorage.getItem(DEMO_HIDDEN_KEY) || '[]');
   return [mine({ unit: 'cs', source: 'Achieve', task: 'Binary homework', mark: 16, max: 20, date: demoDay(16) }),
-    mine({ unit: 'dbdd', source: 'Check test', task: 'Databases check test', mark: 13, max: 20, date: demoDay(9) })];
+    mine({ unit: 'dbdd', source: 'Check test', task: 'Databases check test', mark: 13, max: 20, date: demoDay(9) })].map(m => Object.assign(m, { hidden: hidden.includes(taskKey(m)) ? 'yes' : '' }));
 }
 
 const NAMES_KEY = 'csteach-course-names';
