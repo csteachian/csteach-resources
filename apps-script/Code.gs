@@ -35,9 +35,11 @@
  *   Marks     email | course | unit | step | source | task | mark | max | date | released
  *             marks from outside the lessons (Achieve, check tests, prelims…), one row per student per
  *             task, written by courses/admin/marks.html. Students see their own once released is "yes".
- *   Evaluations email | course | unit | source | task | went_well | work_on | target_1 | target_2 | target_3 | time
- *             written by the script: what a student wrote after a check test, and their own learning
- *             targets. One row each time they save; the latest counts.
+ *   Reflections email | course | unit | source | task | status | predicted | mark | lost_by_cause | action_plan | for_teacher | chat | time | answers
+ *             written by the script: each student's reflection on a check test, one row per student per
+ *             test. answers is the whole sheet; the other columns are for reading here.
+ *   CheckTests course | unit | source | task | topics | questions | revision
+ *             what is in each check test, written by the markbook, to fill in the reflection sheet
  *
  * A step can only be finished once its main items have been opened, its YouTube videos
  * watched to 90%, and its check questions answered correctly.
@@ -66,12 +68,13 @@ const SHEETS = {
   Courses:  ['course', 'title', 'emoji'],
   Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time'],
   Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released'],
-  Evaluations: ['email', 'course', 'unit', 'source', 'task', 'went_well', 'work_on', 'target_1', 'target_2', 'target_3', 'time']
+  Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'predicted', 'mark', 'lost_by_cause', 'action_plan', 'for_teacher', 'chat', 'time', 'answers'],
+  CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision']
 };
 
 // Tabs the script writes to on its own. If one is missing it is made on the spot, so a
 // new feature works before the teacher has run CSTeach → Set up sheets again.
-const SELF_MADE = ['Scores', 'Marks', 'Evaluations'];
+const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests'];
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
 const TEXT_COLUMNS = { Checks: ['question', 'answer'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
@@ -139,7 +142,7 @@ function onEdit(e) {
   if (!name || ['Access', 'Lessons', 'Checks', 'Quizzes', 'Settings', 'Links', 'Challenges', 'Courses', 'Admins'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity'].includes(name)) forget('students');
-  if (!name || ['Marks', 'Evaluations'].includes(name)) forget('marks');
+  if (!name || ['Marks', 'Reflections', 'CheckTests'].includes(name)) forget('marks');
 }
 
 /** CSTeach → Refresh site data now: use after importing a CSV or editing a tab another way. */
@@ -335,8 +338,8 @@ function doGet(e) {
  *   { action: 'marks-load', token, course }                    admins: a course's students and marked tasks
  *   { action: 'marks-save', token, course, key, task, marks }  admins: saves one task's marks (saveMarks in Rules.gs)
  *   { action: 'marks-delete', token, course, key }             admins: removes a task and all its marks
- *   { action: 'notifications', token }   the student's review requests and check tests to evaluate, on every course
- *   { action: 'evaluate', token, course, key, went_well, work_on, targets }   a student's evaluation of a check test
+ *   { action: 'notifications', token }   the student's review requests and check tests to reflect on, on every course
+ *   { action: 'reflect', token, course, key, answers, finish }   a student's reflection on a check test
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
@@ -393,7 +396,7 @@ function doPost(e) {
         if (!saved.ok) return json({ ok: false, error: saved.error });
       }
       const shared = sharedData();
-      return json(Object.assign({ ok: true, email: email }, marksView(course, { access: shared.access, lessons: shared.lessons, marks: readMarks(), evaluations: readEvaluations() })));
+      return json(Object.assign({ ok: true, email: email }, marksView(course, { access: shared.access, lessons: shared.lessons, marks: readMarks(), reflections: readReflections(), checkTests: readOptional('CheckTests') })));
     }
 
     if (request.action === 'mycourses') {
@@ -401,23 +404,23 @@ function doPost(e) {
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine);
       const marks = studentMarks(email, shared);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + evaluationsToDo(marks), courses: myCourses(email, data), marks: marks, streak: streakFor(email, shared, mine) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks), courses: myCourses(email, data), marks: marks, streak: streakFor(email, shared, mine) });
     }
 
     // Everything the student's teacher has asked them to do (courses/notifications.html).
     if (request.action === 'notifications') {
       const shared = sharedData();
       const data = withStudent(shared, studentData(email, shared, false));
-      const list = evaluationNotices(studentMarks(email, shared)).concat(notificationsFor(email, data));
+      const list = reflectionNotices(studentMarks(email, shared)).concat(notificationsFor(email, data));
       return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: list.filter(n => n.open).length, list: list });
     }
 
     // A student looks back at a check test and sets their own learning targets.
-    if (request.action === 'evaluate') {
-      const saved = saveEvaluation(email, course, request);
+    if (request.action === 'reflect') {
+      const saved = saveReflection(email, course, request);
       if (!saved.ok) return json({ ok: false, error: saved.error });
       const data = withStudent(saved.shared, studentData(email, saved.shared, false));
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + evaluationsToDo(saved.marks), marks: saved.marks });
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks), marks: saved.marks });
     }
 
     if (request.action === 'streak-answer') {
@@ -436,7 +439,7 @@ function doPost(e) {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + evaluationsToDo(studentMarks(email, shared)), units: courseView(email, course, data), streak: streakFor(email, shared, mine) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared)), units: courseView(email, course, data), streak: streakFor(email, shared, mine) });
     }
 
     // Saving: one request at a time, so a step is never finished twice or half saved.
@@ -470,7 +473,7 @@ function doPost(e) {
         });
       });
       if (changed) saveStudent(mine);
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + evaluationsToDo(studentMarks(email, shared, true)), correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, course, data) });
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)), correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, course, data) });
     } finally {
       lock.releaseLock();
     }
@@ -492,7 +495,7 @@ function makeTab(name) {
 function adminData(shared) {
   const book = SpreadsheetApp.getActive();
   return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], progress: readTab('Progress'), activity: readTab('Activity'),
-    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), evaluations: readEvaluations() };
+    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), reflections: readReflections() };
 }
 
 /* ── Markbook (courses/admin/marks.html) ── */
@@ -512,7 +515,7 @@ function changeMarks(course, request) {
   try {
     const shared = sharedData();
     const marks = readMarks();
-    let change;
+    let change, about = null;
     if (request.action === 'marks-delete') {
       const rows = taskRows(course, request.key, marks);
       if (!rows.length) return { ok: false, error: 'Someone renamed or removed this task since you opened it. Reload the page.' };
@@ -520,6 +523,10 @@ function changeMarks(course, request) {
     } else {
       change = saveMarks(course, request, { access: shared.access, lessons: shared.lessons, marks: marks });
       if (!change.ok) return change;
+      if (request.setup && isReflected(change.task)) {
+        about = cleanCheckTest(change.task, request.setup);
+        if (!about.ok) return about;
+      }
     }
     const sheet = SpreadsheetApp.getActive().getSheetByName('Marks') || makeTab('Marks');
     addMissingColumns('Marks');
@@ -537,7 +544,8 @@ function changeMarks(course, request) {
       sheet.getRange(first, 1, change.append.length, head.length).setValues(change.append.map(row => head.map(h => (h in row ? cell(row, h) : ''))));
     }
     change.remove.slice().reverse().forEach(i => sheet.deleteRow(i + 2)); // from the bottom, so the places above stay right
-    if (request.action === 'marks-save' && request.key && change.key !== request.key) moveEvaluations(course, request.key, change.task);
+    if (request.action === 'marks-save' && request.key && change.key !== request.key) moveReflections(course, request.key, change.task);
+    if (about) saveCheckTest(course, change.key, about.row);
     SpreadsheetApp.flush();
     forget('marks'); // students see the change on their next click
     return { ok: true };
@@ -546,72 +554,95 @@ function changeMarks(course, request) {
   }
 }
 
-/** The Evaluations tab: what students wrote after check tests (none until the first one is saved). */
-function readEvaluations() {
-  return readOptional('Evaluations');
+/** The Reflections tab: each student's reflection on each check test (none until the first one is saved). */
+function readReflections() {
+  return readOptional('Reflections');
 }
 
-/** When a teacher renames a task or moves it to another unit, what students wrote about it goes with it. */
-function moveEvaluations(course, oldKey, task) {
-  const rows = readEvaluations();
-  const places = taskRows(course, oldKey, rows);
-  if (!places.length) return;
-  const sheet = SpreadsheetApp.getActive().getSheetByName('Evaluations');
+/** Saves what is in a check test, over its last description. A blank one isn't added. */
+function saveCheckTest(course, key, row) {
+  const index = taskRows(course, key, readOptional('CheckTests')).pop();
+  if (index === undefined && !row.topics && !row.questions && !row.revision) return;
+  putRow('CheckTests', index === undefined ? -1 : index, row);
+}
+
+/** Puts one row in a tab, in place of the row at index (counted from 0 below the header) or at the end. */
+function putRow(name, index, row) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(name) || makeTab(name);
+  addMissingColumns(name);
   const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
-  places.forEach(i => ['unit', 'source', 'task'].forEach(col => {
-    if (head.includes(col)) sheet.getRange(i + 2, head.indexOf(col) + 1).setValue(task[col] ? "'" + task[col] : '');
-  }));
+  const at = index >= 0 ? index + 2 : sheet.getLastRow() + 1;
+  if (at > sheet.getMaxRows()) sheet.insertRowAfter(sheet.getMaxRows());
+  const before = index >= 0 ? sheet.getRange(at, 1, 1, head.length).getValues()[0] : []; // columns the teacher has added keep what is in them
+  // The ' keeps what people type as text, so nothing they write can become a formula or a date.
+  sheet.getRange(at, 1, 1, head.length).setValues([head.map((h, i) => (h in row ? (typeof row[h] === 'string' && row[h] ? "'" + row[h] : row[h]) : (before[i] == null ? '' : before[i])))]);
 }
 
-/** Saves a student's evaluation of a check test as a new row, and returns their marks with it in. */
-function saveEvaluation(email, course, request) {
+/** When a teacher renames a task or moves it to another unit, its description and students' reflections go with it. */
+function moveReflections(course, oldKey, task) {
+  ['CheckTests', 'Reflections'].forEach(name => {
+    const places = taskRows(course, oldKey, readOptional(name));
+    if (!places.length) return;
+    const sheet = SpreadsheetApp.getActive().getSheetByName(name);
+    const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+    places.forEach(i => ['unit', 'source', 'task'].forEach(col => {
+      if (head.includes(col)) sheet.getRange(i + 2, head.indexOf(col) + 1).setValue(task[col] ? "'" + task[col] : '');
+    }));
+  });
+}
+
+/** Saves a student's reflection on a check test over their last one, and returns their marks with it in. */
+function saveReflection(email, course, request) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const shared = sharedData();
     const gen = generation('marks');
     const mine = studentMarkRows(email, shared, true);
-    const made = evaluationRow(email, course, request, myMarks(email, { access: shared.access, marks: mine.marks, evaluations: mine.evaluations }));
+    const made = reflectionRow(email, course, request, marksOf(email, shared, mine));
     if (!made.ok) return made;
-    const sheet = SpreadsheetApp.getActive().getSheetByName('Evaluations') || makeTab('Evaluations');
-    addMissingColumns('Evaluations');
     const row = Object.assign({ time: new Date() }, made.row);
-    const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
-    if (sheet.getLastRow() === sheet.getMaxRows()) sheet.insertRowAfter(sheet.getMaxRows());
-    // The ' keeps what students type as text, so nothing they write can become a formula or a date.
-    sheet.getRange(sheet.getLastRow() + 1, 1, 1, head.length).setValues([head.map(h => (typeof row[h] === 'string' && row[h] ? "'" + row[h] : (h in row ? row[h] : '')))]);
+    const same = r => norm(r.email) === email && norm(r.course) === row.course && taskKey(r) === taskKey(row);
+    const rows = readReflections();
+    let index = -1;
+    rows.forEach((r, i) => { if (same(r)) index = i; });
+    putRow('Reflections', index, row);
     SpreadsheetApp.flush();
-    mine.evaluations.push(pick(row, SHEETS.Evaluations));
+    mine.reflections = mine.reflections.filter(r => !same(r)).concat(pick(row, SHEETS.Reflections));
     const entries = {};
     addBig(entries, markCopyKey(gen, email), mine);
     putAll(entries, STUDENT_SECONDS);
-    return { ok: true, shared: shared, marks: myMarks(email, { access: shared.access, marks: mine.marks, evaluations: mine.evaluations }) };
+    return { ok: true, shared: shared, marks: marksOf(email, shared, mine) };
   } finally {
     lock.releaseLock();
   }
 }
 
-const markCopyKey = (gen, who) => 'marks2:' + gen + ':' + who;
+const marksOf = (email, shared, mine) => myMarks(email, { access: shared.access, marks: mine.marks, reflections: mine.reflections, checkTests: mine.checkTests });
+
+const markCopyKey = (gen, who) => 'marks3:' + gen + ':' + who;
 
 /**
- * One student's released rows in Marks and their rows in Evaluations. On a cache miss both tabs are
+ * One student's released rows in Marks and their rows in Reflections. On a cache miss both tabs are
  * read once and every student in Access gets a saved copy of their own. That rebuild holds the lock,
- * so an evaluation can't be saved between reading the sheet and saving the copies.
+ * so a reflection can't be saved between reading the sheet and saving the copies.
  */
 function studentMarkRows(email, shared, haveLock) {
   const gen = generation('marks');
   const saved = getBig(markCopyKey(gen, email));
   if (saved) return saved;
-  if (!shared.access.some(row => norm(row.email) === email)) return { marks: [], evaluations: [] };
+  if (!shared.access.some(row => norm(row.email) === email)) return { marks: [], reflections: [], checkTests: [] };
   const lock = haveLock ? null : LockService.getScriptLock();
   if (lock) lock.waitLock(30000);
   try {
     const again = getBig(markCopyKey(gen, email)); // another request may have just rebuilt the copies
     if (again) return again;
     const packs = {};
-    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { marks: [], evaluations: [] }; });
+    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { marks: [], reflections: [], checkTests: [] }; });
     readMarks().forEach(row => { if (isReleased(row) && packs[norm(row.email)]) packs[norm(row.email)].marks.push(pick(row, SHEETS.Marks)); });
-    readEvaluations().forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].evaluations.push(pick(row, SHEETS.Evaluations)); });
+    readReflections().forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].reflections.push(pick(row, SHEETS.Reflections)); });
+    const tests = readOptional('CheckTests').map(row => pick(row, SHEETS.CheckTests));
+    Object.keys(packs).forEach(who => { packs[who].checkTests = tests.filter(t => packs[who].marks.some(m => norm(m.course) === norm(t.course) && taskKey(m) === taskKey(t))); });
     const entries = {};
     Object.keys(packs).forEach(who => addBig(entries, markCopyKey(gen, who), packs[who]));
     putAll(entries, STUDENT_SECONDS);
@@ -628,7 +659,7 @@ function studentMarkRows(email, shared, haveLock) {
 function studentMarks(email, shared, haveLock) {
   try {
     const mine = studentMarkRows(email, shared, haveLock);
-    return myMarks(email, { access: shared.access, marks: mine.marks, evaluations: mine.evaluations });
+    return marksOf(email, shared, mine);
   } catch (err) {
     console.error(err);
     return null;

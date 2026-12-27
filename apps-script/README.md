@@ -32,7 +32,8 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
-| **Evaluations** | `email`, `course`, `unit`, `source`, `task`, `went_well`, `work_on`, `target_1`, `target_2`, `target_3`, `time` | Written by the script: what students wrote after a check test and their learning targets (see *Learning targets after a check test* below). Made automatically the first time a student saves. |
+| **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `predicted`, `mark`, `lost_by_cause`, `action_plan`, `for_teacher`, `chat`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
+| **CheckTests** | `course`, `unit`, `source`, `task`, `topics`, `questions`, `revision` | What was in each check test, filled in from the markbook. Made automatically. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
 For National 5 (course `n5`) they are `cs`, `wdd`, `sdd`, `dbdd`, `assignment` and `revision`.
@@ -228,22 +229,45 @@ outside the lessons, such as Achieve homework, check tests and prelims.
 You can edit the **Marks** tab by hand too; `released` is *yes* or *no*. The script leaves alone any row whose
 mark isn't a number.
 
-### Learning targets after a check test
+### Reflections after a check test
 
-When you show students their marks for a task from *Check test*, each student with a mark is asked to look
-back at the test: *What went well?*, *What do I need to work on?* and one to three learning targets of their
-own. The form is under their mark on *My courses*, and it is in their **Notifications** until they have done it.
-They can change their targets later.
+When you show students their marks for a task from *Check test*, each student with a mark is asked to fill in
+a reflection sheet, with their marked paper in front of them. It is under their mark on *My courses*, and in
+their **Notifications** until they finish it.
 
-- **Reading them:** in the markbook, under the test's name, you see how many students have set them
-  (*🎯 8 of 11 set targets*). Press it to read a class's targets and see who still has to set theirs. They are also
-  under the test's mark when you click a student on the dashboard.
-- Only *Check test* tasks ask for targets, and only while they are shown to students. This includes check
-  tests you showed students before this was added.
-- Each save is a new row in **Evaluations** and the latest one counts, so earlier targets are kept. Renaming
-  a task in the markbook keeps what students wrote with it. Deleting a task leaves the rows in the sheet.
-- The two questions and their examples are `EVALUATION_QUESTIONS` in `courses/vle-rules.js`.
+1. **Prediction and mark:** their mark is filled in, and the page works out the difference.
+2. **How I prepared:** when they started, what they did, what helped and what they will change.
+3. **Confidence by sub-topic:** red, amber or green, before the test and now.
+4. **Why did I lose each mark?** Each question with the marks lost, the cause (knowledge, slip, vague, question
+   or other) and what they should have written. The totals are added up for them.
+5. **Action plan and re-test:** up to three actions with a resource and a date. Afterwards they tick actions
+   off on *My courses*.
+6. **For my teacher:** what would help most, and whether they would like a chat.
 
+Unfinished work is saved once a minute and when they press *Save and close*. To finish, they need a
+prediction, when they started revising, a rating for every sub-topic, a cause for each mark lost they have
+filled in, and at least one action with a date. The other boxes can be left empty.
+
+**Describing the test.** Open the check test in the markbook and press *Reflection sheet for this test*. Each
+box takes one entry per line, and all are optional:
+
+| Box | Example | Without it |
+| --- | --- | --- |
+| Sub-topics | `SQL \| 7 \| GROUP BY, ORDER BY` (name, marks, examples) | Section 3 is left out |
+| Questions | `1a \| SQL` (number, and one of the sub-topics) | Students type the question numbers |
+| Ways to revise | `practised writing SQL by hand` | A general list is used |
+
+**Reading them.** In the markbook, under the test's name, you see how many students have finished (*📝 8 of 11
+reflected*). Press it for the class's marks lost by cause and question, their confidence now, and each
+student's message, plan and full sheet. Students who asked for a chat come first. Each student's reflection is
+also under the test's mark on the dashboard.
+
+- Only *Check test* tasks ask for a reflection, and only while they are shown to students. This includes
+  check tests you showed students before this was added.
+- Each student has one row per test in **Reflections**, updated when they save. The test's description is in
+  **CheckTests**. Both follow a task if you rename it in the markbook, and stay in the sheet if you delete it.
+
+### Course builder
 ### Course builder
 
 *Course builder* on the dashboard (`courses/admin/builder.html`) edits a course's rows in

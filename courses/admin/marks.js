@@ -106,11 +106,17 @@
     if (body.action !== 'marks-load') {
       const change = body.action === 'marks-delete' ? { ok: true, update: [], append: [], remove: taskRows(body.course, body.key, marks) } : saveMarks(body.course, body, { access, lessons, marks });
       if (!change.ok) throw new Error(change.error);
+      if (body.setup && change.task) {
+        const about = cleanCheckTest(change.task, body.setup);
+        if (!about.ok) throw new Error(about.error);
+        const others = demoCheckTests().filter(r => ![body.key, change.key].includes(taskKey(r)));
+        localStorage.setItem(DEMO_CHECK_TESTS_KEY, JSON.stringify(others.concat(about.row)));
+      }
       change.update.forEach(u => { marks[u.index] = u.row; });
       marks = marks.filter((r, i) => !change.remove.includes(i)).concat(change.append);
       localStorage.setItem(DEMO_MARKS_KEY, JSON.stringify(marks));
     }
-    return Object.assign({ ok: true, email: 'demo.teacher@example.org' }, marksView(body.course, { access, lessons, marks, evaluations: demoClassEvaluations() }));
+    return Object.assign({ ok: true, email: 'demo.teacher@example.org' }, marksView(body.course, { access, lessons, marks, reflections: demoClassReflections(), checkTests: demoCheckTests() }));
   }
 
   /* ── Loading a course ── */
@@ -145,7 +151,7 @@
       loadingBox.hidden = true;
       bookBox.hidden = false;
       view = result;
-      closeTargets();
+      closeReflections();
       closeEditor();
       note('');
     } catch (err) {
@@ -193,13 +199,13 @@
       name.addEventListener('click', () => openTask(t));
       const first = row.insertCell();
       first.appendChild(name);
-      // A check test: how many students have set their learning targets, once they can see their marks.
-      const set = Object.keys(t.evaluations || {}).length;
-      if (t.evaluations && (t.released || set)) {
-        const read = el('button', 'm-open m-read', `🎯 ${set} of ${Object.keys(t.marks).length} set targets`);
+      // A check test: how many students have finished their reflection, once they can see their marks.
+      const set = Object.values(t.reflections || {}).filter(r => r.done).length;
+      if (t.reflections && (t.released || Object.keys(t.reflections).length)) {
+        const read = el('button', 'm-open m-read', `📝 ${set} of ${Object.keys(t.marks).length} reflected`);
         read.type = 'button';
-        read.setAttribute('aria-label', `Read learning targets for ${t.task}: ${set} of ${Object.keys(t.marks).length} set`);
-        read.addEventListener('click', () => openTargets(t));
+        read.setAttribute('aria-label', `Read reflections on ${t.task}: ${set} of ${Object.keys(t.marks).length} finished`);
+        read.addEventListener('click', () => openReflections(t));
         first.appendChild(read);
       }
       row.insertCell().textContent = t.source;
@@ -230,56 +236,60 @@
     });
   }
 
-  /* ── Learning targets students set after a check test ── */
+  /* ── What students wrote after a check test ── */
 
   let reading = null;
-  function openTargets(task) {
+  function openReflections(task) {
     reading = task;
     note('');
-    $('targetsTitle').textContent = `Learning targets: ${task.task}`;
+    $('reflectionsTitle').textContent = `Reflections: ${task.task}`;
     const groups = [...new Set(view.students.filter(s => s.email in task.marks).flatMap(s => s.groups))].sort();
-    $('targetsGroup').innerHTML = '';
-    $('targetsGroup').appendChild(new Option('Everyone', ''));
-    groups.forEach(g => $('targetsGroup').appendChild(new Option(g, g)));
-    $('targetsGroupBox').hidden = !groups.length;
-    drawTargets();
+    $('reflectionsGroup').innerHTML = '';
+    $('reflectionsGroup').appendChild(new Option('Everyone', ''));
+    groups.forEach(g => $('reflectionsGroup').appendChild(new Option(g, g)));
+    $('reflectionsGroupBox').hidden = !groups.length;
+    drawReflections();
     $('taskWrap').hidden = true;
     $('newTask').hidden = true;
-    $('targets').hidden = false;
-    $('targetsClose').focus();
+    $('reflections').hidden = false;
+    $('reflectionsClose').focus();
   }
 
-  function drawTargets() {
-    const group = $('targetsGroup').value;
+  function drawReflections() {
+    const group = $('reflectionsGroup').value;
     const groupsOf = email => (view.students.find(s => s.email === email) || { groups: [] }).groups;
     const emails = Object.keys(reading.marks).filter(e => !group || groupsOf(e).includes(group)).sort();
-    const wrote = emails.filter(e => reading.evaluations[e]);
-    const waiting = emails.filter(e => !reading.evaluations[e]);
-    $('targetsCount').textContent = `${wrote.length} of ${emails.length} students have set targets.`;
-    const holder = $('targetsList');
+    const of = email => reading.reflections[email];
+    // Students who asked for a chat come first.
+    const done = emails.filter(e => of(e) && of(e).done).sort((a, b) => (of(b).answers.chat === 'yes') - (of(a).answers.chat === 'yes'));
+    $('reflectionsCount').textContent = `${done.length} of ${emails.length} students have finished.`;
+    const top = $('reflectionsSummary');
+    top.innerHTML = '';
+    Reflection.classSummary(done.map(of)).forEach(x => { const p = el('p'); p.append(el('b', null, x.name), el('span', null, x.text)); top.appendChild(p); });
+    const holder = $('reflectionsList');
     holder.innerHTML = '';
-    wrote.forEach(email => {
+    done.forEach(email => {
       const item = el('li');
       const head = el('p', 'm-target-who', email);
-      head.appendChild(el('span', 'groups', [`${reading.marks[email]} / ${reading.max}`, showDate(reading.evaluations[email].time)].filter(Boolean).join(' · ')));
-      item.append(head, evaluationSummary(reading.evaluations[email]));
+      head.appendChild(el('span', 'groups', [`${reading.marks[email]} / ${reading.max}`, showDate(of(email).time)].filter(Boolean).join(' · ')));
+      item.append(head, Reflection.summary(of(email), { mark: reading.marks[email], max: reading.max }));
       holder.appendChild(item);
     });
-    if (waiting.length) {
+    [['Started, not finished', emails.filter(e => of(e) && !of(e).done)], ['Not started', emails.filter(e => !of(e))]].filter(x => x[1].length).forEach(([title, who]) => {
       const item = el('li');
-      item.append(el('p', 'm-target-who', 'Not set yet'), el('p', 'm-hidden', waiting.join(', ')));
+      item.append(el('p', 'm-target-who', title), el('p', 'm-hidden', who.join(', ')));
       holder.appendChild(item);
-    }
+    });
   }
 
-  function closeTargets() {
+  function closeReflections() {
     reading = null;
-    $('targets').hidden = true;
+    $('reflections').hidden = true;
     $('taskWrap').hidden = false;
     $('newTask').hidden = false;
   }
-  $('targetsGroup').addEventListener('change', drawTargets);
-  $('targetsClose').addEventListener('click', closeTargets);
+  $('reflectionsGroup').addEventListener('change', drawReflections);
+  $('reflectionsClose').addEventListener('click', closeReflections);
 
   /* ── Entering marks ── */
 
@@ -300,6 +310,9 @@
     $('unit').value = open.unit;
     fillSteps(open.step);
     $('released').checked = open.released;
+    ['topics', 'questions', 'revision'].forEach(k => { setupBox(k).value = (open.setup || {})[k] || ''; });
+    $('setup').open = false;
+    showSetup();
     // Everyone in the course, and anyone who has left it but has a mark for this task.
     const gone = Object.keys(open.marks).filter(email => !view.students.some(s => s.email === email));
     entries = view.students.map(s => ({ email: s.email, groups: s.groups })).concat(gone.map(email => ({ email, groups: ['No longer on this course'] })))
@@ -313,7 +326,7 @@
     $('groupBox').hidden = !groups.length;
     $('remove').hidden = !task;
     $('remove').textContent = 'Delete task';
-    detailsBefore = JSON.stringify(details());
+    detailsBefore = allDetails();
     drawList();
     $('taskWrap').hidden = true;
     $('newTask').hidden = true;
@@ -341,12 +354,18 @@
     $('stepBox').hidden = !$('unit').value || $('step').options.length < 2;
   }
 
+  // What was in a check test, for students' reflection sheets.
+  const setupBox = k => $('setup' + k[0].toUpperCase() + k.slice(1));
+  const setupValue = () => ({ topics: setupBox('topics').value, questions: setupBox('questions').value, revision: setupBox('revision').value });
+  function showSetup() { $('setup').hidden = !isReflected({ source: $('source').value }); }
+
   function details() {
     return { unit: $('unit').value, step: Number($('step').value) || 0, source: $('source').value, task: $('task').value, max: $('max').value.trim(), date: $('date').value, released: $('released').checked };
   }
 
   const changedEntries = () => entries.filter(e => e.value.trim() !== e.saved);
-  const dirty = () => Boolean(open) && (changedEntries().length > 0 || JSON.stringify(details()) !== detailsBefore);
+  const allDetails = () => JSON.stringify([details(), setupValue()]);
+  const dirty = () => Boolean(open) && (changedEntries().length > 0 || allDetails() !== detailsBefore);
   const mayLeave = () => !dirty() || window.confirm('You have marks that are not saved. Leave them?');
   window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -428,6 +447,8 @@
   $('group').addEventListener('change', drawList);
   $('unit').addEventListener('change', () => { fillSteps(0); check(); });
   ['source', 'task', 'max', 'date', 'step', 'released'].forEach(id => $(id).addEventListener('input', check));
+  $('source').addEventListener('change', showSetup);
+  ['topics', 'questions', 'revision'].forEach(k => setupBox(k).addEventListener('input', check));
   $('task').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('max').focus(); } });
   $('max').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const box = list.querySelector('input'); if (box) box.focus(); } });
   $('newTask').addEventListener('click', () => openTask(null));
@@ -459,7 +480,9 @@
     }
     const task = details();
     const marks = changedEntries().map(x => ({ email: x.email, mark: x.value.trim() }));
-    send({ action: 'marks-save', task, marks }, 'Saving…', `Saved ${task.task.trim()}.${task.released ? ' Students can see it.' : ' Students can’t see it yet.'}`);
+    const wrongSetup = isReflected(task) ? checkTestSetup(setupValue()).errors[0] : '';
+    if (wrongSetup) { $('setup').open = true; state(wrongSetup, 'bad'); return; }
+    send(Object.assign({ action: 'marks-save', task, marks }, isReflected(task) ? { setup: setupValue() } : {}), 'Saving…', `Saved ${task.task.trim()}.${task.released ? ' Students can see it.' : ' Students can’t see it yet.'}`);
   });
 
   // Deleting asks for a second press, as the marks can't be brought back from here.

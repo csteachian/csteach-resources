@@ -61,12 +61,13 @@
       activity: demoSaved('higher').activity.concat(demoSaved('ah').activity) });
     await new Promise(resolve => setTimeout(resolve, 400)); // feel like a real request
     if (body.action === 'streak-answer') return Streak.demo(DEMO_EMAIL, data().progress, body, '');
-    if (body.action === 'evaluate') {
-      const made = evaluationRow(DEMO_EMAIL, body.course, body, demoMyMarks(access.map(a => a.course)));
+    if (body.action === 'reflect') {
+      const made = reflectionRow(DEMO_EMAIL, body.course, body, demoMyMarks(access.map(a => a.course)));
       if (!made.ok) throw new Error(made.error);
-      localStorage.setItem(DEMO_EVALUATIONS_KEY, JSON.stringify(demoStudentEvaluations().concat(Object.assign(made.row, { time: new Date().toISOString() }))));
+      const others = demoStudentReflections().filter(r => r.course !== made.row.course || taskKey(r) !== taskKey(made.row));
+      localStorage.setItem(DEMO_REFLECTIONS_KEY, JSON.stringify(others.concat(Object.assign(made.row, { time: new Date().toISOString() }))));
       const marks = demoMyMarks(access.map(a => a.course));
-      const saved = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + evaluationsToDo(marks), marks };
+      const saved = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), marks };
       keepSession(saved);
       return saved;
     }
@@ -80,7 +81,7 @@
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
     const marks = demoMyMarks(access.map(a => a.course));
-    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + evaluationsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), marks, streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
+    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), marks, streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
     keepSession(reply);
     return reply;
   }
@@ -135,11 +136,12 @@
     forgetSignIn();
     if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
     demo = false;
+    closeSheet();
     showSignIn('You have signed out.');
   });
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
-    localStorage.removeItem(DEMO_EVALUATIONS_KEY);
+    localStorage.removeItem(DEMO_REFLECTIONS_KEY);
     load();
   });
 
@@ -184,6 +186,7 @@
       card.appendChild(el('h3', null, `${about.emoji || '📘'} ${about.title}`));
       const rows = el('ul');
       list.forEach(m => {
+        if (m.key && openReflection === m.course + '|' + m.key) { openReflection = ''; setTimeout(() => openSheet(m), 0); }
         const row = el('li');
         const what = el('span', 'my-mark-task', m.task);
         const under = el('span', 'my-mark-sub');
@@ -195,101 +198,78 @@
         what.appendChild(under);
         row.append(what, el('span', 'my-mark-score', `${m.mark} / ${m.max}`), el('span', 'my-mark-pct', `${m.percent}%`));
         rows.appendChild(row);
-        if (m.key) rows.appendChild(evaluationRowFor(m));
+        if (m.key) rows.appendChild(reflectionRowFor(m));
       });
       card.appendChild(rows);
       marksBox.appendChild(card);
     });
   }
 
-  // After a check test the student looks back at it and sets their own learning targets, under the mark.
-  let openEvaluation = params.get('evaluate') || '';
-  const drafts = {}; // half-written ones, so signing in again on this page doesn't lose them
-  function evaluationRowFor(m) {
-    const id = m.course + '|' + m.key;
-    const row = el('li', 'my-evaluation');
-    const start = () => { row.innerHTML = ''; row.appendChild(evaluationForm(m, () => { rest(); row.querySelector('button').focus(); })); row.querySelector('textarea').focus(); };
-    const rest = () => {
-      row.innerHTML = '';
-      if (m.evaluation) row.appendChild(evaluationSummary(m.evaluation));
-      else row.appendChild(el('p', 'evaluation-ask', '🎯 Look back at this test and set your own learning targets.'));
-      const button = el('button', 'btn ' + (m.evaluation ? 'btn-secondary' : 'btn-primary'), m.evaluation ? 'Change my targets' : 'Set my targets');
-      button.type = 'button';
-      button.setAttribute('aria-label', `${button.textContent}: ${m.task}`);
-      button.addEventListener('click', start);
-      row.appendChild(button);
-    };
-    rest();
-    if (drafts[id]) row.replaceChildren(evaluationForm(m, () => rest()));
-    if (openEvaluation === id) { // from the notifications page
-      openEvaluation = '';
-      setTimeout(() => { if (!m.evaluation) start(); row.previousElementSibling.scrollIntoView({ block: 'start' }); }, 50);
-    }
+  // After a check test the student fills in a reflection sheet (reflect.js). It takes the place of the
+  // rest of the page while it is open, and stays open if they have to sign in again.
+  const reflectBox = document.getElementById('reflection');
+  let openReflection = params.get('reflect') || ''; // from the notifications page
+  let sheet = null; // { id, email, dirty() } while one is open
+
+  const saveReflection = (m, answers, finish) => api({ action: 'reflect', course: m.course, key: m.key, answers, finish });
+
+  function reflectionRowFor(m) {
+    const row = el('li', 'my-reflection');
+    const r = m.reflection;
+    if (r && r.done) {
+      row.appendChild(el('p', 'reflect-heading', 'My action plan'));
+      const error = el('p', 'review-error');
+      error.setAttribute('role', 'alert');
+      row.appendChild(Reflection.planList(r.answers, async (i, tick) => {
+        const answers = Object.assign({}, r.answers, { plan: r.answers.plan.map((p, j) => (j === i ? Object.assign({}, p, { done: tick.checked }) : p)) });
+        const boxes = [...marksBox.querySelectorAll('.reflect-plan input')];
+        boxes.forEach(b => { b.disabled = true; });
+        try { showMarks((await saveReflection(m, answers, true)).marks); } catch (err) {
+          tick.checked = !tick.checked;
+          boxes.forEach(b => { b.disabled = false; });
+          error.textContent = err.message;
+        }
+      }));
+      row.appendChild(error);
+    } else row.appendChild(el('p', 'reflect-ask', r ? '📝 You have started your reflection on this test.' : '📝 Look back at this test with your marked paper, and plan what to do next.'));
+    const button = el('button', 'btn ' + (r && r.done ? 'btn-secondary' : 'btn-primary'), r ? (r.done ? 'See or change my reflection' : 'Carry on') : 'Start my reflection');
+    button.type = 'button';
+    button.setAttribute('aria-label', `${button.textContent}: ${m.task}`);
+    button.addEventListener('click', () => openSheet(m));
+    row.appendChild(button);
     return row;
   }
 
-  function evaluationForm(m, onCancel) {
-    const draftId = m.course + '|' + m.key;
-    const was = drafts[draftId] || m.evaluation || { targets: [] };
-    const form = el('form', 'evaluation-form');
-    form.noValidate = true;
-    const id = name => 'evaluation-' + name;
-    const answers = EVALUATION_QUESTIONS.map(q => {
-      const label = el('label', 'evaluation-q', q.label);
-      label.htmlFor = id(q.id);
-      const box = el('textarea', 'check-input review-input');
-      box.id = id(q.id); box.rows = 2; box.maxLength = 600; box.placeholder = q.example; box.value = was[q.id] || '';
-      form.append(label, box);
-      return { q, box };
-    });
-    const group = el('fieldset', 'evaluation-set');
-    group.appendChild(el('legend', 'evaluation-q', 'My learning targets'));
-    group.appendChild(el('p', 'evaluation-help', 'Write one to three. Start with "I can…", so you will know when you have met it.'));
-    const targets = [0, 1, 2].map(i => {
-      const box = el('input', 'check-input review-input');
-      box.maxLength = 200; box.value = was.targets[i] || '';
-      box.placeholder = i ? 'Another target (optional)' : 'e.g. I can convert a negative number to 8-bit two\'s complement';
-      box.setAttribute('aria-label', `Target ${i + 1}${i ? ' (optional)' : ''}`);
-      group.appendChild(box);
-      return box;
-    });
-    const msg = el('p', 'review-error');
-    msg.setAttribute('role', 'alert');
-    const save = el('button', 'btn btn-primary', 'Save my targets');
-    save.type = 'submit';
-    const cancel = el('button', 'btn btn-secondary', 'Cancel');
-    cancel.type = 'button';
-    cancel.addEventListener('click', () => { delete drafts[draftId]; onCancel(); });
-    const buttons = el('div', 'evaluation-buttons');
-    buttons.append(save, cancel);
-    form.append(group, el('p', 'evaluation-help', 'Your teacher can read this.'), msg, buttons);
-    const written = () => {
-      const draft = { targets: targets.map(t => t.value) };
-      answers.forEach(a => { draft[a.q.id] = a.box.value; });
-      return draft;
+  async function openSheet(m) {
+    let unit = '';
+    const about = info(m.course);
+    if (m.unit && about.data) { try { unit = ((await loadJSON(about.data)).units.find(u => u.id === m.unit) || {}).title || ''; } catch (err) { /* say "this topic" */ } }
+    let latest = null;
+    const done = () => {
+      closeSheet();
+      if (latest) showMarks(latest);
+      marksBox.scrollIntoView({ block: 'start' });
     };
-    form.addEventListener('input', () => { drafts[draftId] = written(); msg.textContent = ''; });
-    form.addEventListener('submit', async e => {
-      e.preventDefault();
-      save.disabled = cancel.disabled = true;
-      save.textContent = 'Saving…';
-      msg.textContent = '';
-      try {
-        const result = await api(Object.assign({ action: 'evaluate', course: m.course, key: m.key }, written()));
-        delete drafts[draftId];
-        showMarks(result.marks);
-        marksBox.querySelector('h2').scrollIntoView({ block: 'start' });
-      } catch (err) {
-        // What was written stays in the boxes, even if the sign-in has run out.
-        msg.textContent = err.message;
-        save.disabled = cancel.disabled = false;
-        save.textContent = 'Save my targets';
-      }
-    });
-    return form;
+    reflectBox.hidden = false;
+    mineBox.classList.add('reflecting');
+    sheet = Object.assign({ email: signedInAs }, Reflection.sheet(reflectBox, m, {
+      unit, save: async (answers, finish) => { latest = (await saveReflection(m, answers, finish)).marks; }, finished: done, close: done
+    }));
   }
 
+  function closeSheet() {
+    if (sheet) sheet.stop();
+    sheet = null;
+    reflectBox.innerHTML = '';
+    reflectBox.hidden = true;
+    mineBox.classList.remove('reflecting');
+  }
+  window.addEventListener('beforeunload', e => { if (sheet && sheet.dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  let signedInAs = '';
   function show(result, added) {
+    signedInAs = result.email;
+    if (sheet && sheet.email !== signedInAs) closeSheet(); // someone else signed in on this computer
     mineBox.hidden = false;
     if ('marks' in result) showMarks(result.marks);
     if ('streak' in result) showStreak(result.streak);

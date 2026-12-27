@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { evaluationRow, evaluationsToDo, evaluationNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionRow, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
@@ -510,39 +510,64 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.deepStrictEqual(taskRows('higher', renamed.key, d.marks), [0]);
 }
 
-// Learning targets after a check test
+// Reflections after a check test
 {
-  const row = (email, more) => Object.assign({ email, course: 'higher', unit: 'cs', source: 'Check test', task: 'CS test', mark: 5, max: 10, date: '2026-12-01', released: 'yes' }, more);
+  const about = { course: 'higher', unit: 'cs', source: 'Check test', task: 'CS test' };
+  const row = (email, more) => Object.assign({ email, mark: 5, max: 10, date: '2026-12-01', released: 'yes' }, about, more);
   const d = {
-    access: [{ email: 'amy@s.org', course: 'higher' }, { email: 'ben@s.org', course: 'higher' }], lessons: [], progress: [], evaluations: [],
+    access: [{ email: 'amy@s.org', course: 'higher' }, { email: 'ben@s.org', course: 'higher' }], lessons: [], progress: [], reflections: [],
+    checkTests: [Object.assign({ topics: 'Binary | 6 | two\'s complement | floats\n\nSecurity', questions: '1a | binary\n2', revision: '' }, about)],
     marks: [row('Amy@s.org'), row('amy@s.org', { source: 'Achieve', task: 'Homework' }), row('amy@s.org', { task: 'Hidden', released: 'no' }), row('ben@s.org')]
   };
+  // What the teacher says is in the test
+  const setup = checkTestSetup(d.checkTests[0]);
+  assert.deepStrictEqual(setup.topics, [{ name: 'Binary', marks: 6, about: 'two\'s complement | floats' }, { name: 'Security', marks: null, about: '' }]);
+  assert.deepStrictEqual([setup.questions, setup.errors, setup.revision.length], [[{ q: '1a', topic: 'Binary' }, { q: '2', topic: '' }], [], 5]);
+  assert.match(cleanCheckTest(about, { topics: 'SQL', questions: '1 | HTML' }).error, /HTML/);
+  assert.match(cleanCheckTest(about, { topics: 'SQL | lots' }).error, /number/);
+  assert.match(cleanCheckTest(about, { questions: '1\n1' }).error, /of its own/);
+  assert.ok(cleanCheckTest(about, {}).ok, 'all optional');
+  assert.deepStrictEqual(checkTestSetup(null).topics, []);
+  // Who is asked
   const marks = () => myMarks('amy@s.org', d);
-  assert.deepStrictEqual(marks().map(m => [m.task, 'key' in m, m.evaluation]), [['CS test', true, null], ['Homework', false, undefined]], 'only shown check tests are evaluated');
-  assert.strictEqual(evaluationsToDo(marks()), 1);
-  assert.strictEqual(evaluationsToDo(null), 0, 'marks that could not be read');
+  assert.deepStrictEqual(marks().map(m => [m.task, 'key' in m, m.reflection]), [['CS test', true, null], ['Homework', false, undefined]], 'only shown check tests');
+  assert.strictEqual(marks()[0].setup.topics.length, 2);
+  assert.strictEqual(reflectionsToDo(marks()), 1);
+  assert.strictEqual(reflectionsToDo(null), 0, 'marks that could not be read');
   const key = marks()[0].key;
-  const good = { key, went_well: 'I knew my binary well', work_on: 'Explaining my answers', targets: [' I can   explain ', '', 'I can compare'] };
-  const make = more => evaluationRow('Amy@s.org', 'Higher', Object.assign({}, good, more), marks());
-  assert.match(make({ key: key.replace('cs test', 'hidden') }).error, /isn't showing/);
-  assert.match(make({ went_well: 'ok' }).error, /What went well/);
-  assert.match(make({ work_on: undefined }).error, /work on/);
-  assert.match(make({ targets: ['  '] }).error, /at least one/);
-  assert.match(make({ targets: 'text' }).error, /at least one/);
-  assert.match(make({ targets: ['abc'] }).error, /a bit more/);
-  assert.match(make({ targets: ['target 1', 'target 2', 'target 3', 'target 4'] }).error, /3 most important/);
+  const good = {
+    predicted: '7', started: 'the night before', did: ['re-read my notes', 4], topics: [{ name: 'Binary', before: 'G', now: 'R' }, { name: 'Security', before: 'A', now: 'A' }],
+    lost: [{ q: '1a', topic: 'Binary', marks: '3', code: 'K', fix: 'Flip the bits' }, { q: '2', marks: '1.5', code: 'V' }, { q: '3' }], plan: [{ what: 'Convert 5 numbers', when: '2026-12-30' }, {}], chat: 'yes', extra: 'x'
+  };
+  const make = (more, finish = true) => reflectionRow('Amy@s.org', 'Higher', { key, finish, answers: Object.assign({}, good, more) }, marks());
+  assert.match(reflectionRow('amy@s.org', 'higher', { key: key.replace('cs test', 'hidden'), answers: good }, marks()).error, /isn't showing/);
+  [[{ predicted: '' }, /Section 1/], [{ predicted: '11' }, /out of 10/], [{ started: 'never' }, /Section 2/], [{ topics: [] }, /rate Binary/], [{ lost: [{ q: '1a', marks: '2' }] }, /question 1a/],
+    [{ plan: [] }, /Section 5/], [{ plan: [{ what: 'revise', when: '2026-12-30' }] }, /exactly/], [{ plan: [{ what: 'Convert 5 numbers' }] }, /date/]].forEach(([more, error]) => assert.match(make(more).error, error));
+  assert.strictEqual(make({ plan: [], predicted: '' }, false).row.status, 'started', 'work in progress can have gaps');
   const made = make();
-  assert.deepStrictEqual(made.row, { email: 'amy@s.org', course: 'higher', unit: 'cs', source: 'Check test', task: 'CS test', went_well: 'I knew my binary well', work_on: 'Explaining my answers', target_1: 'I can explain', target_2: 'I can compare', target_3: '' });
-  d.evaluations.push(Object.assign({ time: new Date(Date.now() - 86400000) }, made.row), Object.assign({ time: new Date() }, make({ targets: ['A newer target'] }).row));
-  assert.deepStrictEqual(marks()[0].evaluation.targets, ['A newer target'], 'the latest one counts');
-  assert.deepStrictEqual([evaluationsToDo(marks()), evaluationsToDo(myMarks('ben@s.org', d))], [0, 1], "nobody sees another student's");
-  assert.deepStrictEqual(evaluationNotices(marks()).map(n => [n.kind, n.open, n.targets]), [['evaluation', false, ['A newer target']]]);
-  d.evaluations.forEach(e => { e.time = '2020-01-01T00:00:00Z'; });
-  assert.strictEqual(evaluationNotices(marks()).length, 0, 'done long ago');
+  assert.ok(made.ok, made.error);
+  assert.deepStrictEqual([made.row.status, made.row.predicted, made.row.mark, made.row.lost_by_cause, made.row.action_plan, made.row.chat], ['done', 7, 5, 'Knowledge: 3, Vague: 1.5', 'Convert 5 numbers · 2026-12-30', 'yes']);
+  const answers = JSON.parse(made.row.answers);
+  assert.deepStrictEqual([answers.did, answers.lost.length, answers.plan.length, 'extra' in answers], [['re-read my notes'], 2, 1, false]);
+  assert.deepStrictEqual(lostTotals(answers), { total: 4.5, codes: { K: 3, V: 1.5 }, topics: { Binary: 3 } });
+  assert.deepStrictEqual(cleanReflection(null), cleanReflection({ lost: 'x', plan: [null], topics: 3, retest: 'soon' }));
+  // Started, then done
+  d.reflections = [Object.assign({ time: new Date() }, make({ plan: [] }, false).row)];
+  assert.deepStrictEqual([reflectionsToDo(marks()), reflectionNotices(marks())[0].started], [1, true]);
+  d.reflections = [Object.assign({ time: new Date() }, made.row)];
+  assert.deepStrictEqual([reflectionsToDo(marks()), reflectionsToDo(myMarks('ben@s.org', d))], [0, 1], "nobody sees another student's");
+  assert.match(make({ plan: [] }, false).error, /Section 5/, 'a finished one stays complete');
+  assert.deepStrictEqual(reflectionNotices(marks()).map(n => [n.open, n.plan]), [[false, ['Convert 5 numbers']]]);
+  // The teacher's pages
   const tasks = marksView('higher', d).tasks;
-  assert.deepStrictEqual(Object.keys(tasks.find(t => t.key === key).evaluations), ['amy@s.org']);
-  assert.strictEqual(tasks.find(t => t.source === 'Achieve').evaluations, undefined);
-  assert.deepStrictEqual(adminView(d)[0].students.map(s => s.marks.filter(m => m.task === 'CS test').map(m => m.evaluation && m.evaluation.targets[0])), [['A newer target'], [null]]);
+  const test = tasks.find(t => t.key === key);
+  assert.deepStrictEqual([Object.keys(test.reflections), test.setup.questions], [['amy@s.org'], '1a | binary\n2']);
+  assert.strictEqual(tasks.find(t => t.source === 'Achieve').reflections, undefined);
+  assert.deepStrictEqual(adminView(d)[0].students.map(s => s.marks.filter(m => m.task === 'CS test').map(m => m.reflection && m.reflection.answers.chat)), [['yes'], [null]]);
+  d.reflections[0].time = '2020-01-01T00:00:00Z';
+  assert.strictEqual(reflectionNotices(marks()).length, 0, 'done long ago');
+  d.reflections[0].answers = 'edited by hand';
+  assert.strictEqual(marks()[0].reflection, null);
 }
 
 // Quizzes on the site, and Edpuzzle on or off

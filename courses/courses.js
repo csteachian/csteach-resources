@@ -182,21 +182,6 @@ window.addEventListener('csteach-admin-change', () => showAdminLink());
  * from the Apps Script (no sign-in needed: names aren't secret) and kept in this browser for
  * 10 minutes, so most pages don't wait for them.
  */
-/** What a student wrote after a check test: their targets first, then their answers. */
-function evaluationSummary(evaluation) {
-  const box = el('div', 'evaluation');
-  box.appendChild(el('span', 'evaluation-label', evaluation.targets.length === 1 ? 'Learning target' : 'Learning targets'));
-  const list = el('ul', 'evaluation-targets');
-  evaluation.targets.forEach(t => list.appendChild(el('li', null, t)));
-  box.appendChild(list);
-  EVALUATION_QUESTIONS.filter(q => evaluation[q.id]).forEach(q => {
-    const line = el('p', 'evaluation-answer');
-    line.append(el('span', 'evaluation-label', q.label), ` ${evaluation[q.id]}`);
-    box.appendChild(line);
-  });
-  return box;
-}
-
 /* ── Demo review (lessons page and notifications page) ──
  * The demo student's Higher course starts with the teacher asking for a review of step 1,
  * with a support item given to them to do first, as it would be in the sheet.
@@ -273,37 +258,62 @@ function demoMarks() {
     task({ unit: 'cs', step: '', source: 'Check test', task: 'Computer Systems check test', max: 30, date: demoDay(4), released: 'yes' }, [26, 13, 21, 12, 24, 17, 29, 15, null, 18, 25, 16]));
 }
 
-/** What the made-up class wrote after the check test, as in the Evaluations tab. */
-function demoClassEvaluations() {
-  const wrote = (who, days, went_well, work_on, ...targets) => ({ email: who + '@demo-school.org', course: 'higher', unit: 'cs', source: 'Check test', task: 'Computer Systems check test',
-    went_well, work_on, target_1: targets[0], target_2: targets[1] || '', target_3: targets[2] || '', time: new Date(Date.now() - days * 86400000).toISOString() });
+/** What is in the demo check tests, as in the CheckTests tab. */
+const DEMO_CHECK_TESTS_KEY = 'csteach-demo-check-tests';
+function demoCheckTests() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DEMO_CHECK_TESTS_KEY) || 'null');
+    if (Array.isArray(saved)) return saved;
+  } catch (err) { /* start again */ }
   return [
-    wrote('amy.b', 3, 'I got every binary and two\'s complement question right.', 'I lost marks on the fetch-execute cycle because I missed out the buses.', 'I can describe each step of the fetch-execute cycle, naming the bus used'),
-    wrote('ben.c', 2, 'I could convert positive numbers to binary.', 'Negative numbers and floating point. I guessed most of them.', 'I can convert a negative number to 8-bit two\'s complement', 'I can find the mantissa and exponent of a floating point number'),
-    wrote('erin.f', 2, 'I explained how a firewall works and got both marks.', 'Explain questions: I described it but gave no reason.', 'I can give a reason in every "explain" answer', 'I can compare bitmap and vector graphics'),
-    wrote('grace.h', 1, 'I finished with time to check, and only lost one mark.', 'I mixed up symmetric and asymmetric encryption.', 'I can explain how public and private keys are used')
+    { course: 'higher', unit: 'cs', source: 'Check test', task: 'Computer Systems check test', revision: '',
+      topics: 'Data representation | 14 | two\'s complement, floating point, Unicode, vector and bitmap graphics\nComputer structure | 8 | fetch-execute cycle, buses, performance\nSecurity | 8 | Computer Misuse Act, tracking cookies, encryption',
+      questions: '1 | Data representation\n2a | Data representation\n2b | Data representation\n3 | Computer structure\n4 | Computer structure\n5 | Security' },
+    { course: 'higher', unit: 'dbdd', source: 'Check test', task: 'Databases check test',
+      topics: 'Analysis | 2 | end-user and functional requirements\nDatabase design | 8 | entity-relationship diagrams, compound keys, data dictionaries\nQuery design | 3 | fields and calculations, search criteria, grouping, sort order\nSQL | 7 | aggregate functions, aliases, GROUP BY, ORDER BY',
+      questions: '1 | Analysis\n2a | Database design\n2b | Database design\n3 | Query design\n4a | SQL\n4b | SQL',
+      revision: 're-read my notes\nmade flashcards or summary notes\ndid past paper or class questions\npractised writing SQL by hand\npractised drawing ER diagrams\nasked someone for help\nrevised with a friend' }];
+}
+
+/** What the made-up class wrote after the check test, as in the Reflections tab. */
+function demoClassReflections() {
+  const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const wrote = (who, ago, status, answers) => ({ email: who + '@demo-school.org', course: 'higher', unit: 'cs', source: 'Check test', task: 'Computer Systems check test', status,
+    answers: JSON.stringify(answers), time: new Date(Date.now() - ago * 86400000).toISOString() });
+  const rated = (...levels) => ['Data representation', 'Computer structure', 'Security'].map((name, i) => ({ name, before: levels[i][0], now: levels[i][1] }));
+  return [
+    wrote('amy.b', 3, 'done', { predicted: 24, why: 'I had done two past papers, so I knew roughly what I would get.', started: 'a week or more before', did: ['did past paper or class questions'], useful: 'Past paper questions with the marking instructions', change: 'Practise the longer explain questions',
+      topics: rated('GG', 'GA', 'GG'), lost: [{ q: '3', topic: 'Computer structure', marks: 3, code: 'V', fix: 'Name the address bus and data bus in each step' }, { q: '5', topic: 'Security', marks: 1, code: 'Q', fix: 'It asked for two reasons' }],
+      plan: [{ what: 'Write out the fetch-execute cycle from memory, naming each bus, then check it', resource: 'Computer structure notes', when: day(3), done: true }], retest: { topic: 'Fetch-execute cycle', date: day(10), mark: 7, max: 8 }, chat: 'no' }),
+    wrote('ben.c', 2, 'done', { predicted: 20, why: 'I thought reading my notes would be enough.', started: 'the night before', did: ['re-read my notes'], useful: 'Reading over binary', change: 'Start a week before and do questions, not just reading',
+      topics: rated('AR', 'AA', 'GA'), furthest: 'Data representation. I thought I knew it but I could not do negative numbers.', lost: [{ q: '2a', topic: 'Data representation', marks: 5, code: 'K', fix: 'Flip the bits and add 1' }, { q: '2b', topic: 'Data representation', marks: 6, code: 'K', fix: 'Find the mantissa first, then the exponent' }, { q: '3', topic: 'Computer structure', marks: 6, code: 'V', fix: 'Say what each bus carries' }],
+      plan: [{ what: 'Convert 5 negative numbers to 8-bit two\'s complement and check each one', resource: 'Two\'s complement practice page', when: day(1) }, { what: 'Watch the floating point video and do 3 examples', resource: 'Course videos', when: day(4) }], retest: { topic: 'Binary numbers', date: day(8), mark: 10, max: 14 }, help: 'Going over floating point again with negative exponents', chat: 'yes' }),
+    wrote('erin.f', 2, 'done', { predicted: 24, started: '2 to 3 days before', did: ['made flashcards or summary notes', 'revised with a friend'], useful: 'Flashcards', change: 'Read the question twice',
+      topics: rated('GG', 'AA', 'AG'), lost: [{ q: '3', topic: 'Computer structure', marks: 4, code: 'Q', fix: 'It said explain, and I only described' }, { q: '4', topic: 'Computer structure', marks: 2, code: 'V', fix: 'Say why more cache helps' }],
+      plan: [{ what: 'Answer 4 explain questions and underline the reason in each one', resource: 'Past papers', when: day(2) }], help: 'More examples of what a full mark explain answer looks like', chat: 'no' }),
+    wrote('grace.h', 1, 'started', { predicted: 27 })
   ];
 }
 
-/** The demo student's evaluations of check tests, kept in this browser. */
-const DEMO_EVALUATIONS_KEY = 'csteach-demo-evaluations';
-function demoStudentEvaluations() {
+/** The demo student's reflections, kept in this browser. */
+const DEMO_REFLECTIONS_KEY = 'csteach-demo-reflections';
+function demoStudentReflections() {
   try {
-    const saved = JSON.parse(localStorage.getItem(DEMO_EVALUATIONS_KEY) || '[]');
+    const saved = JSON.parse(localStorage.getItem(DEMO_REFLECTIONS_KEY) || '[]');
     return Array.isArray(saved) ? saved : [];
   } catch (err) { return []; }
 }
 
 /** The demo student's marks as the course sheet would send them, for the courses they have. */
 function demoMyMarks(courses) {
-  return myMarks(DEMO_STUDENT, { access: courses.map(course => ({ email: DEMO_STUDENT, course })), marks: demoStudentMarks(), evaluations: demoStudentEvaluations() });
+  return myMarks(DEMO_STUDENT, { access: courses.map(course => ({ email: DEMO_STUDENT, course })), marks: demoStudentMarks(), reflections: demoStudentReflections(), checkTests: demoCheckTests() });
 }
 
 /** The demo student's own marks on My courses. */
 function demoStudentMarks() {
   const mine = about => Object.assign({ email: DEMO_STUDENT, course: 'higher', released: 'yes' }, about);
   return [mine({ unit: 'cs', source: 'Achieve', task: 'Binary homework', mark: 16, max: 20, date: demoDay(16) }),
-    mine({ unit: 'sdd', source: 'Check test', task: 'Software Design check test', mark: 21, max: 30, date: demoDay(9) })];
+    mine({ unit: 'dbdd', source: 'Check test', task: 'Databases check test', mark: 13, max: 20, date: demoDay(9) })];
 }
 
 const NAMES_KEY = 'csteach-course-names';

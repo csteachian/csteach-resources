@@ -1,6 +1,6 @@
 // Notifications: courses/notifications.html
 // Lists the reviews a signed-in student's teacher has asked for, and the check tests they have still
-// to evaluate, on every course: the ones
+// to reflect on, on every course: the ones
 // still to do first (with what to finish before the review opens), then the ones done lately.
 (async function () {
   const page = document.getElementById('page');
@@ -65,7 +65,7 @@
       progress: ids.flatMap(id => demoSaved(id).progress),
       activity: ids.flatMap(id => demoSaved(id).activity)
     };
-    const list = evaluationNotices(demoMyMarks(ids)).concat(notificationsFor(DEMO_STUDENT, data));
+    const list = reflectionNotices(demoMyMarks(ids)).concat(notificationsFor(DEMO_STUDENT, data));
     const reply = { ok: true, email: DEMO_STUDENT, notifications: list.filter(n => n.open).length, list };
     keepSession(reply);
     return reply;
@@ -175,33 +175,33 @@
   }
 
   // A check test to look back at. The form is beside the mark, on My courses.
-  function evaluationCard(n) {
+  function reflectionCard(n) {
     const course = courseInfo(n.course);
     const unit = (unitNames[n.course] || []).find(u => u.id === n.unit);
     const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
     const top = el('div', 'notify-top');
-    top.append(el('span', 'notify-icon', n.open ? '🎯' : '✅'),
-      el('span', 'notify-what', n.open ? 'Set your learning targets' : 'You set your learning targets'),
+    top.append(el('span', 'notify-icon', n.open ? '📝' : '✅'),
+      el('span', 'notify-what', n.open ? 'Reflect on your check test' : 'You reflected on your check test'),
       el('span', 'notify-when', n.open ? (when(n.date) ? `test ${when(n.date)}` : '') : `done ${when(n.done)}`));
     box.appendChild(top);
     box.appendChild(el('h3', 'notify-step', n.task));
     box.appendChild(el('p', 'notify-where', [`${course.emoji || ''} ${course.title}`, unit && `${unit.emoji || ''} ${unit.title}`].filter(Boolean).join(' · ').trim()));
-    if (n.open) box.appendChild(el('p', 'notify-status', 'Your mark is ready. Look back at the test, then choose what to work on next.'));
+    if (n.open) box.appendChild(el('p', 'notify-status', n.started ? 'You have started this. Finish it when you have your marked paper with you.' : 'Your mark is ready. Have your marked paper with you. It takes about 20 minutes, and you can save it and come back.'));
     else {
-      const list = el('ul', 'evaluation-targets');
-      n.targets.forEach(t => list.appendChild(el('li', null, t)));
+      const list = el('ul', 'reflect-plan');
+      n.plan.forEach(t => list.appendChild(el('li', null, t)));
       box.appendChild(list);
     }
     if (n.open) {
-      const go = el('a', 'btn btn-primary notify-go', 'Set my targets');
-      go.href = `my.html?${demo ? 'demo&' : ''}evaluate=${encodeURIComponent(n.course + '|' + n.key)}`;
+      const go = el('a', 'btn btn-primary notify-go', n.started ? 'Carry on' : 'Start my reflection');
+      go.href = `my.html?${demo ? 'demo&' : ''}reflect=${encodeURIComponent(n.course + '|' + n.key)}`;
       box.appendChild(go);
     }
     return box;
   }
 
   function card(n) {
-    if (n.kind === 'evaluation') return evaluationCard(n);
+    if (n.kind === 'reflection') return reflectionCard(n);
     const course = courseInfo(n.course);
     const unit = (unitNames[n.course] || []).find(u => u.id === n.unit) || { title: n.unit, emoji: '' };
     const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
