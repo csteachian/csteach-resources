@@ -2,6 +2,7 @@
 const assert = require('assert');
 const path = require('path');
 const { myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -59,7 +60,7 @@ const run = request => {
   return r;
 };
 let step2 = () => courseView('amy@school.org', 'higher', data)[0].steps[1];
-assert.deepStrictEqual(step2().todo, { open: 1, watch: 0, answer: 1 }, 'support video is not required');
+assert.deepStrictEqual(step2().todo, { open: 1, watch: 0, answer: 1, quiz: 0 }, 'support video is not required');
 assert.strictEqual(step2().checks[0].answer, undefined, 'answers are never sent');
 assert.strictEqual(run({ action: 'event', unit: 'cs', step: 3, item: 'Floating point', event: 'opened' }).ok, false, 'cannot log a locked step');
 assert.strictEqual(run({ action: 'event', unit: 'cs', step: 2, item: 'Nope', event: 'opened' }).ok, false);
@@ -180,7 +181,7 @@ let built = cleanCourse('Games-Club', [
   { unit: 'intro-unit', step: 2, type: 'weird', title: 'More', link: 'https://e.org', kind: 'Extension', students: 'Set A' }
 ], [{ unit: 'intro-unit', step: 2, question: 'Q?', answer: 'a|b' }, { unit: 'intro-unit', step: 1, question: '', answer: '' }]);
 assert.ok(built.ok, built.error);
-assert.deepStrictEqual(built.lessons[0], { course: 'games-club', unit: 'intro-unit', step: 1, section: 'Start', focus: '', type: 'slides', title: 'Welcome', link: 'https://docs.google.com/x', kind: '', students: '' });
+assert.deepStrictEqual(built.lessons[0], { course: 'games-club', unit: 'intro-unit', step: 1, section: 'Start', focus: '', type: 'slides', title: 'Welcome', link: 'https://docs.google.com/x', kind: '', students: '', backup_link: '' });
 assert.strictEqual(built.lessons[2].type, 'link'); assert.strictEqual(built.lessons[2].kind, 'extension');
 assert.strictEqual(built.checks.length, 1, 'empty check rows are dropped');
 assert.ok(!cleanCourse('Bad Id!', [], []).ok);
@@ -507,6 +508,63 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.deepStrictEqual(d.marks.map(r => r.email), ['ben@s.org', 'ben@s.org']);
   assert.match(save(renamed.key, task({ task: 'Binary hw', max: '25' }), [{ email: 'ben@s.org', mark: '' }]).error, /Delete task/);
   assert.deepStrictEqual(taskRows('higher', renamed.key, d.marks), [0]);
+}
+
+// Quizzes on the site, and Edpuzzle on or off
+{
+  const text = 'Which is 101?\n- 3\n* 5\n> Add 4 + 0 + 1\n\nPick the logic gates\n* AND\n* OR\n- PLUS\n\nWrite 5 in 8 bits\n= 00000101 | 0000 0101 ';
+  const parsed = parseQuiz(text);
+  assert.deepStrictEqual(parsed.errors, []);
+  assert.deepStrictEqual(parsed.questions[1], { question: 'Pick the logic gates', options: 'AND\nOR\nPLUS', answer: 'AND\nOR', feedback: '' });
+  assert.deepStrictEqual(parseQuiz(quizText(parsed.questions)).questions, parsed.questions, 'text and rows convert both ways');
+  assert.deepStrictEqual(parseQuiz('Q?\n- a\n- b\n\nNo answer\n\n* a\n* b\n\nQ\n* a').errors.length, 4);
+  const quizzes = parsed.questions.map(q => ({ course: 'c', quiz: 'My Quiz', ...q }));
+  assert.strictEqual(quizzesFor('c', [{ course: 'c', quiz: 'x', question: 'q', options: 'a|b', answer: 'z' }]).size, 0, 'a right answer must be one of the choices');
+  assert.deepStrictEqual(quizzesFor('c', [{ course: 'c', quiz: 'x', question: 'q', options: 'a || b\na && b', answer: 'a || b' }]).get('x')[0].answers, ['a || b'], 'a choice can contain |');
+
+  const d = {
+    access: [{ email: 'amy@s.org', course: 'c', units: 'all' }],
+    lessons: [{ course: 'c', unit: 'u', step: 1, type: 'quiz', title: 'My quiz', link: 'https://edpuzzle.com/quiz/1' }, { course: 'c', unit: 'u', step: 2, type: 'quiz', title: 'Later', link: '' }],
+    quizzes: quizzes.concat({ course: 'c', quiz: 'Later', question: 'secret', options: '', answer: 'x' }), progress: [], activity: []
+  };
+  let view = courseView('amy@s.org', 'c', d)[0].steps;
+  assert.deepStrictEqual([view[0].items[0].link, view[0].items[0].need, view[0].ready, view[0].todo.quiz], ['', 'quiz', false, 1]);
+  assert.deepStrictEqual(view[0].items[0].quiz.map(q => q.many), [false, true, false]);
+  assert.ok(!/00000101|Add 4/.test(JSON.stringify(view)), 'answers and hints are not sent before marking');
+  assert.ok(!/secret/.test(JSON.stringify(view)), 'nor questions in locked steps');
+  assert.ok(/do 1 more quiz/.test(canComplete('amy@s.org', 'c', 'u', 1, d).error));
+
+  const ask = list => handleRequest('amy@s.org', 'c', { action: 'quiz', unit: 'u', step: 1, item: 'My quiz', answers: list.map((a, i) => ({ question: parsed.questions[i].question, answer: a })) }, d);
+  let r = ask(['5', ['AND'], '0000 0101']);
+  assert.deepStrictEqual([r.ok, r.quiz.score, r.quiz.max, r.quiz.results.map(x => x.correct)], [true, 2, 3, [true, false, true]]);
+  assert.deepStrictEqual([r.add.Scores[0].percent, r.add.Scores[0].detail, r.add.Activity[0].event, r.add.Activity[0].detail], [67, 'Wrong: Q2: AND', 'quiz', '2/3']);
+  d.activity.push(...r.add.Activity);
+  assert.strictEqual(ask(['5', ['OR', 'AND'], '101']).quiz.score, 2, 'order of ticks does not matter; 101 is not 8 bits');
+  r = ask(['5', ['OR', 'AND'], '00000101']);
+  d.activity.push(...r.add.Activity);
+  view = courseView('amy@s.org', 'c', d)[0].steps;
+  assert.deepStrictEqual(view[0].items[0].tries, { count: 2, best: 3, latest: 3, max: 3 });
+  assert.ok(canComplete('amy@s.org', 'c', 'u', 1, d).ok);
+  assert.ok(/changed/.test(ask(['5']).error));
+  assert.ok(/Finish the earlier/.test(handleRequest('amy@s.org', 'c', { action: 'quiz', unit: 'u', step: 2, item: 'Later', answers: [] }, d).error));
+
+  assert.strictEqual(usesEdpuzzle([]), true);
+  assert.strictEqual(usesEdpuzzle([{ setting: 'Edpuzzle', value: 'No' }]), false);
+  const ed = [
+    { course: 'c', type: 'video', title: 'V', link: 'https://edpuzzle.com/media/1', backup_link: 'https://youtu.be/aaaaaaaaaaa' },
+    { course: 'c', type: 'video', title: 'W', link: 'https://edpuzzle.com/media/2' },
+    { course: 'c', type: 'quiz', title: 'my quiz', link: 'https://edpuzzle.com/quiz/3' },
+    { course: 'c', type: 'slides', title: 'S', link: 'https://a', backup_link: 'https://b' }];
+  assert.strictEqual(schoolLessons(ed, true, quizzes), ed);
+  assert.deepStrictEqual(schoolLessons(ed, false, quizzes).map(l => [l.title, l.link]), [['V', 'https://youtu.be/aaaaaaaaaaa'], ['my quiz', ''], ['S', 'https://a']]);
+
+  const row = { unit: 'u', step: 1, type: 'quiz', title: 'My quiz', link: '' };
+  assert.ok(/needs a link or some questions/.test(cleanCourse('c', [row], []).error));
+  assert.ok(cleanCourse('c', [row], [], quizzes).ok);
+  assert.ok(/can't be an Edpuzzle/.test(cleanCourse('c', [{ ...row, link: 'https://a', backup_link: 'https://edpuzzle.com/media/1' }], []).error));
+  assert.strictEqual(cleanQuizzes('c', quizzes, [row]).quizzes.length, 3);
+  assert.ok(!cleanQuizzes('c', [{ quiz: 'My quiz', question: 'q', answer: '' }], [row]).ok);
+  assert.strictEqual(cleanQuizzes('c', [{ quiz: 'Old name', question: 'q', answer: '' }], [row]).quizzes.length, 1, 'questions of a renamed quiz are kept');
 }
 
 const higher = require(path.join(__dirname, '..', 'courses', 'data', 'higher.json'));

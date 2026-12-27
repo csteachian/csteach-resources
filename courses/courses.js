@@ -110,20 +110,28 @@ function itemTile(item, courseId, opts = {}) {
   return tile;
 }
 
-/* ── Viewer for slides, videos and Edpuzzle ── */
-function openViewer(title, embedUrl, openUrl) {
+/* ── Viewer for slides, videos, Edpuzzle and quizzes ──
+ * content is the address to show, or an element (a quiz). With no openUrl there is no new tab button.
+ */
+function openViewer(title, content, openUrl) {
   document.getElementById('viewerTitle').textContent = title;
-  document.getElementById('viewerOpen').href = openUrl;
+  const open = document.getElementById('viewerOpen');
+  open.hidden = !openUrl;
+  if (openUrl) open.href = openUrl;
   const frame = document.getElementById('viewerFrame');
   frame.innerHTML = '';
   // Notes, practice and Edpuzzle pages are taller than slides and videos.
-  frame.classList.toggle('tall', !/docs\.google\.com|youtube/.test(embedUrl));
-  const iframe = document.createElement('iframe');
-  iframe.src = embedUrl;
-  iframe.title = title;
-  iframe.allow = 'autoplay; fullscreen; picture-in-picture';
-  iframe.allowFullscreen = true;
-  frame.appendChild(iframe);
+  frame.classList.toggle('tall', !/docs\.google\.com|youtube/.test(content));
+  if (content instanceof Node) {
+    frame.appendChild(content);
+  } else {
+    const iframe = document.createElement('iframe');
+    iframe.src = content;
+    iframe.title = title;
+    iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+    iframe.allowFullscreen = true;
+    frame.appendChild(iframe);
+  }
   document.getElementById('viewer').classList.add('show');
   document.getElementById('viewerClose').focus();
 }
@@ -194,6 +202,13 @@ const DEMO_LINKS = [
   { course: 'ah', unit: 'sdd', step: 3, level: 'easier', to_course: 'higher', to_unit: 'sdd', to_step: 16, title: 'SDD 805 - Linear Search & Counting Occurrences' },
   { course: 'ah', unit: 'dbdd', step: 1, level: 'easier', to_course: 'higher', to_unit: 'dbdd', to_step: 2, title: 'DBDD 1503 - ERD & EOD' }
 ];
+
+/** An example quiz for the demo, as it would be in the Quizzes tab. */
+const DEMO_QUIZZES = [
+  { question: 'Which of these best describes the Waterfall methodology?', options: 'Each stage is finished before the next one starts\nWork is done in short sprints\nThe client tests a new version every week', answer: 'Each stage is finished before the next one starts', feedback: 'Think about how water flows: one way, a level at a time.' },
+  { question: 'Which of these are stages in Waterfall?', options: 'Analysis\nDesign\nDaily stand-up\nTesting', answer: 'Analysis\nDesign\nTesting', feedback: 'One of these belongs to Agile.' },
+  { question: 'Which stage comes straight after Analysis?', options: '', answer: 'Design\nThe design stage', feedback: '' }
+].map(q => Object.assign({ course: 'higher', quiz: 'Waterfall quiz' }, q));
 
 /** Lessons rows of the other demo courses that this course's example links point at. base is the path to courses/. */
 async function demoLinkedLessons(courseId, base) {

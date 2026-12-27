@@ -104,11 +104,13 @@ function courseView(email, course, data) {
     checksFor.get(key).push(String(row.question).trim());
   });
   const linksFor = levelLinksFor(email, course, groups, data);
+  const quizzes = quizzesFor(course, data.quizzes);
 
   return Array.from(byUnit.entries()).map(([unit, stepMap]) => {
     const done = completedSteps(email, course, unit, data.progress);
     const log = activityFor(email, course, unit, data.activity || []);
     const rated = confidenceFor(email, course, unit, data.activity || []);
+    const tries = quizTries(email, course, unit, data.activity || []);
     const reviews = reviewsFor(email, course, unit, data.activity || []);
     let open = true; // the first step not yet done is open; everything after it is locked
     const steps = Array.from(stepMap.values()).sort((a, b) => a.step - b.step).map(s => {
@@ -121,12 +123,14 @@ function courseView(email, course, data) {
         return { step: s.step, section: s.section, focus: s.focus, state: state, items: s.items.map(item => ({ kind: item.kind, type: item.type, title: item.title })), checks: [], todo: null };
       }
 
-      const items = s.items.map(item => {
+      const items = s.items.map(row => {
+        const item = withQuiz(row, quizzes);
         const need = requirementOf(item);
         const status = {
           opened: log.has(`${s.step}|${item.title}|opened`),
           watched: log.has(`${s.step}|${item.title}|watched`)
         };
+        if (item.quiz) status.tries = tries.get(`${s.step}|${item.title.trim()}`) || null;
         return Object.assign({}, item, { need: need }, status);
       });
       const checks = (checksFor.get(unit + '|' + s.step) || []).map(question => ({
@@ -136,10 +140,11 @@ function courseView(email, course, data) {
       const todo = {
         open: items.filter(i => i.need === 'open' && !i.opened).length,
         watch: items.filter(i => i.need === 'watch' && !i.watched).length,
-        answer: checks.filter(c => !c.answered).length
+        answer: checks.filter(c => !c.answered).length,
+        quiz: items.filter(i => i.need === 'quiz' && !i.tries).length
       };
       const rating = rated.get(s.step);
-      return { step: s.step, section: s.section, focus: s.focus, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer,
+      return { step: s.step, section: s.section, focus: s.focus, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer && !todo.quiz,
         links: linksFor.get(unit + '|' + s.step) || [],
         confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
         review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
@@ -249,7 +254,7 @@ function levelLinksFor(email, course, groups, data) {
       if (!items.length) return; // that lesson has been removed
       const focus = items.map(i => String(i.focus || '').trim()).find(Boolean);
       Object.assign(view, { unit: norm(items[0].unit), step: Number(items[0].step) || 1, name: focus || String(items[0].title).trim(),
-        items: items.map(i => ({ type: norm(i.type) || 'link', title: String(i.title), link: String(i.link || '') })) });
+        items: items.map(i => withQuiz({ type: norm(i.type) || 'link', title: String(i.title), link: String(i.link || '') }, quizzesFor(view.course, data.quizzes))) });
       view.key = [view.course, view.unit, view.step].join('/');
       view.checks = linkedChecks(view, data.checks).map(c => ({ question: String(c.question).trim() }));
     }
@@ -330,14 +335,181 @@ function youtubeId(link) {
 
 /**
  * What a main (core) item needs before its step can be finished:
- * "watch" for YouTube videos (90% played), "open" for anything else with a link,
- * nothing for a task with no link. Support and extension extras are never required.
+ * "watch" for YouTube videos (90% played), "quiz" for one of the site's own quizzes (tried once),
+ * "open" for anything else with a link, nothing for a task with no link. Support and extension extras are never required.
  */
 function requirementOf(item) {
   if (item.kind && item.kind !== 'core') return null;
+  if (item.quiz) return 'quiz';
   if (!item.link) return null;
   if (item.type === 'video' && youtubeId(item.link)) return 'watch';
   return 'open';
+}
+
+/* ── Edpuzzle on or off (Settings tab) ──
+ * A school without Edpuzzle sets "edpuzzle" to no in the Settings tab. Items with an Edpuzzle
+ * link then use their backup_link (for example the same video on YouTube) instead.
+ */
+const isEdpuzzle = link => /^https?:\/\/(www\.)?edpuzzle\.com\//i.test(String(link || '').trim());
+
+/** Whether this school uses Edpuzzle, from the Settings rows. Yes unless the sheet says no. */
+function usesEdpuzzle(settings) {
+  const row = (settings || []).find(r => norm(r.setting) === 'edpuzzle');
+  return !row || !['no', 'n', 'off', 'false', '0'].includes(norm(row.value));
+}
+
+/**
+ * The Lessons rows with the links this school uses. Without Edpuzzle, an Edpuzzle item with no
+ * backup link is left out, as students couldn't open it, unless it has questions in Quizzes.
+ */
+function schoolLessons(lessons, edpuzzle, quizzes) {
+  if (edpuzzle) return lessons;
+  const asked = new Set((quizzes || []).map(q => norm(q.course) + '|' + norm(q.quiz)));
+  return lessons.filter(row => !isEdpuzzle(row.link) || String(row.backup_link || '').trim() || (norm(row.type) === 'quiz' && asked.has(norm(row.course) + '|' + norm(row.title))))
+    .map(row => (isEdpuzzle(row.link) ? Object.assign({}, row, { link: String(row.backup_link || '').trim() }) : row));
+}
+
+/* ── Quizzes on the site (Quizzes tab) ──
+ * course | quiz | question | options | answer | feedback, one row per question. quiz is the title
+ * of a quiz item in Lessons; once it has questions, students do it on the site and any link is
+ * ignored. options has one choice per line (or "|" between them); blank means students type
+ * the answer. answer is the right choice, several for "tick all that apply", or the accepted typed
+ * answers. Answers and feedback stay on the server until the quiz is marked.
+ */
+const QUIZ_MAX_QUESTIONS = 100;
+
+function splitCell(value) {
+  const text = String(value == null ? '' : value);
+  return text.split(/\n/.test(text) ? /\r?\n/ : '|').map(t => t.trim()).filter(Boolean);
+}
+
+/** One Quizzes row as { question, options, answers, feedback }, or null if it isn't finished. */
+function quizQuestion(row) {
+  const question = String(row.question == null ? '' : row.question).trim();
+  const options = splitCell(row.options);
+  const whole = String(row.answer == null ? '' : row.answer).trim();
+  // A choice can have "|" in it, so look for the whole answer among the choices first.
+  const answers = options.includes(whole) ? [whole] : splitCell(row.answer);
+  if (!question || !answers.length || (options.length && !answers.every(a => options.includes(a)))) return null;
+  return { question: question, options: options, answers: answers, feedback: String(row.feedback == null ? '' : row.feedback).trim() };
+}
+
+/** Map of quiz title (lower case) → its questions, for one course. */
+function quizzesFor(course, rows) {
+  const quizzes = new Map();
+  (rows || []).forEach(row => {
+    if (norm(row.course) !== norm(course) || !norm(row.quiz)) return;
+    const question = quizQuestion(row);
+    if (!question) return;
+    if (!quizzes.has(norm(row.quiz))) quizzes.set(norm(row.quiz), []);
+    quizzes.get(norm(row.quiz)).push(question);
+  });
+  return quizzes;
+}
+
+/** A quiz item with its questions (never the answers) in place of its link; other items unchanged. */
+function withQuiz(item, quizzes) {
+  const questions = item.type === 'quiz' && quizzes.get(norm(item.title));
+  if (!questions) return item;
+  return Object.assign({}, item, { link: '', quiz: questions.map(q => ({ question: q.question, options: q.options, many: q.options.length > 0 && q.answers.length > 1 })) });
+}
+
+/** Map of "step|quiz title" → { count, best, latest, max } for one student and unit. */
+function quizTries(email, course, unit, activity) {
+  const tries = new Map();
+  activity.forEach(row => {
+    if (norm(row.event) !== 'quiz' || norm(row.email) !== norm(email) || norm(row.course) !== norm(course) || norm(row.unit) !== norm(unit)) return;
+    const key = `${Number(row.step)}|${String(row.item).trim()}`;
+    const [score, max] = String(row.detail || '').split('/').map(Number);
+    const entry = tries.get(key) || { count: 0, best: 0, latest: 0, max: 0 };
+    entry.count++;
+    if (max > 0) {
+      if (entry.max !== max) entry.best = 0; // the quiz has gained or lost questions since
+      Object.assign(entry, { best: Math.max(entry.best, score), latest: score, max: max });
+    }
+    tries.set(key, entry);
+  });
+  return tries;
+}
+
+/** Marks a whole quiz. Says which questions were right, but not what the right answers are. */
+function markQuiz(questions, answers) {
+  const changed = { ok: false, error: 'This quiz has changed since you opened it. Reload the page and try again.' };
+  if (!Array.isArray(answers) || answers.length !== questions.length) return changed;
+  if (questions.some((q, i) => !answers[i] || String(answers[i].question) !== q.question)) return changed;
+  const wrong = [];
+  const results = questions.map((q, i) => {
+    const given = [].concat(answers[i].answer == null ? [] : answers[i].answer).map(a => String(a).trim()).filter(Boolean);
+    const correct = q.options.length
+      ? new Set(given).size === new Set(q.answers).size && q.answers.every(a => given.includes(a))
+      : given.length === 1 && q.answers.map(normAnswer).includes(normAnswer(given[0]));
+    if (!correct) wrong.push(`Q${i + 1}: ${given.join(', ').slice(0, 60) || 'no answer'}`);
+    return { correct: correct, feedback: q.feedback };
+  });
+  return { ok: true, quiz: { score: results.filter(r => r.correct).length, max: questions.length, results: results }, wrong: wrong.length ? ('Wrong: ' + wrong.join('; ')).slice(0, 400) : '' };
+}
+
+/**
+ * The course builder writes a quiz as plain text, so a whole quiz can be pasted in. Questions have
+ * a blank line between them; under each one:
+ *   * a right choice     - a wrong choice     = a typed answer (| between accepted ones)     > a hint for a wrong answer
+ * Returns { questions: [{ question, options, answer, feedback }] (as in Quizzes), errors: [text] }.
+ */
+function parseQuiz(text) {
+  const questions = [], errors = [];
+  String(text || '').replace(/\r/g, '').split(/\n[ \t]*\n/).map(b => b.replace(/^\n+|\s+$/g, '')).filter(b => b.trim()).forEach((block, i) => {
+    const asks = [], options = [], right = [], typed = [], feedback = [];
+    block.split('\n').forEach(line => {
+      const mark = line.match(/^\s*([*\-=>])\s+(\S.*)$/);
+      if (!mark) { asks.push(line.replace(/\s+$/, '')); return; }
+      const value = mark[2].trim();
+      if (mark[1] === '=') typed.push(value);
+      else if (mark[1] === '>') feedback.push(value);
+      else { options.push(value); if (mark[1] === '*') right.push(value); }
+    });
+    const question = asks.join('\n').trim();
+    const problem = !question ? 'has no question text'
+      : options.length && typed.length ? 'has both choices and a typed answer; use one or the other'
+      : options.length === 1 ? 'needs at least two choices'
+      : new Set(options).size !== options.length ? 'has the same choice twice'
+      : options.length && !right.length ? 'needs a right answer: start it with *'
+      : !options.length && !typed.length ? 'needs choices (* right, - wrong) or a typed answer (= answer)' : '';
+    if (problem) errors.push(`Question ${i + 1} ${problem}.`);
+    else questions.push({ question: question, options: options.join('\n'), answer: (options.length ? right : splitCell(typed.join('\n').replace(/\|/g, '\n'))).join('\n'), feedback: feedback.join(' ') });
+  });
+  return { questions: questions, errors: errors };
+}
+
+/** Quizzes rows of one quiz as the text the builder edits. */
+function quizText(rows) {
+  return rows.map(row => {
+    const q = quizQuestion(row);
+    if (!q) return String(row.question || '').trim(); // unfinished in the sheet: the builder says what it needs
+    return [q.question.replace(/\n[ \t]*(?=\n)/g, '')]
+      .concat(q.options.length ? q.options.map(o => (q.answers.includes(o) ? '* ' : '- ') + o) : ['= ' + q.answers.join(' | ')])
+      .concat(q.feedback ? ['> ' + q.feedback.replace(/\s*\n\s*/g, ' ')] : []).join('\n');
+  }).filter(Boolean).join('\n\n');
+}
+
+/** Checks and tidies the builder's Quizzes rows. lessons is what the course's Lessons rows will be. */
+function cleanQuizzes(course, rows, lessons) {
+  if (!Array.isArray(rows)) return { ok: false, error: 'Nothing to save.' };
+  if (rows.length > 3000) return { ok: false, error: 'That course has too many quiz questions to save in one go.' };
+  const text = (value, max) => String(value == null ? '' : value).trim().slice(0, max);
+  const titles = new Set(lessons.filter(l => norm(l.type) === 'quiz').map(l => norm(l.title)));
+  const count = {};
+  const out = [];
+  for (const raw of rows) {
+    const row = raw || {};
+    const clean = { course: norm(course), quiz: text(row.quiz, 300), question: text(row.question, 2000), options: text(row.options, 4000), answer: text(row.answer, 2000), feedback: text(row.feedback, 1000) };
+    if (!norm(clean.quiz)) return { ok: false, error: 'A quiz with questions needs a title.' };
+    if (!titles.has(norm(clean.quiz))) { out.push(clean); continue; } // its item was renamed in the sheet: keep the questions
+    if (!quizQuestion(clean)) return { ok: false, error: `A question in "${clean.quiz}" needs a question and a right answer: "${clean.question.slice(0, 60)}".` };
+    count[norm(clean.quiz)] = (count[norm(clean.quiz)] || 0) + 1;
+    if (count[norm(clean.quiz)] > QUIZ_MAX_QUESTIONS) return { ok: false, error: `"${clean.quiz}" has more than ${QUIZ_MAX_QUESTIONS} questions.` };
+    out.push(clean);
+  }
+  return { ok: true, quizzes: out };
 }
 
 /* ── Confidence ratings ──
@@ -400,8 +572,9 @@ function reviewsFor(email, course, unit, activity) {
   return reviews;
 }
 
-/** What an item given to particular students needs before a review: "watch", "open" or nothing. */
+/** What an item given to particular students needs before a review: "watch", "quiz", "open" or nothing. */
 function reviewNeed(item) {
+  if (item.assigned && item.quiz) return 'quiz';
   if (!item.assigned || !item.link) return null;
   return item.type === 'video' && youtubeId(item.link) ? 'watch' : 'open';
 }
@@ -411,7 +584,7 @@ function reviewState(review, items) {
   if (!review) return null;
   const todo = review.text ? [] : items.filter(i => {
     const need = reviewNeed(i);
-    return need === 'watch' ? !i.watched : need === 'open' ? !i.opened : false;
+    return need === 'watch' ? !i.watched : need === 'quiz' ? !i.tries : need === 'open' ? !i.opened : false;
   }).map(i => ({ title: i.title, need: reviewNeed(i) }));
   return { note: review.note, asked: review.asked, open: !review.text, todo: todo, text: review.text, done: review.done === 'yes' ? '' : review.done };
 }
@@ -470,6 +643,7 @@ function canComplete(email, course, unit, step, data) {
     const parts = [];
     if (target.todo.open) parts.push(`open ${target.todo.open} more item${target.todo.open === 1 ? '' : 's'}`);
     if (target.todo.watch) parts.push(`watch ${target.todo.watch} more video${target.todo.watch === 1 ? '' : 's'}`);
+    if (target.todo.quiz) parts.push(`do ${target.todo.quiz} more quiz${target.todo.quiz === 1 ? '' : 'zes'}`);
     if (target.todo.answer) parts.push(`answer ${target.todo.answer} more check question${target.todo.answer === 1 ? '' : 's'}`);
     return { ok: false, error: `Before you finish this step, ${parts.join(', ')}.` };
   }
@@ -485,6 +659,8 @@ function canComplete(email, course, unit, step, data) {
  *   { action: 'complete', unit, step }
  *   { action: 'confidence', unit, step, rating }   1 (not confident) to 4 (very confident)
  *   { action: 'score', unit, step, item, resource, score, max, detail }   from the lessons pop-up
+ *   { action: 'quiz', unit, step, item, answers: [{ question, answer }], link? }   one of the site's own quizzes, every
+ *     question in order; answer is text, or a list for tick-all-that-apply. The reply has quiz: { score, max, results }
  *   { action: 'link-event', unit, step, link, item }                a linked lesson's item was opened
  *   { action: 'link-answer', unit, step, link, question, answer }   its check question was answered
  *   { action: 'link-score', unit, step, link, item, resource, score, max, detail }   its practice was finished
@@ -551,6 +727,26 @@ function handleRequest(email, course, request, data) {
     });
     add.Activity.push(activityRow(title, 'link-score', linkDetail(link, `${score}/${max}`)));
     return { ok: true, add: add };
+  }
+
+  // One of the site's own quizzes (Quizzes tab), in the step or in a lesson linked from it.
+  if (request.action === 'quiz') {
+    const found = findStep(email, course, unit, step, data);
+    if (found.error) return { ok: false, error: found.error, add: add };
+    const title = String(request.item);
+    const isIt = i => i.title === title && i.quiz;
+    const link = request.link ? (found.step.links || []).find(l => l.key === String(request.link) && l.items.some(isIt)) : null;
+    if (request.link ? !link : !found.step.items.some(isIt)) return { ok: false, error: 'That quiz is not in this step any more. Reload the page.', add: add };
+    const marked = markQuiz(quizzesFor(link ? link.course : course, data.quizzes).get(norm(title)), request.answers);
+    if (!marked.ok) return { ok: false, error: marked.error, add: add };
+    const quiz = marked.quiz;
+    const at = link ? { course: link.course, unit: link.unit, step: link.step } : { course: course, unit: unit, step: step };
+    add.Scores.push({ email: email, course: at.course, unit: at.unit, step: at.step, item: title, resource: 'quiz',
+      score: quiz.score, max: quiz.max, percent: Math.round(quiz.score / quiz.max * 100),
+      detail: (marked.wrong + (link ? ` (linked from ${course} ${unit} step ${step})` : '')).trim() });
+    if (link) add.Activity.push(activityRow(title, 'link-score', linkDetail(link, `${quiz.score}/${quiz.max}`)));
+    else add.Activity.push(activityRow(title, 'quiz', `${quiz.score}/${quiz.max}`));
+    return { ok: true, quiz: quiz, add: add };
   }
 
   // How confident the student feels about a step they have reached (1–4).
@@ -788,9 +984,11 @@ const ITEM_TYPES = ['slides', 'video', 'notes', 'quiz', 'practice', 'sheet', 'ta
 
 /**
  * Checks and tidies a course sent from the course builder before it replaces that
- * course's rows in Lessons and Checks. Returns { ok, error?, lessons, checks }.
+ * course's rows in Lessons and Checks. quizzes is its Quizzes rows: a quiz with questions needs
+ * no link. Returns { ok, error?, lessons, checks }.
  */
-function cleanCourse(course, lessons, checks) {
+function cleanCourse(course, lessons, checks, quizzes) {
+  const asked = new Set((Array.isArray(quizzes) ? quizzes : []).map(q => norm(q && q.quiz)));
   const id = norm(course);
   if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(id)) return { ok: false, error: 'A course id is lower-case letters, numbers and dashes, for example ah or games-club.' };
   if (!Array.isArray(lessons) || !Array.isArray(checks)) return { ok: false, error: 'Nothing to save.' };
@@ -810,9 +1008,12 @@ function cleanCourse(course, lessons, checks) {
     const type = ITEM_TYPES.includes(norm(row.type)) ? norm(row.type) : 'link';
     const link = text(row.link, 2000);
     if (link && !/^https?:\/\//i.test(link)) return { ok: false, error: `${where}: links must start with https://` };
-    if (!link && type !== 'task') return { ok: false, error: `${where} needs a link (only a task can have none).` };
+    const backup = text(row.backup_link, 2000);
+    if (backup && !/^https?:\/\//i.test(backup)) return { ok: false, error: `${where}: the link for schools without Edpuzzle must start with https://` };
+    if (isEdpuzzle(backup)) return { ok: false, error: `${where}: the link for schools without Edpuzzle can't be an Edpuzzle link.` };
+    if (!link && type !== 'task' && !(type === 'quiz' && asked.has(norm(title)))) return { ok: false, error: `${where} needs a link${type === 'quiz' ? ' or some questions' : ''} (only a task can have none).` };
     const kind = kindOf(row) === 'core' ? '' : kindOf(row);
-    outLessons.push({ course: id, unit: unit, step: step, section: text(row.section, 200), focus: text(row.focus, 120), type: type, title: title, link: link, kind: kind, students: text(row.students, 2000) });
+    outLessons.push({ course: id, unit: unit, step: step, section: text(row.section, 200), focus: text(row.focus, 120), type: type, title: title, link: link, kind: kind, students: text(row.students, 2000), backup_link: backup });
   }
   const outChecks = [];
   for (let i = 0; i < checks.length; i++) {
@@ -1166,6 +1367,7 @@ function adminView(data) {
   return courses.map(course => {
     const lessons = data.lessons.filter(r => norm(r.course) === course);
     const checks = (data.checks || []).filter(r => norm(r.course) === course);
+    const quizzes = (data.quizzes || []).filter(r => norm(r.course) === course);
     const access = data.access.filter(r => norm(r.course) === course);
     const units = [];
     data.lessons.forEach(row => {
@@ -1188,7 +1390,7 @@ function adminView(data) {
       const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [] };
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
-      const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, progress: progress, activity: activity });
+      const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, quizzes: quizzes, progress: progress, activity: activity });
       let done = 0, total = 0, badges = 0, rated = 0, ratingSum = 0, low = 0, reviewsOpen = 0;
       const perUnit = {};
       view.forEach(u => {
@@ -1297,7 +1499,7 @@ function lessonRows(course, siteUrl) {
         if (i === 0 || item.type === 'slides') step++;
         let link = item.url || '';
         if (item.type === 'slides') link = `https://docs.google.com/presentation/d/${item.slides}/present`;
-        if (item.type === 'video') link = `https://www.youtube.com/watch?v=${item.youtube}`;
+        if (item.type === 'video' && item.youtube) link = `https://www.youtube.com/watch?v=${item.youtube}`;
         if (item.type === 'notes') link = `${site}courses/notes.html?c=${course.id}&n=${item.notes}`;
         if (item.type === 'practice' && !/^https?:/.test(link)) link = site + link;
         rows.push({ course: course.id, unit: unit.id, step: step, section: section.title, focus: item.focus || '', type: item.type, title: item.title, link: link, kind: '', students: '' });
@@ -1307,4 +1509,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { MARK_SOURCES, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

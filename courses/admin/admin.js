@@ -356,10 +356,11 @@
       } else if (p.current) {
         item.appendChild(el('div', null, `Up next: ${stepName(p.current).replace(/^Step/, 'step')}`));
         const t = p.current.todo;
-        if (t && (t.open || t.watch || t.answer)) {
+        if (t && (t.open || t.watch || t.answer || t.quiz)) {
           const needs = [];
           if (t.open) needs.push(`${t.open} to open`);
           if (t.watch) needs.push(`${t.watch} video${t.watch === 1 ? '' : 's'} to watch`);
+          if (t.quiz) needs.push(`${t.quiz} quiz${t.quiz === 1 ? '' : 'zes'} to do`);
           if (t.answer) needs.push(`${t.answer} question${t.answer === 1 ? '' : 's'} to answer`);
           item.appendChild(el('div', 'muted', `Still to do in this step: ${needs.join(', ')}`));
         }
@@ -424,10 +425,10 @@
     }
     if (practice.length) {
       const box = el('div', 'linked-list');
-      box.appendChild(el('span', 'muted', 'Practice scores:'));
+      box.appendChild(el('span', 'muted', 'Practice and quiz scores:'));
       practice.forEach(x => {
         const name = x.unit ? x.item : PRACTICE_NAMES[x.resource] || x.resource || x.item;
-        const line = el('div', 'linked-line', `🧠 ${name}: best ${x.best}%`);
+        const line = el('div', 'linked-line', `${x.resource === 'quiz' ? '❓' : '🧠'} ${name}: best ${x.best}%`);
         line.appendChild(el('span', 'muted', (x.tries > 1 ? `, latest ${x.latest}%, ${x.tries} tries` : ', 1 try') + (ratedWhen(x.time) ? `, ${ratedWhen(x.time)}` : '')));
         box.appendChild(line);
       });
