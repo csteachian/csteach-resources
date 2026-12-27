@@ -128,6 +128,12 @@
 .support-groups { margin: 0 0 1rem; border: 1px solid rgba(var(--bad-rgb),0.4); border-radius: 12px; background: rgba(var(--bad-rgb),0.06); }
 .support-groups summary { cursor: pointer; padding: 0.7rem 1rem; font-size: 0.85rem; color: var(--heading); }
 .support-groups summary:focus-visible { outline: 3px solid var(--purple-light); outline-offset: 2px; }
+#questionBox { border-color: rgba(var(--info-rgb),0.5); background: rgba(var(--info-rgb),0.06); }
+#questionList { padding: 0 1rem 0.8rem; display: grid; gap: 0.7rem; }
+.question-row { padding-top: 0.6rem; border-top: 1px solid var(--purple-border); font-size: 0.82rem; overflow-wrap: anywhere; }
+.question-row.addressed { opacity: 0.75; }
+.reflect-reply { margin-top: 0.5rem; }
+.reflect-reply .btn { padding: 0.35rem 0.9rem; font-size: 0.78rem; }
 #supportList { padding: 0 1rem 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; }
 .support-row { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: baseline; padding-top: 0.6rem; border-top: 1px solid var(--purple-border); }
 .support-step { font-size: 0.82rem; font-weight: 600; color: var(--heading); min-width: 260px; }

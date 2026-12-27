@@ -195,6 +195,27 @@
     return box;
   }
 
+  // The teacher's reply to a question asked in a review. The student answers it on My courses.
+  function replyCard(n) {
+    const course = courseInfo(n.course);
+    const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
+    const top = el('div', 'notify-top');
+    top.append(el('span', 'notify-icon', n.open ? '💬' : '✅'),
+      el('span', 'notify-what', n.open ? 'Your teacher replied to your question' : 'You answered your teacher’s reply'),
+      el('span', 'notify-when', n.open ? `replied ${when(n.date)}` : `done ${when(n.done)}`));
+    box.append(top, el('h3', 'notify-step', n.question), el('p', 'notify-where', `${course.emoji || ''} ${course.title} · ${n.task}`.trim()), el('p', 'notify-note', `Reply: ${n.note}`));
+    if (n.open) {
+      box.appendChild(el('p', 'notify-status', 'Write a sentence about what helped and say how confident you feel now.'));
+      const go = el('a', 'btn btn-primary notify-go', 'Answer my teacher');
+      go.href = `my.html?${demo ? 'demo&' : ''}action=${encodeURIComponent(n.course + '|' + n.key)}`;
+      box.appendChild(go);
+    } else {
+      const level = CONFIDENCE_LEVELS.find(l => l.rating === n.rating);
+      box.appendChild(el('p', 'notify-answer', `“${n.text}”${level ? ` ${level.emoji} ${level.label}` : ''}`));
+    }
+    return box;
+  }
+
   function reflectionCard(n) {
     const course = courseInfo(n.course);
     const unit = (unitNames[n.course] || []).find(u => u.id === n.unit);
@@ -221,6 +242,7 @@
   }
 
   function card(n) {
+    if (n.kind === 'reply') return replyCard(n);
     if (n.kind === 'action') return actionCard(n);
     if (n.kind === 'reflection') return reflectionCard(n);
     const course = courseInfo(n.course);

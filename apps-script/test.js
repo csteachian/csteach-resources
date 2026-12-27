@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
@@ -592,6 +592,27 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.ok(JSON.stringify(marksView('higher', d).tasks).includes('What about -128?'), 'the teacher gets the question');
   assert.deepStrictEqual(reflectionNotices(marks()).map(n => [n.kind, n.open]), [['action', false], ['reflection', false]]);
   assert.deepStrictEqual([reflectionQuestions(d.reflections, before).map(q => [q.email, q.question]), reflectionQuestions(d.reflections, Date.now() + 1000)], [[['amy@s.org', 'What about -128?']], []]);
+  // The teacher replies, and the student says if it helped
+  const send = note => { const made = reflectionReply('higher', Object.assign({ email: 'Amy@s.org', key, note }, action), d.reflections); if (made.ok) d.reflections[made.index] = made.row; return made; };
+  const thread = () => marks()[0].reflection.answers.reviews[0];
+  const answer = more => { const made = change({ answer: Object.assign({ asked: (thread().replies.slice(-1)[0] || {}).asked, text: 'The number line made sense', rating: 2 }, action, more) }); if (made.ok) d.reflections = [Object.assign({ time: new Date() }, made.row)]; return made; };
+  assert.match(answer().error, /already/, 'nothing to answer yet');
+  assert.match(send(' ').error, /Write a reply/);
+  const wrote = d.reflections[0].time;
+  assert.ok(send('It is 10000000').ok);
+  assert.strictEqual(d.reflections[0].time, wrote, 'a reply does not change when the student wrote it');
+  assert.match(send('Again').error, /already has a reply/);
+  assert.deepStrictEqual([questionState(thread()), reflectionsToDo(marks()), reflectionNotices(marks())[0].kind, reflectionNotices(marks())[0].open, reflectionQuestions(d.reflections, before).length], ['student', 1, 'reply', true, 0]);
+  assert.match(answer({ text: 'ok' }).error, /sentence/);
+  assert.match(answer({ rating: 9 }).error, /confident/);
+  assert.match(answer({ asked: '2020-01-01T00:00:00.000Z' }).error, /already/);
+  assert.ok(answer().ok);
+  assert.deepStrictEqual([questionState(thread()), reflectionsToDo(marks()), reflectionQuestions(d.reflections, before)[0].still, d.reflections[0].questions], ['teacher', 0, 'The number line made sense', 'Convert 5 numbers: What about -128? (still unsure)']);
+  assert.ok(send('Try this one').ok);
+  assert.strictEqual(JSON.parse(make().row.answers).reviews[0].replies.length, 2, 'an old page keeps the replies');
+  assert.ok(answer({ rating: 3 }).ok);
+  assert.deepStrictEqual([questionState(thread()), thread().replies.length, reflectionQuestions(d.reflections, before).length], ['settled', 2, 0]);
+  assert.match(reflectionReply('higher', Object.assign({ email: 'ben@s.org', key, note: 'x' }, action), d.reflections).error, /Reload/);
   d.reflections = [Object.assign({ time: new Date() }, make({ plan: [{ what: 'Convert 5 numbers', when: '2027-01-05' }] }).row)];
   assert.strictEqual(dueActions(marks()[0].reflection, '2027-01-05').length, 1, 'a new date is asked about again');
   d.reflections[0].answers = JSON.stringify(Object.assign(JSON.parse(d.reflections[0].answers), { reviews: [] }));

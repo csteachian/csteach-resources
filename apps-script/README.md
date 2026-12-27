@@ -262,8 +262,14 @@ box takes one entry per line, and all are optional:
 test's mark on *My courses* they are shown the action and asked *What have I done to meet this?* and *Do I have
 any further questions?* It stays there until they answer. If they change an action or its date, they are asked
 about it again on the new date. Their answers appear under the action in the markbook and on the dashboard. The
-number of questions is beside *8 of 11 reflected*, students with questions come first in the list, and new
-questions are at the top of the daily support email (when it is on; see above).
+number of questions still to answer is beside *8 of 11 reflected*, students with one come first in the list, and
+new questions are at the top of the daily support email (when it is on; see above).
+
+**Replying to questions.** This works like asking for a confidence review. Press *Reply…* beside the question in
+the markbook, or under *Action plan questions* at the top of the dashboard, and answer it or say what you did
+together. The reply appears in the student's **Notifications** and on *My courses*, where they write a sentence
+about what helped and rate how confident they feel now. If they choose 😟 or 😕, the question comes back to you
+to reply again. The replies are kept with the reflection, in the `answers` column.
 
 **The student's copy.** Pressing *Finish* emails the student a copy of the whole sheet, from the Google account
 that owns the script. *Save changes* on a finished sheet sends a new copy; ticking off an action doesn't. Google
@@ -271,8 +277,8 @@ limits how many emails a script can send in a day (see <https://developers.googl
 If one can't be sent, the reflection is still saved and the student is told.
 
 **Reading them.** In the markbook, under the test's name, you see how many students have finished (*📝 8 of 11
-reflected*). Press it for each student's action plan, re-test, reviews and section 6. Students with further questions,
-then those who asked for a chat, come first. The same is under the test's mark on the dashboard. Sections 1 to 4 are private to the student: the
+reflected*). Press it for each student's action plan, re-test, reviews and section 6. Students with a question to
+answer, then those who asked for a chat, come first. The same is under the test's mark on the dashboard. Sections 1 to 4 are private to the student: the
 script never sends them to the teacher pages, and students are told so. They are stored in the sheet, in the
 `answers` column of **Reflections**, which starts hidden. Anyone who can open the sheet could unhide it.
 

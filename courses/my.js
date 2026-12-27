@@ -225,15 +225,28 @@
       row.appendChild(el('p', 'reflect-heading', 'My action plan'));
       const error = el('p', 'review-error');
       error.setAttribute('role', 'alert');
+      const saved = (result, note) => {
+        showMarks(result.marks);
+        marksBox.querySelector('h2').after(Object.assign(el('p', 'reflect-sent', note), { role: 'status' }));
+        marksBox.scrollIntoView({ block: 'start' });
+      };
+      questionsFor('student', r).forEach(q => {
+        const { what, when } = q, asked = q.replies[q.replies.length - 1].asked;
+        const id = [m.course, m.key, what, when, asked].join('|');
+        const draft = reviewDrafts[id] = reviewDrafts[id] || {};
+        row.appendChild(Reflection.answerForm(q, draft, async answer => {
+          const result = await changeAction(m, { answer: Object.assign({ what, when, asked }, answer) });
+          delete reviewDrafts[id];
+          saved(result, answer.rating <= 2 ? 'Saved. Your teacher will see that you are still unsure.' : 'Saved. Your teacher can see your answer.');
+        }));
+      });
       dueActions(r).forEach(p => {
         const id = [m.course, m.key, p.what, p.when].join('|');
         const draft = reviewDrafts[id] = reviewDrafts[id] || {};
         row.appendChild(Reflection.reviewForm(p, draft, async review => {
           const result = await changeAction(m, { review: Object.assign({ what: p.what, when: p.when }, review) });
           delete reviewDrafts[id];
-          showMarks(result.marks);
-          marksBox.querySelector('h2').after(Object.assign(el('p', 'reflect-sent', review.question.trim() ? 'Saved. Your question has been passed to your teacher.' : 'Saved. Your teacher can see your review.'), { role: 'status' }));
-          marksBox.scrollIntoView({ block: 'start' });
+          saved(result, review.question.trim() ? 'Saved. Your question has been passed to your teacher.' : 'Saved. Your teacher can see your review.');
         }));
       });
       row.appendChild(Reflection.planList(r.answers, async (p, tick) => {

@@ -313,6 +313,106 @@ const Reflection = (function () {
     const line = (label, text) => { const l = el('span'); l.append(el('b', null, label), ` ${text}`); box.appendChild(l); };
     line(mine ? 'What I did:' : 'What they did:', review.did);
     if (review.question) line(mine ? 'My question:' : '❓ Question:', review.question);
+    review.replies.forEach(p => {
+      line(mine ? '💬 My teacher:' : '💬 Reply:', p.note);
+      const level = CONFIDENCE_LEVELS.find(l => l.rating === p.rating);
+      if (p.done) line(mine ? 'What helped:' : 'What they said:', `${p.text}${level ? ` ${level.emoji} ${level.label}` : ''}`);
+      else if (!mine) line('⏳', 'Waiting for the student to say if this helped');
+    });
+    return box;
+  }
+
+  /**
+   * The student's answer to their teacher's reply: what helped, and how confident they are now, as in a
+   * confidence review. draft and send({ text, rating }) work as in reviewForm.
+   */
+  function answerForm(review, draft, send) {
+    const reply = review.replies[review.replies.length - 1];
+    const form = el('form', 'reflect-due');
+    form.noValidate = true;
+    form.append(el('p', 'reflect-due-title', '💬 Your teacher replied to your question'), el('p', 'reflect-help', `Action: ${review.what}`), el('p', 'reflect-help', `My question: ${review.question}`), el('blockquote', null, reply.note));
+    const tag = el('label', 'reflect-q', 'In a sentence, what helped, and is there anything I’m still unsure about?');
+    const text = el('textarea', 'check-input review-input');
+    text.rows = 2; text.maxLength = 600; text.value = draft.text || '';
+    text.addEventListener('input', () => { draft.text = text.value; });
+    tag.appendChild(text);
+    const question = el('p', 'reflect-q', 'How confident do I feel about this now?');
+    question.id = 'reflect-now-' + reply.asked;
+    const options = el('div', 'confidence-options');
+    options.setAttribute('role', 'group');
+    options.setAttribute('aria-labelledby', question.id);
+    CONFIDENCE_LEVELS.forEach(level => {
+      const b = el('button', 'confidence-btn level-' + level.rating);
+      b.type = 'button';
+      b.append(el('span', 'confidence-emoji', level.emoji), el('span', null, level.label));
+      const mark = () => { const on = draft.rating === level.rating; b.classList.toggle('chosen', on); b.setAttribute('aria-pressed', String(on)); };
+      b.addEventListener('click', () => { draft.rating = level.rating; options.dispatchEvent(new Event('rated')); });
+      options.addEventListener('rated', mark);
+      mark();
+      options.appendChild(b);
+    });
+    const error = el('p', 'review-error');
+    error.setAttribute('role', 'alert');
+    const save = el('button', 'btn btn-primary', 'Send my answer');
+    save.type = 'submit';
+    form.append(tag, question, options, el('p', 'reflect-help', 'Your teacher can read this.'), error, save);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      error.textContent = '';
+      if (text.value.trim().length < REVIEW_MIN) { error.textContent = 'Write a sentence about what helped.'; text.focus(); return; }
+      if (!draft.rating) { error.textContent = 'Choose how confident you feel now.'; return; }
+      save.disabled = true; save.textContent = 'Sending…';
+      try { await send({ text: text.value, rating: draft.rating }); } catch (err) {
+        error.textContent = err.message;
+        save.disabled = false; save.textContent = 'Send my answer';
+      }
+    });
+    return form;
+  }
+
+  /**
+   * The teacher's Reply button, which opens a box to write in. send(note) saves it and redraws the page, or
+   * throws. id is the question's own, so a half-written reply is still there if the page is redrawn first.
+   */
+  const replyDrafts = {};
+  function replyBox(id, who, send) {
+    const box = el('div', 'reflect-reply');
+    const open = el('button', 'btn btn-secondary', 'Reply…');
+    open.type = 'button';
+    open.setAttribute('aria-label', `Reply to ${who}`);
+    const form = el('form', 'review-form');
+    const note = el('textarea', 'check-input review-note');
+    note.rows = 2; note.maxLength = 600; note.value = replyDrafts[id] || '';
+    note.placeholder = 'Answer the question, or say what you did together (the student sees this)';
+    note.setAttribute('aria-label', `Reply to ${who}`);
+    const msg = el('p', 'review-msg');
+    note.addEventListener('input', () => { replyDrafts[id] = note.value; msg.textContent = ''; });
+    msg.setAttribute('role', 'status');
+    const go = el('button', 'btn btn-primary', 'Send to student');
+    go.type = 'submit';
+    const cancel = el('button', 'btn btn-secondary', 'Cancel');
+    cancel.type = 'button';
+    const buttons = el('div', 'review-buttons');
+    buttons.append(go, cancel);
+    form.append(el('p', 'review-help', 'The student says what helped and rates how confident they feel now. If they are still unsure, the question comes back to you.'), note, buttons, msg);
+    const show = on => { form.hidden = !on; open.hidden = on; };
+    show(Boolean(note.value));
+    open.addEventListener('click', () => { show(true); note.focus(); });
+    cancel.addEventListener('click', () => { delete replyDrafts[id]; note.value = ''; msg.textContent = ''; show(false); open.focus(); });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!note.value.trim()) { msg.textContent = 'Write a reply, or say what you did together.'; note.focus(); return; }
+      const draft = replyDrafts[id];
+      go.disabled = true;
+      msg.textContent = 'Sending…';
+      delete replyDrafts[id]; // so it isn't there when the page is redrawn
+      try { await send(note.value); } catch (err) {
+        replyDrafts[id] = draft;
+        go.disabled = false;
+        msg.textContent = err.message;
+      }
+    });
+    box.append(open, form);
     return box;
   }
 
@@ -359,7 +459,7 @@ const Reflection = (function () {
   }
 
   /** The action plan. onTick(action, tickbox) is given for the student, who can tick actions off. */
-  function planList(answers, onTick) {
+  function planList(answers, onTick, replyTo) {
     const list = el('ul', 'reflect-plan');
     answers.plan.forEach(p => {
       const row = el('li');
@@ -376,6 +476,7 @@ const Reflection = (function () {
       } else row.append(p.done ? '✅ ' : '⬜ ', text);
       const review = actionReview(answers, p);
       if (review) text.appendChild(reviewed(review, Boolean(onTick)));
+      if (replyTo && review && questionState(review) === 'teacher') text.appendChild(replyTo(review));
       list.appendChild(row);
     });
     const r = answers.retest;
@@ -391,21 +492,21 @@ const Reflection = (function () {
     return list;
   }
 
-  /** What the teacher reads: the message to them, then the action plan. They aren't sent the rest (teacherReflection). */
-  function summary(reflection) {
+  /** What the teacher reads: the message to them, then the action plan. They aren't sent the rest (teacherReflection). replyTo(review) gives the reply box for a question waiting for one. */
+  function summary(reflection, replyTo) {
     const a = reflection.answers;
     const box = el('div', 'reflect-summary');
     if (a.chat === 'yes') box.appendChild(el('p', 'reflect-chat', '💬 Would like a quick chat'));
     const say = (label, text) => { if (!text) return; const p = el('p'); p.append(el('b', null, label), ` ${text}`); box.appendChild(p); };
     say('What would help most:', a.help);
     box.appendChild(el('p', null)).appendChild(el('b', null, 'Action plan'));
-    box.appendChild(planList(a));
+    box.appendChild(planList(a, null, replyTo));
     // Reviews of actions the student has since changed.
-    a.reviews.filter(r => !a.plan.some(p => actionReview(a, p) === r)).forEach(r => { const p = el('p'); p.append(el('b', null, 'Earlier action:'), ` ${r.what}`, reviewed(r)); box.appendChild(p); });
+    a.reviews.filter(r => !a.plan.some(p => actionReview(a, p) === r)).forEach(r => { const p = el('p'); p.append(el('b', null, 'Earlier action:'), ` ${r.what}`, reviewed(r)); box.appendChild(p); if (replyTo && questionState(r) === 'teacher') box.appendChild(replyTo(r)); });
     say('Resources for the re-test:', a.resources);
     say('To keep it fresh:', a.fresh);
     return box;
   }
 
-  return { sheet, planList, reviewForm, summary };
+  return { sheet, planList, reviewForm, answerForm, replyBox, reviewed, summary };
 })();

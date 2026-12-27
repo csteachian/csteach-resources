@@ -98,12 +98,18 @@
   }
 
   // The demo works on a pretend Marks tab kept in this browser (demoMarks in courses.js).
+  let demoWritten = null; // replies in the demo last until the page is reloaded
   async function demoApi(body) {
+    demoWritten = demoWritten || demoClassReflections();
     await new Promise(resolve => setTimeout(resolve, 250));
     const lessons = demoFocus(lessonRows(await loadJSON('../data/higher.json'), new URL('../../', location.href).href));
     const access = DEMO_CLASS.map((who, i) => ({ email: who + '@demo-school.org', course: 'higher', units: 'all', groups: i % 2 ? 'Set B' : 'Set A' }));
     let marks = demoMarks();
-    if (body.action !== 'marks-load') {
+    if (body.action === 'reflect-reply') {
+      const made = reflectionReply(body.course, body, demoWritten);
+      if (!made.ok) throw new Error(made.error);
+      demoWritten[made.index] = made.row;
+    } else if (body.action !== 'marks-load') {
       const change = body.action === 'marks-delete' ? { ok: true, update: [], append: [], remove: taskRows(body.course, body.key, marks) } : saveMarks(body.course, body, { access, lessons, marks });
       if (!change.ok) throw new Error(change.error);
       if (body.setup && change.task) {
@@ -116,7 +122,7 @@
       marks = marks.filter((r, i) => !change.remove.includes(i)).concat(change.append);
       localStorage.setItem(DEMO_MARKS_KEY, JSON.stringify(marks));
     }
-    return Object.assign({ ok: true, email: 'demo.teacher@example.org' }, marksView(body.course, { access, lessons, marks, reflections: demoClassReflections(), checkTests: demoCheckTests() }));
+    return Object.assign({ ok: true, email: 'demo.teacher@example.org' }, marksView(body.course, { access, lessons, marks, reflections: demoWritten, checkTests: demoCheckTests() }));
   }
 
   /* ── Loading a course ── */
@@ -201,11 +207,11 @@
       first.appendChild(name);
       // A check test: how many students have finished their reflection, once they can see their marks.
       const set = Object.values(t.reflections || {}).filter(r => r.done).length;
-      const questions = Object.values(t.reflections || {}).reduce((n, r) => n + (r.done ? r.answers.reviews.filter(x => x.question).length : 0), 0);
+      const questions = Object.values(t.reflections || {}).reduce((n, r) => n + questionsFor('teacher', r).length, 0);
       if (t.reflections && (t.released || Object.keys(t.reflections).length)) {
-        const read = el('button', 'm-open m-read', `📝 ${set} of ${Object.keys(t.marks).length} reflected${questions ? ` · ❓ ${questions} question${questions === 1 ? '' : 's'}` : ''}`);
+        const read = el('button', 'm-open m-read', `📝 ${set} of ${Object.keys(t.marks).length} reflected${questions ? ` · ❓ ${questions} to answer` : ''}`);
         read.type = 'button';
-        read.setAttribute('aria-label', `Read reflections on ${t.task}: ${set} of ${Object.keys(t.marks).length} finished${questions ? `, ${questions} further question${questions === 1 ? '' : 's'}` : ''}`);
+        read.setAttribute('aria-label', `Read reflections on ${t.task}: ${set} of ${Object.keys(t.marks).length} finished${questions ? `, ${questions} question${questions === 1 ? '' : 's'} to answer` : ''}`);
         read.addEventListener('click', () => openReflections(t));
         first.appendChild(read);
       }
@@ -261,8 +267,8 @@
     const groupsOf = email => (view.students.find(s => s.email === email) || { groups: [] }).groups;
     const emails = Object.keys(reading.marks).filter(e => !group || groupsOf(e).includes(group)).sort();
     const of = email => reading.reflections[email];
-    // Students who asked a further question come first, then those who asked for a chat.
-    const first = e => (of(e).answers.reviews.some(r => r.question) ? 2 : 0) + (of(e).answers.chat === 'yes' ? 1 : 0);
+    // Students whose question needs a reply come first, then those who asked for a chat.
+    const first = e => (questionsFor('teacher', of(e)).length ? 2 : 0) + (of(e).answers.chat === 'yes' ? 1 : 0);
     const done = emails.filter(e => of(e) && of(e).done).sort((a, b) => first(b) - first(a));
     $('reflectionsCount').textContent = `${done.length} of ${emails.length} students have finished. You see their action plan and what they wrote for you; the rest is private to them.`;
     const holder = $('reflectionsList');
@@ -271,7 +277,14 @@
       const item = el('li');
       const head = el('p', 'm-target-who', email);
       head.appendChild(el('span', 'groups', [`${reading.marks[email]} / ${reading.max}`, showDate(of(email).time)].filter(Boolean).join(' · ')));
-      item.append(head, Reflection.summary(of(email)));
+      item.append(head, Reflection.summary(of(email), r => Reflection.replyBox([view.course, email, reading.key, r.what, r.when].join('|'), email, async note => {
+        const key = reading.key;
+        view = await api({ action: 'reflect-reply', from: 'marks', course: view.course, email, key, what: r.what, when: r.when, note });
+        drawTasks();
+        if (!reading || reading.key !== key) return; // they have closed it or opened another
+        reading = view.tasks.find(t => t.key === key);
+        if (reading) drawReflections(); else closeReflections();
+      })));
       holder.appendChild(item);
     });
     [['Started, not finished', emails.filter(e => of(e) && !of(e).done)], ['Not started', emails.filter(e => !of(e))]].filter(x => x[1].length).forEach(([title, who]) => {

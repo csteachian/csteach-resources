@@ -214,9 +214,9 @@ function addQuestions(mail, questions, names) {
   const title = 'Questions from students about their action plans';
   const where = q => `${(names.courses[q.course] && names.courses[q.course].title) || q.course} · ${q.task}`;
   return {
-    text: [title, ''].concat(questions.map(q => `${q.email} (${where(q)})\n  Question: ${q.question}\n  Action: ${q.what}\n  What they did: ${q.did}\n`)).join('\n') + '\n' + mail.text,
+    text: [title, ''].concat(questions.map(q => `${q.email} (${where(q)})\n  Question: ${q.question}\n${q.still ? `  Still unsure after your reply: ${q.still}\n` : ''}  Action: ${q.what}\n  What they did: ${q.did}\n`)).join('\n') + '\n' + mail.text,
     html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222"><h3 style="font-size:16px;margin:0 0 8px">${title}</h3>` +
-      questions.map(q => `<p style="margin:0 0 14px"><b>${esc(q.email)}</b> <span style="color:#666">(${esc(where(q))})</span><br><b>Question:</b> ${esc(q.question)}<br><b>Action:</b> ${esc(q.what)}<br><b>What they did:</b> ${esc(q.did)}</p>`).join('') + '</div><hr>' + mail.html
+      questions.map(q => `<p style="margin:0 0 14px"><b>${esc(q.email)}</b> <span style="color:#666">(${esc(where(q))})</span><br><b>Question:</b> ${esc(q.question)}${q.still ? `<br><b>Still unsure after your reply:</b> ${esc(q.still)}` : ''}<br><b>Action:</b> ${esc(q.what)}<br><b>What they did:</b> ${esc(q.did)}</p>`).join('') + '</div><hr>' + mail.html
   };
 }
 
@@ -362,7 +362,9 @@ function doGet(e) {
  *   { action: 'marks-delete', token, course, key }             admins: removes a task and all its marks
  *   { action: 'notifications', token }   the student's review requests and check tests to reflect on, on every course
  *   { action: 'reflect', token, course, key, answers, finish }   a student's reflection on a check test,
- *                                                            or with tick or review instead of answers, one of its actions
+ *                                                            or with tick, review or answer instead of answers, one of its actions
+ *   { action: 'reflect-reply', token, course, email, key, what, when, note, from }   admins: replies to a student's
+ *                                                            further question; from 'marks' gets marks-load's answer
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
@@ -403,6 +405,15 @@ function doPost(e) {
       }
     }
 
+    // The teacher replies to a further question a student asked when reviewing an action.
+    if (request.action === 'reflect-reply') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      const saved = saveReply(course, request);
+      if (!saved.ok) return json({ ok: false, error: saved.error });
+      const shared = sharedData();
+      return json(Object.assign({ ok: true, email: email }, request.from === 'marks' ? markbook(course, shared) : { courses: adminView(adminData(shared)) }));
+    }
+
     if (request.action === 'builder-load' || request.action === 'builder-save') {
       if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
       if (request.action === 'builder-save') {
@@ -418,8 +429,7 @@ function doPost(e) {
         const saved = changeMarks(course, request);
         if (!saved.ok) return json({ ok: false, error: saved.error });
       }
-      const shared = sharedData();
-      return json(Object.assign({ ok: true, email: email }, marksView(course, { access: shared.access, lessons: shared.lessons, marks: readMarks(), reflections: readReflections(), checkTests: readOptional('CheckTests') })));
+      return json(Object.assign({ ok: true, email: email }, markbook(course, sharedData())));
     }
 
     if (request.action === 'mycourses') {
@@ -531,6 +541,11 @@ function readMarks() {
   if (!book.getSheetByName('Marks')) return [];
   const zone = book.getSpreadsheetTimeZone();
   return readTab('Marks').map(row => (row.date instanceof Date ? Object.assign({}, row, { date: Utilities.formatDate(row.date, zone, 'yyyy-MM-dd') }) : row));
+}
+
+/** What the markbook page shows for a course, read fresh from the sheet. */
+function markbook(course, shared) {
+  return marksView(course, { access: shared.access, lessons: shared.lessons, marks: readMarks(), reflections: readReflections(), checkTests: readOptional('CheckTests') });
 }
 
 /** Saves or deletes one task's marks, touching only that task's rows in the Marks tab. */
@@ -651,6 +666,22 @@ function saveReflection(email, course, request) {
     addBig(entries, markCopyKey(gen, email), mine);
     putAll(entries, STUDENT_SECONDS);
     return { ok: true, shared: shared, marks: marksOf(email, shared, mine) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Adds a teacher's reply to a student's row in Reflections. */
+function saveReply(course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const made = reflectionReply(course, request, readReflections());
+    if (!made.ok) return made;
+    putRow('Reflections', made.index, made.row);
+    SpreadsheetApp.flush();
+    forget('marks'); // the student sees the reply on their next click
+    return { ok: true };
   } finally {
     lock.releaseLock();
   }
