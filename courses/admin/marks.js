@@ -262,17 +262,14 @@
     const of = email => reading.reflections[email];
     // Students who asked for a chat come first.
     const done = emails.filter(e => of(e) && of(e).done).sort((a, b) => (of(b).answers.chat === 'yes') - (of(a).answers.chat === 'yes'));
-    $('reflectionsCount').textContent = `${done.length} of ${emails.length} students have finished.`;
-    const top = $('reflectionsSummary');
-    top.innerHTML = '';
-    Reflection.classSummary(done.map(of)).forEach(x => { const p = el('p'); p.append(el('b', null, x.name), el('span', null, x.text)); top.appendChild(p); });
+    $('reflectionsCount').textContent = `${done.length} of ${emails.length} students have finished. You see their action plan and what they wrote for you; the rest is private to them.`;
     const holder = $('reflectionsList');
     holder.innerHTML = '';
     done.forEach(email => {
       const item = el('li');
       const head = el('p', 'm-target-who', email);
       head.appendChild(el('span', 'groups', [`${reading.marks[email]} / ${reading.max}`, showDate(of(email).time)].filter(Boolean).join(' · ')));
-      item.append(head, Reflection.summary(of(email), { mark: reading.marks[email], max: reading.max }));
+      item.append(head, Reflection.summary(of(email)));
       holder.appendChild(item);
     });
     [['Started, not finished', emails.filter(e => of(e) && !of(e).done)], ['Not started', emails.filter(e => !of(e))]].filter(x => x[1].length).forEach(([title, who]) => {

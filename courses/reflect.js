@@ -24,11 +24,6 @@ const Reflection = (function () {
     return most ? LOST_CODES.filter(c => totals.codes[c.id] === most).map(c => c.label).join(' and ') : '';
   }
 
-  const ragChip = id => {
-    const level = RAG_LEVELS.find(l => l.id === id);
-    return el('span', 'rag rag-' + (id || 'none'), level ? level.label : '–');
-  };
-
   /* ── The sheet ── */
 
   /**
@@ -49,7 +44,9 @@ const Reflection = (function () {
 
     const title = el('h2', null, `Reflection: ${mark.task}`);
     title.tabIndex = -1;
-    form.append(title, el('p', 'reflect-help', 'Have your marked paper open in front of you. This isn’t marked, so be honest. It takes about 20 minutes, and you can save it and come back. Your teacher can read it.'));
+    form.append(title, el('p', 'reflect-help', 'Have your marked paper open in front of you. This isn’t marked, so be honest. It takes about 20 minutes, and you can save it and come back. When you finish, a copy is emailed to you.'));
+
+    form.appendChild(el('p', 'reflect-private', '🔒 Your teacher sees only section 5 (your action plan) and section 6. The rest is for you.'));
 
     const section = (n, name, help) => {
       const part = el('section', 'card reflect-part');
@@ -221,7 +218,7 @@ const Reflection = (function () {
     const fresh = area(five, `The class will move on to other units. To keep ${opts.unit || 'this topic'} fresh in the meantime, I will`, was.fresh);
 
     // 6. For the teacher
-    const six = section(6, 'For my teacher');
+    const six = section(6, 'For my teacher', 'Your teacher reads this section and your action plan.');
     const help = area(six, 'One thing you could re-explain, or do differently, that would help me most is', was.help);
     const chat = choices(six, 'I would like a quick chat about this', 'radio', [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No, I’m happy to get on with my plan' }], [was.chat]);
 
@@ -341,55 +338,19 @@ const Reflection = (function () {
     return list;
   }
 
-  /** What the teacher reads: the message to them and the plan first, with the rest folded away. mark is { mark, max }. */
-  function summary(reflection, mark) {
-    const a = reflection.answers, totals = lostTotals(a);
+  /** What the teacher reads: the message to them, then the action plan. They aren't sent the rest (teacherReflection). */
+  function summary(reflection) {
+    const a = reflection.answers;
     const box = el('div', 'reflect-summary');
     if (a.chat === 'yes') box.appendChild(el('p', 'reflect-chat', '💬 Would like a quick chat'));
-    const say = (parent, label, text) => { if (!text) return; const p = el('p'); p.append(el('b', null, label), ` ${text}`); parent.appendChild(p); };
-    say(box, 'What would help most:', a.help);
-    say(box, 'Predicted:', a.predicted === '' ? '' : `${a.predicted} / ${mark.max} (${comparePrediction(a.predicted, mark.mark)})`);
-    say(box, 'Marks lost:', LOST_CODES.filter(c => totals.codes[c.id]).map(c => `${c.label} ${totals.codes[c.id]}`).join(' · '));
-    if (a.plan.length) { box.appendChild(el('p', null)).appendChild(el('b', null, 'Action plan')); box.appendChild(planList(a)); }
-    const all = el('details');
-    all.appendChild(el('summary', null, 'Read the whole reflection'));
-    say(all, 'Why the prediction was or was not accurate:', a.why);
-    say(all, 'Started revising:', a.started);
-    say(all, 'What they did:', a.did.join(', '));
-    say(all, 'Most useful:', a.useful);
-    say(all, 'Will change:', a.change);
-    a.topics.forEach(t => { const p = el('p'); p.append(el('b', null, t.name + ':'), ' before ', ragChip(t.before), ' now ', ragChip(t.now)); all.appendChild(p); });
-    say(all, 'Rating furthest from how they did:', a.furthest);
-    a.lost.forEach(l => {
-      const code = LOST_CODES.find(c => c.id === l.code);
-      say(all, `Question ${l.q || '?'}:`, [l.topic, l.marks !== '' && `lost ${l.marks}`, code && code.label, l.fix].filter(Boolean).join(' · '));
-    });
-    say(all, 'Resources for the re-test:', a.resources);
-    say(all, 'To keep it fresh:', a.fresh);
-    all.addEventListener('click', e => e.stopPropagation()); // the dashboard's rows open and close when pressed
-    box.appendChild(all);
+    const say = (label, text) => { if (!text) return; const p = el('p'); p.append(el('b', null, label), ` ${text}`); box.appendChild(p); };
+    say('What would help most:', a.help);
+    box.appendChild(el('p', null)).appendChild(el('b', null, 'Action plan'));
+    box.appendChild(planList(a));
+    say('Resources for the re-test:', a.resources);
+    say('To keep it fresh:', a.fresh);
     return box;
   }
 
-  /** What a class's finished reflections add up to: [{ name, text }]. */
-  function classSummary(list) {
-    const codes = {}, questions = {}, topics = {};
-    list.forEach(r => {
-      const a = r.answers;
-      a.lost.forEach(l => {
-        const n = Number(l.marks) || 0;
-        if (l.code) codes[l.code] = (codes[l.code] || 0) + n;
-        if (l.q && n) questions[l.q] = (questions[l.q] || 0) + n;
-      });
-      a.topics.forEach(t => { const x = topics[t.name] = topics[t.name] || { R: 0, A: 0, G: 0 }; if (t.now) x[t.now]++; });
-    });
-    const most = (counts, name) => Object.entries(counts).filter(e => e[1]).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, n]) => `${name(k)} ${n}`).join(' · ');
-    return [
-      { name: 'Marks lost by cause', text: most(codes, k => LOST_CODES.find(c => c.id === k).label) },
-      { name: 'Marks lost by question', text: most(questions, k => `Q${k}:`) },
-      { name: 'Confidence now', text: Object.entries(topics).sort((x, y) => (y[1].R - x[1].R) || (y[1].A - x[1].A)).map(([t, n]) => `${t}: ${n.R} red, ${n.A} amber, ${n.G} green`).join('\n') }
-    ].filter(x => x.text);
-  }
-
-  return { sheet, planList, summary, classSummary };
+  return { sheet, planList, summary };
 })();

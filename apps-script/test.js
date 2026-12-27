@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionRow, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, reflectionRow, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
@@ -546,7 +546,7 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.strictEqual(make({ plan: [], predicted: '' }, false).row.status, 'started', 'work in progress can have gaps');
   const made = make();
   assert.ok(made.ok, made.error);
-  assert.deepStrictEqual([made.row.status, made.row.predicted, made.row.mark, made.row.lost_by_cause, made.row.action_plan, made.row.chat], ['done', 7, 5, 'Knowledge: 3, Vague: 1.5', 'Convert 5 numbers · 2026-12-30', 'yes']);
+  assert.deepStrictEqual([made.row.status, made.row.action_plan, made.row.chat], ['done', 'Convert 5 numbers · 2026-12-30', 'yes']);
   const answers = JSON.parse(made.row.answers);
   assert.deepStrictEqual([answers.did, answers.lost.length, answers.plan.length, 'extra' in answers], [['re-read my notes'], 2, 1, false]);
   assert.deepStrictEqual(lostTotals(answers), { total: 4.5, codes: { K: 3, V: 1.5 }, topics: { Binary: 3 } });
@@ -557,12 +557,20 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   d.reflections = [Object.assign({ time: new Date() }, made.row)];
   assert.deepStrictEqual([reflectionsToDo(marks()), reflectionsToDo(myMarks('ben@s.org', d))], [0, 1], "nobody sees another student's");
   assert.match(make({ plan: [] }, false).error, /Section 5/, 'a finished one stays complete');
+  const mail = reflectionEmail(Object.assign(marks()[0], { task: '<b>CS</b>' }), 'Higher', 'https://x/my.html');
+  assert.ok(['7 / 10', 'the night before', 'Red now', 'Flip the bits', 'Knowledge 3, Vague 1.5', '30/12/2026'].every(t => mail.text.includes(t) && mail.html.includes(t)), 'the student gets every section');
+  assert.ok(!mail.html.includes('<b>CS</b>'), 'what people typed is escaped');
   assert.deepStrictEqual(reflectionNotices(marks()).map(n => [n.open, n.plan]), [[false, ['Convert 5 numbers']]]);
   // The teacher's pages
   const tasks = marksView('higher', d).tasks;
   const test = tasks.find(t => t.key === key);
   assert.deepStrictEqual([Object.keys(test.reflections), test.setup.questions], [['amy@s.org'], '1a | binary\n2']);
   assert.strictEqual(tasks.find(t => t.source === 'Achieve').reflections, undefined);
+  // Teachers are only sent sections 5 and 6
+  [marksView('higher', d).tasks, adminView(d)].forEach(seen => {
+    const sent = JSON.stringify(seen);
+    assert.ok(sent.includes('Convert 5 numbers') && !/Flip the bits|the night before|re-read my notes|predicted|"lost"|"before"/.test(sent), 'sections 1 to 4 stay private');
+  });
   assert.deepStrictEqual(adminView(d)[0].students.map(s => s.marks.filter(m => m.task === 'CS test').map(m => m.reflection && m.reflection.answers.chat)), [['yes'], [null]]);
   d.reflections[0].time = '2020-01-01T00:00:00Z';
   assert.strictEqual(reflectionNotices(marks()).length, 0, 'done long ago');

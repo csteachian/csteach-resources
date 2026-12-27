@@ -214,9 +214,6 @@
 .detail-list .reflect-summary b { display: inline; margin: 0; }
 .m-reflections-bar { padding-top: 0; border-top: 0; }
 .m-reflections-bar .b-hint { padding-bottom: 0.5rem; }
-.m-class-summary { display: grid; gap: 0.5rem; margin-top: 1rem; font-size: 0.83rem; }
-.m-class-summary b { display: block; color: var(--heading); font-weight: 600; }
-.m-class-summary span { white-space: pre-line; }
 .m-reflections { list-style: none; margin-top: 1rem; }
 .m-reflections > li { padding: 0.8rem 0; border-top: 1px solid var(--purple-border); }
 .m-target-who { font-size: 0.88rem; font-weight: 500; margin-bottom: 0.3rem; overflow-wrap: anywhere; }

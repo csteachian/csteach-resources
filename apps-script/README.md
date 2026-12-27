@@ -32,7 +32,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
-| **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `predicted`, `mark`, `lost_by_cause`, `action_plan`, `for_teacher`, `chat`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
+| **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
 | **CheckTests** | `course`, `unit`, `source`, `task`, `topics`, `questions`, `revision` | What was in each check test, filled in from the markbook. Made automatically. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
@@ -257,10 +257,16 @@ box takes one entry per line, and all are optional:
 | Questions | `1a \| SQL` (number, and one of the sub-topics) | Students type the question numbers |
 | Ways to revise | `practised writing SQL by hand` | A general list is used |
 
+**The student's copy.** Pressing *Finish* emails the student a copy of the whole sheet, from the Google account
+that owns the script. *Save changes* on a finished sheet sends a new copy; ticking off an action doesn't. Google
+limits how many emails a script can send in a day (see <https://developers.google.com/apps-script/guides/services/quotas>).
+If one can't be sent, the reflection is still saved and the student is told.
+
 **Reading them.** In the markbook, under the test's name, you see how many students have finished (*📝 8 of 11
-reflected*). Press it for the class's marks lost by cause and question, their confidence now, and each
-student's message, plan and full sheet. Students who asked for a chat come first. Each student's reflection is
-also under the test's mark on the dashboard.
+reflected*). Press it for each student's action plan, re-test and section 6. Students who asked for a chat come
+first. The same is under the test's mark on the dashboard. Sections 1 to 4 are private to the student: the
+script never sends them to the teacher pages, and students are told so. They are stored in the sheet, in the
+`answers` column of **Reflections**, which starts hidden. Anyone who can open the sheet could unhide it.
 
 - Only *Check test* tasks ask for a reflection, and only while they are shown to students. This includes
   check tests you showed students before this was added.

@@ -421,7 +421,7 @@
         line.appendChild(el('span', 'muted', `${ratedWhen(m.date) ? ', ' + ratedWhen(m.date) : ''}${m.released ? '' : ' · not shown to student'}`));
         box.appendChild(line);
         if (m.reflection) {
-          if (m.reflection.done) box.appendChild(Reflection.summary(m.reflection, m));
+          if (m.reflection.done) box.appendChild(Reflection.summary(m.reflection));
           else box.appendChild(el('div', 'muted', 'Reflection started, not finished'));
         } else if (m.reflection === null && m.released) box.appendChild(el('div', 'muted', 'No reflection yet'));
       });

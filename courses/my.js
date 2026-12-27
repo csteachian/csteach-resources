@@ -224,7 +224,7 @@
         const answers = Object.assign({}, r.answers, { plan: r.answers.plan.map((p, j) => (j === i ? Object.assign({}, p, { done: tick.checked }) : p)) });
         const boxes = [...marksBox.querySelectorAll('.reflect-plan input')];
         boxes.forEach(b => { b.disabled = true; });
-        try { showMarks((await saveReflection(m, answers, true)).marks); } catch (err) {
+        try { showMarks((await saveReflection(m, answers, false)).marks); } catch (err) {
           tick.checked = !tick.checked;
           boxes.forEach(b => { b.disabled = false; });
           error.textContent = err.message;
@@ -244,16 +244,21 @@
     let unit = '';
     const about = info(m.course);
     if (m.unit && about.data) { try { unit = ((await loadJSON(about.data)).units.find(u => u.id === m.unit) || {}).title || ''; } catch (err) { /* say "this topic" */ } }
-    let latest = null;
+    let latest = null, note = '';
     const done = () => {
       closeSheet();
       if (latest) showMarks(latest);
+      if (note) marksBox.querySelector('h2').after(Object.assign(el('p', 'reflect-sent', note), { role: 'status' }));
       marksBox.scrollIntoView({ block: 'start' });
     };
     reflectBox.hidden = false;
     mineBox.classList.add('reflecting');
     sheet = Object.assign({ email: signedInAs }, Reflection.sheet(reflectBox, m, {
-      unit, save: async (answers, finish) => { latest = (await saveReflection(m, answers, finish)).marks; }, finished: done, close: done
+      unit, save: async (answers, finish) => { 
+        const result = await saveReflection(m, answers, finish);
+        latest = result.marks;
+        if (finish) note = demo ? 'Saved. On the real site, a copy is emailed to you.' : result.emailed ? `Saved. A copy has been emailed to ${result.email}.` : 'Saved, but the copy could not be emailed. You can still read it here.';
+      }, finished: done, close: done
     }));
   }
 

@@ -35,9 +35,10 @@
  *   Marks     email | course | unit | step | source | task | mark | max | date | released
  *             marks from outside the lessons (Achieve, check tests, prelims…), one row per student per
  *             task, written by courses/admin/marks.html. Students see their own once released is "yes".
- *   Reflections email | course | unit | source | task | status | predicted | mark | lost_by_cause | action_plan | for_teacher | chat | time | answers
+ *   Reflections email | course | unit | source | task | status | action_plan | for_teacher | chat | time | answers
  *             written by the script: each student's reflection on a check test, one row per student per
- *             test. answers is the whole sheet; the other columns are for reading here.
+ *             test. answers is the whole sheet, in a hidden column as students are told only
+ *             their action plan and message are read; the other columns are for reading here.
  *   CheckTests course | unit | source | task | topics | questions | revision
  *             what is in each check test, written by the markbook, to fill in the reflection sheet
  *
@@ -68,7 +69,7 @@ const SHEETS = {
   Courses:  ['course', 'title', 'emoji'],
   Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time'],
   Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released'],
-  Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'predicted', 'mark', 'lost_by_cause', 'action_plan', 'for_teacher', 'chat', 'time', 'answers'],
+  Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'action_plan', 'for_teacher', 'chat', 'time', 'answers'],
   CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision']
 };
 
@@ -114,6 +115,7 @@ function setupSheets() {
     if (!sheet) sheet = book.insertSheet(name);
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(SHEETS[name]);
+      if (name === 'Reflections') sheet.hideColumns(SHEETS.Reflections.indexOf('answers') + 1); // private to the student
     } else {
       // Add any columns that a newer version of this script expects.
       const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
@@ -420,7 +422,8 @@ function doPost(e) {
       const saved = saveReflection(email, course, request);
       if (!saved.ok) return json({ ok: false, error: saved.error });
       const data = withStudent(saved.shared, studentData(email, saved.shared, false));
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks), marks: saved.marks });
+      const emailed = request.finish ? emailReflection(email, course, saved.marks.find(m => m.course === course && m.key === String(request.key)), saved.shared) : undefined;
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks), marks: saved.marks, emailed: emailed });
     }
 
     if (request.action === 'streak-answer') {
@@ -488,6 +491,7 @@ function makeTab(name) {
   sheet.appendRow(SHEETS[name]);
   sheet.setFrozenRows(1);
   sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
+  if (name === 'Reflections') sheet.hideColumns(SHEETS.Reflections.indexOf('answers') + 1);
   return sheet;
 }
 
@@ -564,6 +568,19 @@ function saveCheckTest(course, key, row) {
   const index = taskRows(course, key, readOptional('CheckTests')).pop();
   if (index === undefined && !row.topics && !row.questions && !row.revision) return;
   putRow('CheckTests', index === undefined ? -1 : index, row);
+}
+
+/** Emails a student a copy of the reflection they have just finished. The reflection is already saved, so a problem here only means no email: returns whether it was sent. */
+function emailReflection(email, course, mark, shared) {
+  try {
+    const name = courseNameMap(shared.courses)[course];
+    const mail = reflectionEmail(mark, (name && name.title) || course.charAt(0).toUpperCase() + course.slice(1), SITE_URL + 'courses/my.html');
+    MailApp.sendEmail({ to: email, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: 'CSTeach' });
+    return true;
+  } catch (err) {
+    console.error(err);
+    return false;
+  }
 }
 
 /** Puts one row in a tab, in place of the row at index (counted from 0 below the header) or at the end. */

@@ -1306,6 +1306,46 @@ function cleanReflection(a) {
   };
 }
 
+/**
+ * The part of a reflection its teacher is sent: only the action plan and re-test (section 5) and what the
+ * student wrote for them (section 6), once it is finished. Students are told the rest is private.
+ */
+function teacherReflection(found) {
+  if (!found) return null;
+  if (!found.done) return { done: false, time: found.time };
+  const a = found.answers;
+  return { done: true, time: found.time, answers: { plan: a.plan, retest: a.retest, resources: a.resources, fresh: a.fresh, help: a.help, chat: a.chat } };
+}
+
+/** The copy of a finished reflection emailed to the student: { subject, text, html }. m is their mark, from myMarks. */
+function reflectionEmail(m, courseTitle, link) {
+  const a = m.reflection.answers;
+  const day = d => (d ? d.split('-').reverse().join('/') : '');
+  const rag = id => (RAG_LEVELS.find(l => l.id === id) || { label: '–' }).label;
+  const totals = lostTotals(a);
+  const parts = [];
+  // Each part is a heading and [question, answer] pairs; an answer left empty is left out.
+  const part = (title, rows) => { const kept = rows.filter(r => String(r[1])); if (kept.length) parts.push({ title: title, rows: kept }); };
+  part('1. Prediction and mark', [['I predicted', `${a.predicted} / ${m.max}`], ['My mark', `${m.mark} / ${m.max}`], ['Why my prediction was or was not accurate', a.why]]);
+  part('2. How I prepared', [['I started revising', a.started], ['What I did', a.did.join(', ')], ['The most useful thing I did was', a.useful], ['Next time I will change', a.change]]);
+  part('3. Confidence by sub-topic', a.topics.map(t => [t.name, `${rag(t.before)} before the test, ${rag(t.now)} now`]).concat([['The rating furthest from how I did', a.furthest]]));
+  part('4. Why I lost each mark', a.lost.map(l => [`Question ${l.q || '?'}`, [l.topic, l.marks !== '' ? `lost ${l.marks}` : '', (LOST_CODES.find(c => c.id === l.code) || {}).label, l.fix].filter(Boolean).join(' · ')])
+    .concat([['Marks lost by cause', LOST_CODES.filter(c => totals.codes[c.id]).map(c => `${c.label} ${totals.codes[c.id]}`).join(', ')]]));
+  const goal = a.retest.mark !== '' ? `aiming for ${a.retest.mark}${a.retest.max !== '' ? ' / ' + a.retest.max : ''}` : '';
+  part('5. My action plan and re-test', a.plan.map((p, i) => [`Action ${i + 1}`, [p.what, p.resource, day(p.when), p.done ? 'done' : ''].filter(Boolean).join(' · ')])
+    .concat([['Re-test', [a.retest.topic, day(a.retest.date), goal].filter(Boolean).join(' · ')], ['Resources for the re-test', a.resources], ['To keep it fresh I will', a.fresh]]));
+  part('6. For my teacher', [['What would help me most', a.help], ['I would like a quick chat', a.chat === 'yes' ? 'Yes' : a.chat === 'no' ? 'No' : '']]);
+  const intro = `Here is a copy of your reflection on ${m.task}${courseTitle ? ` (${courseTitle})` : ''}. Your teacher sees only sections 5 and 6 on the site.`;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return {
+    subject: `Your reflection: ${m.task}`,
+    text: [intro, ''].concat(parts.map(p => [p.title].concat(p.rows.map(r => `${r[0]}: ${r[1]}`)).join('\n') + '\n'), [`Tick off your actions on My courses: ${link}`]).join('\n'),
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:640px"><p>${esc(intro)}</p>` +
+      parts.map(p => `<h3 style="font-size:16px;margin:20px 0 6px">${esc(p.title)}</h3>` + p.rows.map(r => `<p style="margin:6px 0"><b>${esc(r[0])}:</b> ${esc(r[1]).replace(/\n/g, '<br>')}</p>`).join('')).join('') +
+      `<p style="margin-top:20px"><a href="${esc(link)}">Tick off your actions on My courses</a></p></div>`
+  };
+}
+
 /** Marks lost by cause and by sub-topic: { total, codes: { K: 3 }, topics: { SQL: 2 } }. */
 function lostTotals(answers) {
   const totals = { total: 0, codes: {}, topics: {} };
@@ -1348,11 +1388,8 @@ function reflectionRow(email, course, request, marks) {
   if (missing) return { ok: false, error: missing };
   const json = JSON.stringify(answers);
   if (json.length > 45000) return { ok: false, error: 'That is too much to save. Shorten some of your answers.' };
-  const lost = lostTotals(answers).codes;
   return { ok: true, row: {
     email: norm(email), course: mark.course, unit: mark.unit, source: mark.source, task: mark.task, status: done ? 'done' : 'started',
-    predicted: answers.predicted, mark: mark.mark,
-    lost_by_cause: LOST_CODES.filter(c => lost[c.id]).map(c => `${c.label}: ${lost[c.id]}`).join(', '),
     action_plan: answers.plan.map(p => `${p.done ? '✓ ' : ''}${[p.what, p.resource, p.when].filter(Boolean).join(' · ')}`).join('\n'),
     for_teacher: answers.help, chat: answers.chat, answers: json
   } };
@@ -1420,7 +1457,7 @@ function marksView(course, data) {
     task.reflections = {};
     Object.keys(task.marks).forEach(email => {
       const found = reflectionsFor(email, id, data.reflections).get(task.key);
-      if (found) task.reflections[email] = found;
+      if (found) task.reflections[email] = teacherReflection(found);
     });
   });
   const units = [];
@@ -1638,7 +1675,7 @@ function adminView(data) {
         lowConfidence: low, // steps rated 1 or 2
         reviewsOpen: reviewsOpen, // reviews asked for and not yet done
         marks: rows.marks.filter(r => norm(r.course) === course).map(markRow).filter(Boolean).sort(newestFirst) // the markbook, released or not
-          .map(m => (isReflected(m) ? Object.assign(m, { reflection: reflections.get(taskKey(m)) || null }) : m)),
+          .map(m => (isReflected(m) ? Object.assign(m, { reflection: teacherReflection(reflections.get(taskKey(m))) }) : m)),
         // Practice pages opened from this course's lessons, or on their own (no course).
         practice: practiceSummary(rows.scores.filter(r => norm(r.course) === course || !norm(r.course))),
         lastActive: last ? new Date(last).toISOString() : ''
@@ -1702,4 +1739,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionRow, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, reflectionRow, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
