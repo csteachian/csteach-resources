@@ -1202,12 +1202,85 @@ function markRow(row) {
 
 const newestFirst = (a, b) => (b.date || '').localeCompare(a.date || '') || a.task.localeCompare(b.task);
 
-/** What one student is sent: their own released marks, for the courses they are in, newest first. */
+/* ── Evaluations after check tests ──
+ * Once a check test's marks are shown to students, each student who sat it is asked what went well,
+ * what to work on, and for one to three learning targets of their own. Every save is a new row in the
+ * Evaluations tab and the latest one counts, so earlier targets are kept. A row belongs to its task by
+ * unit, source and name, as marks do.
+ */
+const EVALUATED_SOURCES = ['check test'];
+const EVALUATION_MIN = 10, EVALUATION_MAX = 600, TARGET_MIN = 5, TARGET_MAX = 200;
+const TARGET_COLUMNS = ['target_1', 'target_2', 'target_3'];
+// The two questions students answer before setting targets: the column, what they are asked and an example.
+const EVALUATION_QUESTIONS = [
+  { id: 'went_well', label: 'What went well?', example: 'e.g. I got full marks on the binary questions because I had practised them' },
+  { id: 'work_on', label: 'What do I need to work on?', example: 'e.g. I lost marks for not giving a reason in the explain questions' }
+];
+
+const isEvaluated = row => EVALUATED_SOURCES.includes(norm(row.source));
+
+/** A student's latest evaluation of each task in one course, by task key. */
+function evaluationsFor(email, course, rows) {
+  const latest = new Map();
+  (rows || []).forEach(r => {
+    if (norm(r.email) !== norm(email) || norm(r.course) !== norm(course)) return;
+    const targets = TARGET_COLUMNS.map(c => String(r[c] == null ? '' : r[c]).trim()).filter(Boolean);
+    if (!targets.length) return;
+    const entry = { targets: targets, time: isoTime(r.time) };
+    EVALUATION_QUESTIONS.forEach(q => { entry[q.id] = String(r[q.id] == null ? '' : r[q.id]).trim(); });
+    latest.set(taskKey(r), entry);
+  });
+  return latest;
+}
+
+/**
+ * Checks a student's evaluation. request: { key, went_well, work_on, targets: [text] }; marks is what
+ * myMarks gave this student, so they can only evaluate a test they can see their own mark for.
+ * Returns { ok, error?, row }.
+ */
+function evaluationRow(email, course, request, marks) {
+  const fail = error => ({ ok: false, error: error });
+  const mark = (marks || []).find(m => m.course === norm(course) && m.key && m.key === String(request.key));
+  if (!mark) return fail("Your teacher isn't showing this check test any more. Reload the page.");
+  const row = { email: norm(email), course: mark.course, unit: mark.unit, source: mark.source, task: mark.task };
+  for (const q of EVALUATION_QUESTIONS) {
+    row[q.id] = String(request[q.id] == null ? '' : request[q.id]).trim().slice(0, EVALUATION_MAX);
+    if (row[q.id].length < EVALUATION_MIN) return fail(`Write a sentence for "${q.label}"`);
+  }
+  const targets = (Array.isArray(request.targets) ? request.targets : []).map(t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, TARGET_MAX)).filter(Boolean);
+  if (!targets.length) return fail('Write at least one learning target.');
+  if (targets.length > TARGET_COLUMNS.length) return fail(`Choose your ${TARGET_COLUMNS.length} most important targets.`);
+  if (targets.some(t => t.length < TARGET_MIN)) return fail('Say a bit more in each target, so you will know when you have met it.');
+  TARGET_COLUMNS.forEach((c, i) => { row[c] = targets[i] || ''; });
+  return { ok: true, row: row };
+}
+
+/** How many check tests a student has still to evaluate. marks is what myMarks gave. */
+function evaluationsToDo(marks) {
+  return (marks || []).filter(m => m.key && !m.evaluation).length;
+}
+
+/** The same check tests as notifications: those still to evaluate, and those done in the last 30 days. */
+function evaluationNotices(marks) {
+  const keep = Date.now() - 30 * 86400000;
+  return (marks || []).filter(m => m.key && (!m.evaluation || new Date(m.evaluation.time).getTime() > keep))
+    .map(m => ({ kind: 'evaluation', course: m.course, unit: m.unit, key: m.key, task: m.task, date: m.date, open: !m.evaluation,
+      targets: m.evaluation ? m.evaluation.targets : [], done: m.evaluation ? m.evaluation.time : '' }));
+}
+
+/** What one student is sent: their own released marks, for the courses they are in, newest first. Check tests come with a key and the student's evaluation. */
 function myMarks(email, data) {
   const mine = new Set(data.access.filter(r => norm(r.email) === norm(email)).map(r => norm(r.course)));
   return (data.marks || []).filter(r => norm(r.email) === norm(email) && isReleased(r) && mine.has(norm(r.course)))
     .map(markRow).filter(Boolean)
-    .map(m => ({ course: m.course, unit: m.unit, source: m.source, task: m.task, mark: m.mark, max: m.max, percent: m.percent, date: m.date }))
+    .map(m => {
+      const mark = { course: m.course, unit: m.unit, source: m.source, task: m.task, mark: m.mark, max: m.max, percent: m.percent, date: m.date };
+      if (isEvaluated(m)) {
+        mark.key = taskKey(m);
+        mark.evaluation = evaluationsFor(email, m.course, data.evaluations).get(mark.key) || null;
+      }
+      return mark;
+    })
     .sort(newestFirst);
 }
 
@@ -1232,6 +1305,15 @@ function marksView(course, data) {
     const task = tasks.get(key);
     task.marks[norm(row.email)] = m.mark;
     if (!m.released) task.released = false;
+  });
+  // What each student wrote about a check test. Only those with a mark for it are asked.
+  tasks.forEach(task => {
+    if (!isEvaluated(task)) return;
+    task.evaluations = {};
+    Object.keys(task.marks).forEach(email => {
+      const found = evaluationsFor(email, id, data.evaluations).get(task.key);
+      if (found) task.evaluations[email] = found;
+    });
   });
   const units = [];
   const steps = linkableSteps(data.lessons.filter(r => norm(r.course) === id)).map(s => ({ unit: s.unit, step: s.step, name: s.focus || s.title }));
@@ -1303,7 +1385,7 @@ function saveMarks(course, request, data) {
   const over = all.find(r => markNumber(r.mark) > max);
   if (over) return fail(`${over.email} has ${over.mark}, which is more than ${max}.`);
 
-  return { ok: true, key: key, update: update.reverse(), append: append, remove: remove.sort((a, b) => a - b) };
+  return { ok: true, key: key, task: row, update: update.reverse(), append: append, remove: remove.sort((a, b) => a - b) };
 }
 
 /** The places in marks of every row of one task, for deleting it. */
@@ -1356,13 +1438,14 @@ function adminView(data) {
   // Group Progress and Activity by student once, instead of once per student per unit.
   const mine = new Map();
   const own = email => {
-    if (!mine.has(email)) mine.set(email, { progress: [], activity: [], marks: [], scores: [] });
+    if (!mine.has(email)) mine.set(email, { progress: [], activity: [], marks: [], scores: [], evaluations: [] });
     return mine.get(email);
   };
   data.progress.forEach(r => own(norm(r.email)).progress.push(r));
   (data.activity || []).forEach(r => own(norm(r.email)).activity.push(r));
   (data.marks || []).forEach(r => own(norm(r.email)).marks.push(r));
   (data.scores || []).forEach(r => own(norm(r.email)).scores.push(r));
+  (data.evaluations || []).forEach(r => own(norm(r.email)).evaluations.push(r));
 
   return courses.map(course => {
     const lessons = data.lessons.filter(r => norm(r.course) === course);
@@ -1387,7 +1470,7 @@ function adminView(data) {
 
     const list = Array.from(students.values()).map(student => {
       // Only this student's rows, so courseView doesn't search the whole sheet for each student.
-      const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [] };
+      const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [], evaluations: [] };
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
       const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, quizzes: quizzes, progress: progress, activity: activity });
@@ -1434,6 +1517,7 @@ function adminView(data) {
       progress.forEach(r => { last = Math.max(last, toTime(r.completed)); });
       activity.forEach(r => { last = Math.max(last, toTime(r.time)); });
 
+      const evaluations = evaluationsFor(student.email, course, rows.evaluations);
       return {
         email: student.email,
         groups: student.groups,
@@ -1445,7 +1529,8 @@ function adminView(data) {
         rated: rated,
         lowConfidence: low, // steps rated 1 or 2
         reviewsOpen: reviewsOpen, // reviews asked for and not yet done
-        marks: rows.marks.filter(r => norm(r.course) === course).map(markRow).filter(Boolean).sort(newestFirst), // the markbook, released or not
+        marks: rows.marks.filter(r => norm(r.course) === course).map(markRow).filter(Boolean).sort(newestFirst) // the markbook, released or not
+          .map(m => (isEvaluated(m) ? Object.assign(m, { evaluation: evaluations.get(taskKey(m)) || null }) : m)),
         // Practice pages opened from this course's lessons, or on their own (no course).
         practice: practiceSummary(rows.scores.filter(r => norm(r.course) === course || !norm(r.course))),
         lastActive: last ? new Date(last).toISOString() : ''
@@ -1509,4 +1594,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, EVALUATION_QUESTIONS, evaluationRow, evaluationsToDo, evaluationNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

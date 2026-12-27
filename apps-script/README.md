@@ -32,6 +32,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
+| **Evaluations** | `email`, `course`, `unit`, `source`, `task`, `went_well`, `work_on`, `target_1`, `target_2`, `target_3`, `time` | Written by the script: what students wrote after a check test and their learning targets (see *Learning targets after a check test* below). Made automatically the first time a student saves. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
 For National 5 (course `n5`) they are `cs`, `wdd`, `sdd`, `dbdd`, `assignment` and `revision`.
@@ -226,6 +227,22 @@ outside the lessons, such as Achieve homework, check tests and prelims.
 
 You can edit the **Marks** tab by hand too; `released` is *yes* or *no*. The script leaves alone any row whose
 mark isn't a number.
+
+### Learning targets after a check test
+
+When you show students their marks for a task from *Check test*, each student with a mark is asked to look
+back at the test: *What went well?*, *What do I need to work on?* and one to three learning targets of their
+own. The form is under their mark on *My courses*, and it is in their **Notifications** until they have done it.
+They can change their targets later.
+
+- **Reading them:** in the markbook, under the test's name, you see how many students have set them
+  (*🎯 8 of 11 set targets*). Press it to read a class's targets and see who still has to set theirs. They are also
+  under the test's mark when you click a student on the dashboard.
+- Only *Check test* tasks ask for targets, and only while they are shown to students. This includes check
+  tests you showed students before this was added.
+- Each save is a new row in **Evaluations** and the latest one counts, so earlier targets are kept. Renaming
+  a task in the markbook keeps what students wrote with it. Deleting a task leaves the rows in the sheet.
+- The two questions and their examples are `EVALUATION_QUESTIONS` in `courses/vle-rules.js`.
 
 ### Course builder
 

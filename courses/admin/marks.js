@@ -110,7 +110,7 @@
       marks = marks.filter((r, i) => !change.remove.includes(i)).concat(change.append);
       localStorage.setItem(DEMO_MARKS_KEY, JSON.stringify(marks));
     }
-    return Object.assign({ ok: true, email: 'demo.teacher@example.org' }, marksView(body.course, { access, lessons, marks }));
+    return Object.assign({ ok: true, email: 'demo.teacher@example.org' }, marksView(body.course, { access, lessons, marks, evaluations: demoClassEvaluations() }));
   }
 
   /* ── Loading a course ── */
@@ -145,6 +145,7 @@
       loadingBox.hidden = true;
       bookBox.hidden = false;
       view = result;
+      closeTargets();
       closeEditor();
       note('');
     } catch (err) {
@@ -190,7 +191,17 @@
       const name = el('button', 'm-open', t.task);
       name.type = 'button';
       name.addEventListener('click', () => openTask(t));
-      row.insertCell().appendChild(name);
+      const first = row.insertCell();
+      first.appendChild(name);
+      // A check test: how many students have set their learning targets, once they can see their marks.
+      const set = Object.keys(t.evaluations || {}).length;
+      if (t.evaluations && (t.released || set)) {
+        const read = el('button', 'm-open m-read', `🎯 ${set} of ${Object.keys(t.marks).length} set targets`);
+        read.type = 'button';
+        read.setAttribute('aria-label', `Read learning targets for ${t.task}: ${set} of ${Object.keys(t.marks).length} set`);
+        read.addEventListener('click', () => openTargets(t));
+        first.appendChild(read);
+      }
       row.insertCell().textContent = t.source;
       row.insertCell().textContent = t.unit ? unitName(t.unit) : 'Whole course';
       row.insertCell().textContent = showDate(t.date);
@@ -218,6 +229,57 @@
       row.insertCell().appendChild(toggle);
     });
   }
+
+  /* ── Learning targets students set after a check test ── */
+
+  let reading = null;
+  function openTargets(task) {
+    reading = task;
+    note('');
+    $('targetsTitle').textContent = `Learning targets: ${task.task}`;
+    const groups = [...new Set(view.students.filter(s => s.email in task.marks).flatMap(s => s.groups))].sort();
+    $('targetsGroup').innerHTML = '';
+    $('targetsGroup').appendChild(new Option('Everyone', ''));
+    groups.forEach(g => $('targetsGroup').appendChild(new Option(g, g)));
+    $('targetsGroupBox').hidden = !groups.length;
+    drawTargets();
+    $('taskWrap').hidden = true;
+    $('newTask').hidden = true;
+    $('targets').hidden = false;
+    $('targetsClose').focus();
+  }
+
+  function drawTargets() {
+    const group = $('targetsGroup').value;
+    const groupsOf = email => (view.students.find(s => s.email === email) || { groups: [] }).groups;
+    const emails = Object.keys(reading.marks).filter(e => !group || groupsOf(e).includes(group)).sort();
+    const wrote = emails.filter(e => reading.evaluations[e]);
+    const waiting = emails.filter(e => !reading.evaluations[e]);
+    $('targetsCount').textContent = `${wrote.length} of ${emails.length} students have set targets.`;
+    const holder = $('targetsList');
+    holder.innerHTML = '';
+    wrote.forEach(email => {
+      const item = el('li');
+      const head = el('p', 'm-target-who', email);
+      head.appendChild(el('span', 'groups', [`${reading.marks[email]} / ${reading.max}`, showDate(reading.evaluations[email].time)].filter(Boolean).join(' · ')));
+      item.append(head, evaluationSummary(reading.evaluations[email]));
+      holder.appendChild(item);
+    });
+    if (waiting.length) {
+      const item = el('li');
+      item.append(el('p', 'm-target-who', 'Not set yet'), el('p', 'm-hidden', waiting.join(', ')));
+      holder.appendChild(item);
+    }
+  }
+
+  function closeTargets() {
+    reading = null;
+    $('targets').hidden = true;
+    $('taskWrap').hidden = false;
+    $('newTask').hidden = false;
+  }
+  $('targetsGroup').addEventListener('change', drawTargets);
+  $('targetsClose').addEventListener('click', closeTargets);
 
   /* ── Entering marks ── */
 

@@ -156,7 +156,7 @@
     link('grace.h', 'link-opened', 'Data structures practice', 'harder · ah/sdd/1 · Data structures', 2);
     link('grace.h', 'link-score', 'Data structures practice', 'harder · ah/sdd/1 · Data structures · 7/9', 2);
     const score = (who, percent, days) => ({ email: who + '@demo-school.org', course: '', unit: '', step: '', item: 'Practice page', resource: 'twos', score: percent, max: 100, time: at(days) });
-    demoState = { access, lessons, progress, activity, checks: [], marks: demoMarks(), scores: [score('amy.b', 56, 6), score('amy.b', 89, 2), score('ben.c', 33, 5)] };
+    demoState = { access, lessons, progress, activity, checks: [], marks: demoMarks(), evaluations: demoClassEvaluations(), scores: [score('amy.b', 56, 6), score('amy.b', 89, 2), score('ben.c', 33, 5)] };
     return { ok: true, email: 'demo.teacher@example.org', courses: adminView(demoState) };
   }
 
@@ -420,6 +420,8 @@
         const line = el('div', 'linked-line', `📋 ${m.source ? m.source + ' · ' : ''}${m.task}: ${m.mark}/${m.max} (${m.percent}%)`);
         line.appendChild(el('span', 'muted', `${ratedWhen(m.date) ? ', ' + ratedWhen(m.date) : ''}${m.released ? '' : ' · not shown to student'}`));
         box.appendChild(line);
+        if (m.evaluation) box.appendChild(evaluationSummary(m.evaluation));
+        else if (m.evaluation === null && m.released) box.appendChild(el('div', 'muted evaluation', 'No learning targets set yet'));
       });
       item.appendChild(box);
     }

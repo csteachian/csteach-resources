@@ -110,7 +110,7 @@
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
     localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, scores }));
     const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, courseId, data) };
-    reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0);
+    reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + evaluationsToDo(demoMyMarks(['higher']));
     keepSession(reply);
     if (body.action === 'course') reply.streak = await Streak.demo(email, data.progress, body, '');
     return reply;

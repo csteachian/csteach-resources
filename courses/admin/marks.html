@@ -70,6 +70,16 @@
       <table class="progress-table m-tasks" id="tasks"></table>
     </div>
 
+    <section class="card m-editor" id="targets" aria-labelledby="targetsTitle" hidden>
+      <h2 id="targetsTitle"></h2>
+      <div class="m-class m-targets-bar">
+        <label class="m-field" id="targetsGroupBox">Class <select class="admin-select" id="targetsGroup"></select></label>
+        <p class="b-hint" id="targetsCount"></p>
+        <button class="btn btn-secondary" id="targetsClose" type="button">Close</button>
+      </div>
+      <ul class="m-targets" id="targetsList"></ul>
+    </section>
+
     <form class="card m-editor" id="editor" autocomplete="off" hidden>
       <h2 id="editorTitle"></h2>
       <div class="m-fields">

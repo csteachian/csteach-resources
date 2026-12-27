@@ -1,5 +1,6 @@
 // Notifications: courses/notifications.html
-// Lists the reviews a signed-in student's teacher has asked for, on every course: the ones
+// Lists the reviews a signed-in student's teacher has asked for, and the check tests they have still
+// to evaluate, on every course: the ones
 // still to do first (with what to finish before the review opens), then the ones done lately.
 (async function () {
   const page = document.getElementById('page');
@@ -64,7 +65,7 @@
       progress: ids.flatMap(id => demoSaved(id).progress),
       activity: ids.flatMap(id => demoSaved(id).activity)
     };
-    const list = notificationsFor(DEMO_STUDENT, data);
+    const list = evaluationNotices(demoMyMarks(ids)).concat(notificationsFor(DEMO_STUDENT, data));
     const reply = { ok: true, email: DEMO_STUDENT, notifications: list.filter(n => n.open).length, list };
     keepSession(reply);
     return reply;
@@ -173,7 +174,34 @@
     done.forEach(n => doneList.appendChild(card(n)));
   }
 
+  // A check test to look back at. The form is beside the mark, on My courses.
+  function evaluationCard(n) {
+    const course = courseInfo(n.course);
+    const unit = (unitNames[n.course] || []).find(u => u.id === n.unit);
+    const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
+    const top = el('div', 'notify-top');
+    top.append(el('span', 'notify-icon', n.open ? '🎯' : '✅'),
+      el('span', 'notify-what', n.open ? 'Set your learning targets' : 'You set your learning targets'),
+      el('span', 'notify-when', n.open ? (when(n.date) ? `test ${when(n.date)}` : '') : `done ${when(n.done)}`));
+    box.appendChild(top);
+    box.appendChild(el('h3', 'notify-step', n.task));
+    box.appendChild(el('p', 'notify-where', [`${course.emoji || ''} ${course.title}`, unit && `${unit.emoji || ''} ${unit.title}`].filter(Boolean).join(' · ').trim()));
+    if (n.open) box.appendChild(el('p', 'notify-status', 'Your mark is ready. Look back at the test, then choose what to work on next.'));
+    else {
+      const list = el('ul', 'evaluation-targets');
+      n.targets.forEach(t => list.appendChild(el('li', null, t)));
+      box.appendChild(list);
+    }
+    if (n.open) {
+      const go = el('a', 'btn btn-primary notify-go', 'Set my targets');
+      go.href = `my.html?${demo ? 'demo&' : ''}evaluate=${encodeURIComponent(n.course + '|' + n.key)}`;
+      box.appendChild(go);
+    }
+    return box;
+  }
+
   function card(n) {
+    if (n.kind === 'evaluation') return evaluationCard(n);
     const course = courseInfo(n.course);
     const unit = (unitNames[n.course] || []).find(u => u.id === n.unit) || { title: n.unit, emoji: '' };
     const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));

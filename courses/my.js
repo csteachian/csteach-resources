@@ -61,6 +61,15 @@
       activity: demoSaved('higher').activity.concat(demoSaved('ah').activity) });
     await new Promise(resolve => setTimeout(resolve, 400)); // feel like a real request
     if (body.action === 'streak-answer') return Streak.demo(DEMO_EMAIL, data().progress, body, '');
+    if (body.action === 'evaluate') {
+      const made = evaluationRow(DEMO_EMAIL, body.course, body, demoMyMarks(access.map(a => a.course)));
+      if (!made.ok) throw new Error(made.error);
+      localStorage.setItem(DEMO_EVALUATIONS_KEY, JSON.stringify(demoStudentEvaluations().concat(Object.assign(made.row, { time: new Date().toISOString() }))));
+      const marks = demoMyMarks(access.map(a => a.course));
+      const saved = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + evaluationsToDo(marks), marks };
+      keepSession(saved);
+      return saved;
+    }
     if (body.action === 'redeem') {
       const result = redeemCode(DEMO_EMAIL, body.code, codes);
       if (!result.ok) throw new Error(result.error);
@@ -70,7 +79,8 @@
       }
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
-    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()), courses: myCourses(DEMO_EMAIL, data()), marks: myMarks(DEMO_EMAIL, { access, marks: demoStudentMarks() }), streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
+    const marks = demoMyMarks(access.map(a => a.course));
+    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + evaluationsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), marks, streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
     keepSession(reply);
     return reply;
   }
@@ -129,6 +139,7 @@
   });
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
+    localStorage.removeItem(DEMO_EVALUATIONS_KEY);
     load();
   });
 
@@ -184,10 +195,98 @@
         what.appendChild(under);
         row.append(what, el('span', 'my-mark-score', `${m.mark} / ${m.max}`), el('span', 'my-mark-pct', `${m.percent}%`));
         rows.appendChild(row);
+        if (m.key) rows.appendChild(evaluationRowFor(m));
       });
       card.appendChild(rows);
       marksBox.appendChild(card);
     });
+  }
+
+  // After a check test the student looks back at it and sets their own learning targets, under the mark.
+  let openEvaluation = params.get('evaluate') || '';
+  const drafts = {}; // half-written ones, so signing in again on this page doesn't lose them
+  function evaluationRowFor(m) {
+    const id = m.course + '|' + m.key;
+    const row = el('li', 'my-evaluation');
+    const start = () => { row.innerHTML = ''; row.appendChild(evaluationForm(m, () => { rest(); row.querySelector('button').focus(); })); row.querySelector('textarea').focus(); };
+    const rest = () => {
+      row.innerHTML = '';
+      if (m.evaluation) row.appendChild(evaluationSummary(m.evaluation));
+      else row.appendChild(el('p', 'evaluation-ask', '🎯 Look back at this test and set your own learning targets.'));
+      const button = el('button', 'btn ' + (m.evaluation ? 'btn-secondary' : 'btn-primary'), m.evaluation ? 'Change my targets' : 'Set my targets');
+      button.type = 'button';
+      button.setAttribute('aria-label', `${button.textContent}: ${m.task}`);
+      button.addEventListener('click', start);
+      row.appendChild(button);
+    };
+    rest();
+    if (drafts[id]) row.replaceChildren(evaluationForm(m, () => rest()));
+    if (openEvaluation === id) { // from the notifications page
+      openEvaluation = '';
+      setTimeout(() => { if (!m.evaluation) start(); row.previousElementSibling.scrollIntoView({ block: 'start' }); }, 50);
+    }
+    return row;
+  }
+
+  function evaluationForm(m, onCancel) {
+    const draftId = m.course + '|' + m.key;
+    const was = drafts[draftId] || m.evaluation || { targets: [] };
+    const form = el('form', 'evaluation-form');
+    form.noValidate = true;
+    const id = name => 'evaluation-' + name;
+    const answers = EVALUATION_QUESTIONS.map(q => {
+      const label = el('label', 'evaluation-q', q.label);
+      label.htmlFor = id(q.id);
+      const box = el('textarea', 'check-input review-input');
+      box.id = id(q.id); box.rows = 2; box.maxLength = 600; box.placeholder = q.example; box.value = was[q.id] || '';
+      form.append(label, box);
+      return { q, box };
+    });
+    const group = el('fieldset', 'evaluation-set');
+    group.appendChild(el('legend', 'evaluation-q', 'My learning targets'));
+    group.appendChild(el('p', 'evaluation-help', 'Write one to three. Start with "I can…", so you will know when you have met it.'));
+    const targets = [0, 1, 2].map(i => {
+      const box = el('input', 'check-input review-input');
+      box.maxLength = 200; box.value = was.targets[i] || '';
+      box.placeholder = i ? 'Another target (optional)' : 'e.g. I can convert a negative number to 8-bit two\'s complement';
+      box.setAttribute('aria-label', `Target ${i + 1}${i ? ' (optional)' : ''}`);
+      group.appendChild(box);
+      return box;
+    });
+    const msg = el('p', 'review-error');
+    msg.setAttribute('role', 'alert');
+    const save = el('button', 'btn btn-primary', 'Save my targets');
+    save.type = 'submit';
+    const cancel = el('button', 'btn btn-secondary', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => { delete drafts[draftId]; onCancel(); });
+    const buttons = el('div', 'evaluation-buttons');
+    buttons.append(save, cancel);
+    form.append(group, el('p', 'evaluation-help', 'Your teacher can read this.'), msg, buttons);
+    const written = () => {
+      const draft = { targets: targets.map(t => t.value) };
+      answers.forEach(a => { draft[a.q.id] = a.box.value; });
+      return draft;
+    };
+    form.addEventListener('input', () => { drafts[draftId] = written(); msg.textContent = ''; });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      save.disabled = cancel.disabled = true;
+      save.textContent = 'Saving…';
+      msg.textContent = '';
+      try {
+        const result = await api(Object.assign({ action: 'evaluate', course: m.course, key: m.key }, written()));
+        delete drafts[draftId];
+        showMarks(result.marks);
+        marksBox.querySelector('h2').scrollIntoView({ block: 'start' });
+      } catch (err) {
+        // What was written stays in the boxes, even if the sign-in has run out.
+        msg.textContent = err.message;
+        save.disabled = cancel.disabled = false;
+        save.textContent = 'Save my targets';
+      }
+    });
+    return form;
   }
 
   function show(result, added) {

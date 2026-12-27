@@ -182,6 +182,21 @@ window.addEventListener('csteach-admin-change', () => showAdminLink());
  * from the Apps Script (no sign-in needed: names aren't secret) and kept in this browser for
  * 10 minutes, so most pages don't wait for them.
  */
+/** What a student wrote after a check test: their targets first, then their answers. */
+function evaluationSummary(evaluation) {
+  const box = el('div', 'evaluation');
+  box.appendChild(el('span', 'evaluation-label', evaluation.targets.length === 1 ? 'Learning target' : 'Learning targets'));
+  const list = el('ul', 'evaluation-targets');
+  evaluation.targets.forEach(t => list.appendChild(el('li', null, t)));
+  box.appendChild(list);
+  EVALUATION_QUESTIONS.filter(q => evaluation[q.id]).forEach(q => {
+    const line = el('p', 'evaluation-answer');
+    line.append(el('span', 'evaluation-label', q.label), ` ${evaluation[q.id]}`);
+    box.appendChild(line);
+  });
+  return box;
+}
+
 /* ── Demo review (lessons page and notifications page) ──
  * The demo student's Higher course starts with the teacher asking for a review of step 1,
  * with a support item given to them to do first, as it would be in the sheet.
@@ -255,7 +270,33 @@ function demoMarks() {
   const task = (about, marks) => DEMO_CLASS.map((who, i) => Object.assign({ email: who + '@demo-school.org', course: 'higher', mark: marks[i] }, about)).filter(r => r.mark != null);
   return [].concat(
     task({ unit: 'cs', step: 1, source: 'Achieve', task: 'Binary homework', max: 20, date: demoDay(16), released: 'yes' }, [18, 9, 14, 7, 16, 12, 20, null, 15, 11, 17, 13]),
-    task({ unit: 'cs', step: '', source: 'Check test', task: 'Computer Systems check test', max: 30, date: demoDay(4), released: 'no' }, [26, 13, 21, 12, 24, 17, 29, 15, null, 18, 25, 16]));
+    task({ unit: 'cs', step: '', source: 'Check test', task: 'Computer Systems check test', max: 30, date: demoDay(4), released: 'yes' }, [26, 13, 21, 12, 24, 17, 29, 15, null, 18, 25, 16]));
+}
+
+/** What the made-up class wrote after the check test, as in the Evaluations tab. */
+function demoClassEvaluations() {
+  const wrote = (who, days, went_well, work_on, ...targets) => ({ email: who + '@demo-school.org', course: 'higher', unit: 'cs', source: 'Check test', task: 'Computer Systems check test',
+    went_well, work_on, target_1: targets[0], target_2: targets[1] || '', target_3: targets[2] || '', time: new Date(Date.now() - days * 86400000).toISOString() });
+  return [
+    wrote('amy.b', 3, 'I got every binary and two\'s complement question right.', 'I lost marks on the fetch-execute cycle because I missed out the buses.', 'I can describe each step of the fetch-execute cycle, naming the bus used'),
+    wrote('ben.c', 2, 'I could convert positive numbers to binary.', 'Negative numbers and floating point. I guessed most of them.', 'I can convert a negative number to 8-bit two\'s complement', 'I can find the mantissa and exponent of a floating point number'),
+    wrote('erin.f', 2, 'I explained how a firewall works and got both marks.', 'Explain questions: I described it but gave no reason.', 'I can give a reason in every "explain" answer', 'I can compare bitmap and vector graphics'),
+    wrote('grace.h', 1, 'I finished with time to check, and only lost one mark.', 'I mixed up symmetric and asymmetric encryption.', 'I can explain how public and private keys are used')
+  ];
+}
+
+/** The demo student's evaluations of check tests, kept in this browser. */
+const DEMO_EVALUATIONS_KEY = 'csteach-demo-evaluations';
+function demoStudentEvaluations() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DEMO_EVALUATIONS_KEY) || '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch (err) { return []; }
+}
+
+/** The demo student's marks as the course sheet would send them, for the courses they have. */
+function demoMyMarks(courses) {
+  return myMarks(DEMO_STUDENT, { access: courses.map(course => ({ email: DEMO_STUDENT, course })), marks: demoStudentMarks(), evaluations: demoStudentEvaluations() });
 }
 
 /** The demo student's own marks on My courses. */

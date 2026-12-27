@@ -648,3 +648,19 @@
 .notify-status { font-size: 0.85rem; color: var(--text); margin: 0 0 0.7rem; }
 .notify-go { display: inline-block; text-decoration: none; }
 .notify-answer { font-size: 0.85rem; color: var(--text); margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* ── Looking back at a check test and setting learning targets (my.js, evaluationSummary in courses.js) ── */
+.my-marks-course li.my-evaluation { display: block; border-top: 0; padding: 0.1rem 0 0.9rem; }
+.my-marks h2, .my-marks-course li { scroll-margin-top: 80px; } /* below the top bar on phones */
+.my-evaluation .btn { padding: 0.45rem 1.1rem; font-size: 0.8rem; }
+.evaluation-ask { font-size: 0.85rem; margin-bottom: 0.5rem; }
+.evaluation { font-size: 0.83rem; margin: 0.2rem 0 0.6rem; padding-left: 0.8rem; border-left: 3px solid rgba(var(--info-rgb),0.5); }
+.evaluation-label { font-weight: 600; color: var(--heading); }
+.evaluation-targets, .my-marks-course .evaluation-targets { list-style: disc; margin: 0.2rem 0 0.4rem; padding-left: 1.2rem; font-size: 0.85rem; }
+.evaluation-targets li, .my-marks-course .evaluation-targets li { display: list-item; border: 0; padding: 0.1rem 0; overflow-wrap: anywhere; }
+.evaluation-answer { margin: 0.2rem 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
+.evaluation-form { display: grid; gap: 0.45rem; }
+.evaluation-q { font-size: 0.88rem; font-weight: 600; color: var(--heading); margin-top: 0.4rem; padding: 0; }
+.evaluation-set { display: grid; gap: 0.45rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+.evaluation-help { font-size: 0.78rem; color: var(--muted); }
+.evaluation-buttons { display: flex; gap: 8px; }
