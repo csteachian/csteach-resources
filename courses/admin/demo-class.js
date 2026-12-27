@@ -1,5 +1,5 @@
 // The made-up class for the demo of the teacher pages (dashboard and progress report): the rows
-// their course sheet would have. Its marks are demoMarks in courses.js.
+// their course sheet would have. Its marks and reflections are demoMarks and demoClassReflections in courses.js.
 
 /** course is courses/data/higher.json. Returns the tabs adminView and studentReport read. */
 function demoClass(course) {
@@ -61,5 +61,5 @@ function demoClass(course) {
     else progress.push({ email: 'amy.b@demo-school.org', course: 'higher', unit: 'cs', step, completed: at(15 - step * 3) });
   });
   const scores = [score('amy.b', 56, 6), score('amy.b', 89, 2), score('ben.c', 33, 5)];
-  return { access, lessons, progress, activity, checks, marks: demoMarks(), scores };
+  return { access, lessons, progress, activity, checks, marks: demoMarks(), reflections: demoClassReflections(), scores };
 }

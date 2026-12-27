@@ -71,6 +71,16 @@
       <table class="progress-table m-tasks" id="tasks"></table>
     </div>
 
+    <section class="card m-editor" id="reflections" aria-labelledby="reflectionsTitle" hidden>
+      <h2 id="reflectionsTitle"></h2>
+      <div class="m-class m-reflections-bar">
+        <label class="m-field" id="reflectionsGroupBox">Class <select class="admin-select" id="reflectionsGroup"></select></label>
+        <p class="b-hint" id="reflectionsCount"></p>
+        <button class="btn btn-secondary" id="reflectionsClose" type="button">Close</button>
+      </div>
+      <ul class="m-reflections" id="reflectionsList"></ul>
+    </section>
+
     <form class="card m-editor" id="editor" autocomplete="off" hidden>
       <h2 id="editorTitle"></h2>
       <div class="m-fields">
@@ -82,6 +92,16 @@
         <label class="m-field" id="stepBox">Step <select class="admin-select" id="step"></select></label>
       </div>
       <label class="m-release"><input type="checkbox" id="released"> Show to students <span>Each student sees only their own mark, on My courses.</span></label>
+      <details class="m-setup" id="setup">
+        <summary>Reflection sheet for this test</summary>
+        <p class="b-hint">Once students can see their marks, they reflect on the test. Say what was in it to fill in their sheet. All three boxes are optional, with one entry on each line.</p>
+        <label class="m-field">Sub-topics: name | marks | examples
+          <textarea class="check-input" id="setupTopics" rows="4" placeholder="Database design | 8 | entity-relationship diagrams, data dictionaries&#10;SQL | 7 | GROUP BY, ORDER BY, aliases"></textarea></label>
+        <label class="m-field">Questions: number | sub-topic
+          <textarea class="check-input" id="setupQuestions" rows="4" placeholder="1a | SQL&#10;1b | Database design"></textarea></label>
+        <label class="m-field">Ways to revise (leave empty for the usual list)
+          <textarea class="check-input" id="setupRevision" rows="3"></textarea></label>
+      </details>
       <div class="m-class">
         <label class="m-field" id="groupBox">Class <select class="admin-select" id="group"></select></label>
         <p class="b-hint">Press Enter to go to the next student. You can also paste a column of marks into a box to fill the ones below it. Leave a box empty for no mark.</p>
@@ -103,6 +123,7 @@
 <script src="../vle-rules.js"></script>
 <script src="../courses.js"></script>
 <script src="../sidebar.js"></script>
+<script src="../reflect.js"></script>
 <script src="marks.js"></script>
 </body>
 </html>

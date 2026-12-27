@@ -105,7 +105,7 @@
     const n = typeof notificationCount === 'function' ? notificationCount(demo ? 'demo.student@example.org' : user && user.email) : 0;
     bellCount.textContent = n ? String(n) : '';
     bellCount.hidden = !n;
-    bell.title = n ? `Notifications: ${n} review${n === 1 ? '' : 's'} to do` : 'Notifications';
+    bell.title = n ? `Notifications: ${n} to do` : 'Notifications';
     bell.setAttribute('aria-label', bell.title);
   }
   showBellCount();

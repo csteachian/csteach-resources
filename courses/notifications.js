@@ -1,5 +1,6 @@
 // Notifications: courses/notifications.html
-// Lists the reviews a signed-in student's teacher has asked for, on every course: the ones
+// Lists the reviews a signed-in student's teacher has asked for, and the check tests they have still
+// to reflect on, on every course: the ones
 // still to do first (with what to finish before the review opens), then the ones done lately.
 (async function () {
   const page = document.getElementById('page');
@@ -64,7 +65,7 @@
       progress: ids.flatMap(id => demoSaved(id).progress),
       activity: ids.flatMap(id => demoSaved(id).activity)
     };
-    const list = notificationsFor(DEMO_STUDENT, data);
+    const list = reflectionNotices(demoMyMarks(ids)).concat(notificationsFor(DEMO_STUDENT, data));
     const reply = { ok: true, email: DEMO_STUDENT, notifications: list.filter(n => n.open).length, list };
     keepSession(reply);
     return reply;
@@ -173,7 +174,77 @@
     done.forEach(n => doneList.appendChild(card(n)));
   }
 
+  // A check test to look back at. The form is beside the mark, on My courses.
+  function actionCard(n) {
+    const course = courseInfo(n.course);
+    const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
+    const top = el('div', 'notify-top');
+    top.append(el('span', 'notify-icon', n.open ? '⏰' : '✅'),
+      el('span', 'notify-what', n.open ? 'Review an action from your plan' : 'You reviewed an action'),
+      el('span', 'notify-when', n.open ? `due ${when(n.date)}` : `done ${when(n.done)}`));
+    box.append(top, el('h3', 'notify-step', n.what), el('p', 'notify-where', `${course.emoji || ''} ${course.title} · ${n.task}`.trim()));
+    if (n.open) {
+      box.appendChild(el('p', 'notify-status', 'Say what you have done to meet this, and ask your teacher any further questions.'));
+      const go = el('a', 'btn btn-primary notify-go', 'Review this action');
+      go.href = `my.html?${demo ? 'demo&' : ''}action=${encodeURIComponent(n.course + '|' + n.key)}`;
+      box.appendChild(go);
+    } else {
+      box.appendChild(el('p', 'notify-answer', `“${n.did}”`));
+      if (n.question) box.appendChild(el('p', 'notify-answer', `Your question: ${n.question}`));
+    }
+    return box;
+  }
+
+  // The teacher's reply to a question asked in a review. The student answers it on My courses.
+  function replyCard(n) {
+    const course = courseInfo(n.course);
+    const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
+    const top = el('div', 'notify-top');
+    top.append(el('span', 'notify-icon', n.open ? '💬' : '✅'),
+      el('span', 'notify-what', n.open ? 'Your teacher replied to your question' : 'You answered your teacher’s reply'),
+      el('span', 'notify-when', n.open ? `replied ${when(n.date)}` : `done ${when(n.done)}`));
+    box.append(top, el('h3', 'notify-step', n.question), el('p', 'notify-where', `${course.emoji || ''} ${course.title} · ${n.task}`.trim()), el('p', 'notify-note', `Reply: ${n.note}`));
+    if (n.open) {
+      box.appendChild(el('p', 'notify-status', 'Write a sentence about what helped and say how confident you feel now.'));
+      const go = el('a', 'btn btn-primary notify-go', 'Answer my teacher');
+      go.href = `my.html?${demo ? 'demo&' : ''}action=${encodeURIComponent(n.course + '|' + n.key)}`;
+      box.appendChild(go);
+    } else {
+      const level = CONFIDENCE_LEVELS.find(l => l.rating === n.rating);
+      box.appendChild(el('p', 'notify-answer', `“${n.text}”${level ? ` ${level.emoji} ${level.label}` : ''}`));
+    }
+    return box;
+  }
+
+  function reflectionCard(n) {
+    const course = courseInfo(n.course);
+    const unit = (unitNames[n.course] || []).find(u => u.id === n.unit);
+    const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
+    const top = el('div', 'notify-top');
+    top.append(el('span', 'notify-icon', n.open ? '📝' : '✅'),
+      el('span', 'notify-what', n.open ? 'Reflect on your check test' : 'You reflected on your check test'),
+      el('span', 'notify-when', n.open ? (when(n.date) ? `test ${when(n.date)}` : '') : `done ${when(n.done)}`));
+    box.appendChild(top);
+    box.appendChild(el('h3', 'notify-step', n.task));
+    box.appendChild(el('p', 'notify-where', [`${course.emoji || ''} ${course.title}`, unit && `${unit.emoji || ''} ${unit.title}`].filter(Boolean).join(' · ').trim()));
+    if (n.open) box.appendChild(el('p', 'notify-status', n.started ? 'You have started this. Finish it when you have your marked paper with you.' : 'Your mark is ready. Have your marked paper with you. It takes about 20 minutes, and you can save it and come back.'));
+    else {
+      const list = el('ul', 'reflect-plan');
+      n.plan.forEach(t => list.appendChild(el('li', null, t)));
+      box.appendChild(list);
+    }
+    if (n.open) {
+      const go = el('a', 'btn btn-primary notify-go', n.started ? 'Carry on' : 'Start my reflection');
+      go.href = `my.html?${demo ? 'demo&' : ''}reflect=${encodeURIComponent(n.course + '|' + n.key)}`;
+      box.appendChild(go);
+    }
+    return box;
+  }
+
   function card(n) {
+    if (n.kind === 'reply') return replyCard(n);
+    if (n.kind === 'action') return actionCard(n);
+    if (n.kind === 'reflection') return reflectionCard(n);
     const course = courseInfo(n.course);
     const unit = (unitNames[n.course] || []).find(u => u.id === n.unit) || { title: n.unit, emoji: '' };
     const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));

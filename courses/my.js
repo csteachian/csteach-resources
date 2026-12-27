@@ -61,6 +61,16 @@
       activity: demoSaved('higher').activity.concat(demoSaved('ah').activity) });
     await new Promise(resolve => setTimeout(resolve, 400)); // feel like a real request
     if (body.action === 'streak-answer') return Streak.demo(DEMO_EMAIL, data().progress, body, '');
+    if (body.action === 'reflect') {
+      const made = reflectionRow(DEMO_EMAIL, body.course, body, demoMyMarks(access.map(a => a.course)));
+      if (!made.ok) throw new Error(made.error);
+      const others = demoStudentReflections().filter(r => r.course !== made.row.course || taskKey(r) !== taskKey(made.row));
+      localStorage.setItem(DEMO_REFLECTIONS_KEY, JSON.stringify(others.concat(Object.assign(made.row, { time: new Date().toISOString() }))));
+      const marks = demoMyMarks(access.map(a => a.course));
+      const saved = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), marks };
+      keepSession(saved);
+      return saved;
+    }
     if (body.action === 'redeem') {
       const result = redeemCode(DEMO_EMAIL, body.code, codes);
       if (!result.ok) throw new Error(result.error);
@@ -70,7 +80,8 @@
       }
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
-    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()), courses: myCourses(DEMO_EMAIL, data()), marks: myMarks(DEMO_EMAIL, { access, marks: demoStudentMarks() }), streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
+    const marks = demoMyMarks(access.map(a => a.course));
+    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), marks, streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
     keepSession(reply);
     return reply;
   }
@@ -125,10 +136,12 @@
     forgetSignIn();
     if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
     demo = false;
+    closeSheet();
     showSignIn('You have signed out.');
   });
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
+    localStorage.removeItem(DEMO_REFLECTIONS_KEY);
     load();
   });
 
@@ -173,6 +186,7 @@
       card.appendChild(el('h3', null, `${about.emoji || '📘'} ${about.title}`));
       const rows = el('ul');
       list.forEach(m => {
+        if (m.key && openReflection === m.course + '|' + m.key) { openReflection = ''; setTimeout(() => openSheet(m), 0); }
         const row = el('li');
         const what = el('span', 'my-mark-task', m.task);
         const under = el('span', 'my-mark-sub');
@@ -184,13 +198,111 @@
         what.appendChild(under);
         row.append(what, el('span', 'my-mark-score', `${m.mark} / ${m.max}`), el('span', 'my-mark-pct', `${m.percent}%`));
         rows.appendChild(row);
+        if (m.key) rows.appendChild(reflectionRowFor(m));
       });
       card.appendChild(rows);
       marksBox.appendChild(card);
     });
   }
 
+  // After a check test the student fills in a reflection sheet (reflect.js). It takes the place of the
+  // rest of the page while it is open, and stays open if they have to sign in again.
+  const reflectBox = document.getElementById('reflection');
+  let openReflection = params.get('reflect') || ''; // from the notifications page
+  let sheet = null; // { id, email, dirty() } while one is open
+
+  const saveReflection = (m, answers, finish) => api({ action: 'reflect', course: m.course, key: m.key, answers, finish });
+
+  const changeAction = (m, change) => api(Object.assign({ action: 'reflect', course: m.course, key: m.key }, change));
+  const reviewDrafts = {}; // half-written reviews, so ticking an action or signing in again doesn't lose them
+  let showReview = params.get('action') || ''; // from the notifications page
+
+  function reflectionRowFor(m) {
+    const row = el('li', 'my-reflection');
+    if (showReview === m.course + '|' + m.key) { showReview = ''; setTimeout(() => row.scrollIntoView({ block: 'start' }), 50); }
+    const r = m.reflection;
+    if (r && r.done) {
+      row.appendChild(el('p', 'reflect-heading', 'My action plan'));
+      const error = el('p', 'review-error');
+      error.setAttribute('role', 'alert');
+      const saved = (result, note) => {
+        showMarks(result.marks);
+        marksBox.querySelector('h2').after(Object.assign(el('p', 'reflect-sent', note), { role: 'status' }));
+        marksBox.scrollIntoView({ block: 'start' });
+      };
+      questionsFor('student', r).forEach(q => {
+        const { what, when } = q, asked = q.replies[q.replies.length - 1].asked;
+        const id = [m.course, m.key, what, when, asked].join('|');
+        const draft = reviewDrafts[id] = reviewDrafts[id] || {};
+        row.appendChild(Reflection.answerForm(q, draft, async answer => {
+          const result = await changeAction(m, { answer: Object.assign({ what, when, asked }, answer) });
+          delete reviewDrafts[id];
+          saved(result, answer.rating <= 2 ? 'Saved. Your teacher will see that you are still unsure.' : 'Saved. Your teacher can see your answer.');
+        }));
+      });
+      dueActions(r).forEach(p => {
+        const id = [m.course, m.key, p.what, p.when].join('|');
+        const draft = reviewDrafts[id] = reviewDrafts[id] || {};
+        row.appendChild(Reflection.reviewForm(p, draft, async review => {
+          const result = await changeAction(m, { review: Object.assign({ what: p.what, when: p.when }, review) });
+          delete reviewDrafts[id];
+          saved(result, review.question.trim() ? 'Saved. Your question has been passed to your teacher.' : 'Saved. Your teacher can see your review.');
+        }));
+      });
+      row.appendChild(Reflection.planList(r.answers, async (p, tick) => {
+        const boxes = [...marksBox.querySelectorAll('.reflect-plan input')];
+        boxes.forEach(b => { b.disabled = true; });
+        try { showMarks((await changeAction(m, { tick: { what: p.what, when: p.when, done: tick.checked } })).marks); } catch (err) {
+          tick.checked = !tick.checked;
+          boxes.forEach(b => { b.disabled = false; });
+          error.textContent = err.message;
+        }
+      }));
+      row.appendChild(error);
+    } else row.appendChild(el('p', 'reflect-ask', r ? '📝 You have started your reflection on this test.' : '📝 Look back at this test with your marked paper, and plan what to do next.'));
+    const button = el('button', 'btn ' + (r && r.done ? 'btn-secondary' : 'btn-primary'), r ? (r.done ? 'See or change my reflection' : 'Carry on') : 'Start my reflection');
+    button.type = 'button';
+    button.setAttribute('aria-label', `${button.textContent}: ${m.task}`);
+    button.addEventListener('click', () => openSheet(m));
+    row.appendChild(button);
+    return row;
+  }
+
+  async function openSheet(m) {
+    let unit = '';
+    const about = info(m.course);
+    if (m.unit && about.data) { try { unit = ((await loadJSON(about.data)).units.find(u => u.id === m.unit) || {}).title || ''; } catch (err) { /* say "this topic" */ } }
+    let latest = null, note = '';
+    const done = () => {
+      closeSheet();
+      if (latest) showMarks(latest);
+      if (note) marksBox.querySelector('h2').after(Object.assign(el('p', 'reflect-sent', note), { role: 'status' }));
+      marksBox.scrollIntoView({ block: 'start' });
+    };
+    reflectBox.hidden = false;
+    mineBox.classList.add('reflecting');
+    sheet = Object.assign({ email: signedInAs }, Reflection.sheet(reflectBox, m, {
+      unit, save: async (answers, finish) => { 
+        const result = await saveReflection(m, answers, finish);
+        latest = result.marks;
+        if (finish) note = demo ? 'Saved. On the real site, a copy is emailed to you.' : result.emailed ? `Saved. A copy has been emailed to ${result.email}.` : 'Saved, but the copy could not be emailed. You can still read it here.';
+      }, finished: done, close: done
+    }));
+  }
+
+  function closeSheet() {
+    if (sheet) sheet.stop();
+    sheet = null;
+    reflectBox.innerHTML = '';
+    reflectBox.hidden = true;
+    mineBox.classList.remove('reflecting');
+  }
+  window.addEventListener('beforeunload', e => { if (sheet && sheet.dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  let signedInAs = '';
   function show(result, added) {
+    signedInAs = result.email;
+    if (sheet && sheet.email !== signedInAs) closeSheet(); // someone else signed in on this computer
     mineBox.hidden = false;
     if ('marks' in result) showMarks(result.marks);
     if ('streak' in result) showStreak(result.streak);

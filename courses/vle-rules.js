@@ -1202,12 +1202,334 @@ function markRow(row) {
 
 const newestFirst = (a, b) => (b.date || '').localeCompare(a.date || '') || a.task.localeCompare(b.task);
 
-/** What one student is sent: their own released marks, for the courses they are in, newest first. */
+/* ── Reflections after check tests ──
+ * Once a check test's marks are shown to students, each student who sat it fills in a reflection sheet:
+ * prediction against mark, how they prepared, confidence by sub-topic, why each mark was lost, an action
+ * plan with a re-test, and a note to the teacher. The teacher can describe the test (its sub-topics, its
+ * questions and ways to revise) in the markbook, which fills in sections 2 to 4.
+ *   CheckTests tab   one row per test: topics, questions and revision, one entry per line
+ *   Reflections tab  one row per student per test. answers holds the whole sheet (as JSON); the other
+ *                    columns are a summary for reading in the sheet. status is "started" or "done".
+ * Rows belong to a task by unit, source and name, as marks do.
+ */
+const REFLECTED_SOURCES = ['check test'];
+const REVISION_STARTED = ['the night before', '2 to 3 days before', 'a week or more before', 'I didn’t revise'];
+const REVISION_WAYS = ['re-read my notes', 'made flashcards or summary notes', 'did past paper or class questions', 'asked someone for help', 'revised with a friend'];
+const RAG_LEVELS = [
+  { id: 'R', label: 'Red', about: 'I couldn’t do it or I guessed.' },
+  { id: 'A', label: 'Amber', about: 'I could do some of it but wasn’t sure.' },
+  { id: 'G', label: 'Green', about: 'I was confident I could answer any question on it.' }
+];
+const LOST_CODES = [
+  { id: 'K', label: 'Knowledge', about: 'I didn’t know it, or couldn’t remember it.' },
+  { id: 'C', label: 'Slip or syntax error', about: 'I knew the method but slipped, e.g. a missing quote or bracket, or a misspelt name.' },
+  { id: 'V', label: 'Vague', about: 'Right idea, but too general: no key terms, no explanation, or not linked to the scenario.' },
+  { id: 'Q', label: 'Question', about: 'I didn’t read it properly: command word, number of marks, what was asked.' },
+  { id: 'O', label: 'Other', about: 'e.g. ran out of time, left it blank, didn’t check.' }
+];
+const PLAN_ROWS = 3, LOST_ROWS_MAX = 60, REVIEWS_MAX = 20, REPLIES_MAX = 10;
+
+const isReflected = row => REFLECTED_SOURCES.includes(norm(row.source));
+const cellText = value => String(value == null ? '' : value).trim();
+
+/**
+ * A test's description from its CheckTests row: topics "Name | marks | examples", questions
+ * "1a | topic" and revision (ways to prepare), one per line. Lines that can't be used are listed in errors.
+ */
+function checkTestSetup(row) {
+  const lines = value => cellText(value).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const errors = [], topics = [], questions = [];
+  lines(row && row.topics).slice(0, 20).forEach(line => {
+    const [name, marks, ...about] = line.split('|').map(p => p.trim());
+    if (!name || topics.some(t => norm(t.name) === norm(name))) { errors.push(`Sub-topics: "${line}" needs a name of its own.`); return; }
+    if (marks && markNumber(marks) === null) { errors.push(`Sub-topics: in "${line}", put the marks as a number after the first |.`); return; }
+    topics.push({ name: name.slice(0, 80), marks: marks ? markNumber(marks) : null, about: about.join(' | ').slice(0, 300) });
+  });
+  lines(row && row.questions).slice(0, LOST_ROWS_MAX).forEach(line => {
+    const [q, wanted] = line.split('|').map(p => p.trim());
+    if (!q || questions.some(x => norm(x.q) === norm(q))) { errors.push(`Questions: "${line}" needs a question number of its own.`); return; }
+    const topic = topics.find(t => norm(t.name) === norm(wanted));
+    if (wanted && !topic) { errors.push(`Questions: "${wanted}" in "${line}" isn't one of the sub-topics.`); return; }
+    questions.push({ q: q.slice(0, 20), topic: topic ? topic.name : '' });
+  });
+  const revision = lines(row && row.revision).slice(0, 20).map(l => l.slice(0, 120));
+  return { topics: topics, questions: questions, revision: revision.length ? revision : REVISION_WAYS, errors: errors };
+}
+
+/** The last CheckTests row for a task, or null. */
+function checkTestRow(course, key, rows) {
+  const mine = (rows || []).filter(r => norm(r.course) === norm(course) && taskKey(r) === key);
+  return mine.length ? mine[mine.length - 1] : null;
+}
+
+/** Checks a test's description from the markbook. Returns { ok, error?, row } to save in CheckTests. */
+function cleanCheckTest(task, setup) {
+  const row = { course: task.course, unit: task.unit, source: task.source, task: task.task };
+  ['topics', 'questions', 'revision'].forEach(c => { row[c] = String(setup && setup[c] != null ? setup[c] : '').trim().slice(0, 8000); });
+  const errors = checkTestSetup(row).errors;
+  return errors.length ? { ok: false, error: errors[0] } : { ok: true, row: row };
+}
+
+/** A student's reflection on each task in one course, by task key: { done, answers, time }. */
+function reflectionsFor(email, course, rows) {
+  const found = new Map();
+  (rows || []).forEach(r => {
+    if (norm(r.email) !== norm(email) || norm(r.course) !== norm(course)) return;
+    let answers;
+    try { answers = JSON.parse(cellText(r.answers)); } catch (err) { return; }
+    if (answers && typeof answers === 'object') found.set(taskKey(r), { done: norm(r.status) === 'done', answers: cleanReflection(answers), time: isoTime(r.time) });
+  });
+  return found;
+}
+
+/** A reflection with only the parts it should have, in the right shape and not too long. */
+function cleanReflection(a) {
+  a = a && typeof a === 'object' ? a : {};
+  const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max || 600) : '');
+  const list = value => (Array.isArray(value) ? value.filter(x => x && typeof x === 'object') : []);
+  const number = value => { const n = markNumber(value); return n === null ? '' : n; };
+  const pickId = (value, from) => (from.some(x => x.id === value) ? value : '');
+  const date = value => (/^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : '');
+  const retest = a.retest && typeof a.retest === 'object' ? a.retest : {};
+  return {
+    predicted: number(a.predicted), why: text(a.why),
+    started: REVISION_STARTED.includes(a.started) ? a.started : '',
+    did: (Array.isArray(a.did) ? a.did : []).map(d => text(d, 120)).filter(Boolean).slice(0, 20),
+    useful: text(a.useful), change: text(a.change),
+    topics: list(a.topics).slice(0, 20).map(t => ({ name: text(t.name, 80), before: pickId(t.before, RAG_LEVELS), now: pickId(t.now, RAG_LEVELS) })).filter(t => t.name),
+    furthest: text(a.furthest),
+    lost: list(a.lost).slice(0, LOST_ROWS_MAX).map(l => ({ q: text(l.q, 20), topic: text(l.topic, 80), marks: number(l.marks), code: pickId(l.code, LOST_CODES), fix: text(l.fix, 400) }))
+      .filter(l => l.marks || l.code || l.fix),
+    plan: list(a.plan).slice(0, PLAN_ROWS).map(p => ({ what: text(p.what, 300), resource: text(p.resource, 200), when: date(p.when), done: p.done === true })).filter(p => p.what || p.resource || p.when),
+    retest: { topic: text(retest.topic, 200), date: date(retest.date), mark: number(retest.mark), max: number(retest.max) },
+    resources: text(a.resources), fresh: text(a.fresh), help: text(a.help), chat: ['yes', 'no'].includes(a.chat) ? a.chat : '',
+    // What they wrote when an action's date came, with the action as it was then (reflectionRow adds these),
+    // and the teacher's replies to their question, each with what the student said next (reflectionReply).
+    reviews: list(a.reviews).slice(-REVIEWS_MAX).map(r => ({ what: text(r.what, 300), when: date(r.when), did: text(r.did), question: text(r.question), time: isoTime(r.time),
+      replies: list(r.replies).slice(-REPLIES_MAX).map(p => ({ note: text(p.note), asked: isoTime(p.asked), text: text(p.text), rating: CONFIDENCE_LEVELS.some(l => l.rating === p.rating) ? p.rating : null, done: isoTime(p.done) })).filter(p => p.note) })).filter(r => r.what && r.did)
+  };
+}
+
+/**
+ * The part of a reflection its teacher is sent: only the action plan and re-test (section 5) and what the
+ * student wrote for them (section 6), once it is finished. Students are told the rest is private.
+ */
+function teacherReflection(found) {
+  if (!found) return null;
+  if (!found.done) return { done: false, time: found.time };
+  const a = found.answers;
+  return { done: true, time: found.time, answers: { plan: a.plan, retest: a.retest, resources: a.resources, fresh: a.fresh, help: a.help, chat: a.chat, reviews: a.reviews } };
+}
+
+/**
+ * Who a further question is waiting for, as with confidence reviews: 'teacher' for a reply, 'student' to say
+ * what helped and how confident they are now, or 'settled'. A student who is still unsure goes back to the
+ * teacher. '' when they had no question.
+ */
+function questionState(review) {
+  if (!review.question) return '';
+  const last = review.replies[review.replies.length - 1];
+  if (!last) return 'teacher';
+  if (!last.done) return 'student';
+  return last.rating <= 2 ? 'teacher' : 'settled';
+}
+
+/** The reviews in a finished reflection whose question is waiting for that person. */
+function questionsFor(who, reflection) {
+  return reflection && reflection.done ? reflection.answers.reviews.filter(r => questionState(r) === who) : [];
+}
+
+/** The questions column of the Reflections tab. */
+function questionsCell(answers) {
+  return answers.reviews.filter(r => r.question).map(r => `${r.what}: ${r.question}${!r.replies.length ? '' : questionState(r) === 'teacher' ? ' (still unsure)' : ' (replied)'}`).join('\n');
+}
+
+/** Questions that came to the teacher after a moment in time (ms) and are waiting for a reply, oldest first, for the daily email. */
+function reflectionQuestions(rows, since) {
+  const list = [];
+  (rows || []).forEach(r => {
+    const found = reflectionsFor(r.email, r.course, [r]).get(taskKey(r));
+    if (found) questionsFor('teacher', found).forEach(x => {
+      const last = x.replies[x.replies.length - 1]; // they are still unsure after this reply
+      const time = last ? last.done : x.time;
+      if (toTime(time) > since) list.push({ email: norm(r.email), course: norm(r.course), task: cellText(r.task), what: x.what, did: x.did, question: x.question, still: last ? last.text : '', time: time });
+    });
+  });
+  return list.sort((a, b) => a.time.localeCompare(b.time));
+}
+
+/** The copy of a finished reflection emailed to the student: { subject, text, html }. m is their mark, from myMarks. */
+function reflectionEmail(m, courseTitle, link) {
+  const a = m.reflection.answers;
+  const day = d => (d ? d.split('-').reverse().join('/') : '');
+  const rag = id => (RAG_LEVELS.find(l => l.id === id) || { label: '–' }).label;
+  const totals = lostTotals(a);
+  const parts = [];
+  // Each part is a heading and [question, answer] pairs; an answer left empty is left out.
+  const part = (title, rows) => { const kept = rows.filter(r => String(r[1])); if (kept.length) parts.push({ title: title, rows: kept }); };
+  part('1. Prediction and mark', [['I predicted', `${a.predicted} / ${m.max}`], ['My mark', `${m.mark} / ${m.max}`], ['Why my prediction was or was not accurate', a.why]]);
+  part('2. How I prepared', [['I started revising', a.started], ['What I did', a.did.join(', ')], ['The most useful thing I did was', a.useful], ['Next time I will change', a.change]]);
+  part('3. Confidence by sub-topic', a.topics.map(t => [t.name, `${rag(t.before)} before the test, ${rag(t.now)} now`]).concat([['The rating furthest from how I did', a.furthest]]));
+  part('4. Why I lost each mark', a.lost.map(l => [`Question ${l.q || '?'}`, [l.topic, l.marks !== '' ? `lost ${l.marks}` : '', (LOST_CODES.find(c => c.id === l.code) || {}).label, l.fix].filter(Boolean).join(' · ')])
+    .concat([['Marks lost by cause', LOST_CODES.filter(c => totals.codes[c.id]).map(c => `${c.label} ${totals.codes[c.id]}`).join(', ')]]));
+  const goal = a.retest.mark !== '' ? `aiming for ${a.retest.mark}${a.retest.max !== '' ? ' / ' + a.retest.max : ''}` : '';
+  part('5. My action plan and re-test', a.plan.map((p, i) => [`Action ${i + 1}`, [p.what, p.resource, day(p.when), p.done ? 'done' : ''].filter(Boolean).join(' · ')])
+    .concat([['Re-test', [a.retest.topic, day(a.retest.date), goal].filter(Boolean).join(' · ')], ['Resources for the re-test', a.resources], ['To keep it fresh I will', a.fresh]]).concat(a.reviews.map(r => [`My review of "${r.what}"`, [r.did, r.question && `My question: ${r.question}`].concat(r.replies.flatMap(p => [`My teacher's reply: ${p.note}`, p.text])).filter(Boolean).join('\n')])));
+  part('6. For my teacher', [['What would help me most', a.help], ['I would like a quick chat', a.chat === 'yes' ? 'Yes' : a.chat === 'no' ? 'No' : '']]);
+  const intro = `Here is a copy of your reflection on ${m.task}${courseTitle ? ` (${courseTitle})` : ''}. Your teacher sees only sections 5 and 6 on the site.`;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return {
+    subject: `Your reflection: ${m.task}`,
+    text: [intro, ''].concat(parts.map(p => [p.title].concat(p.rows.map(r => `${r[0]}: ${r[1]}`)).join('\n') + '\n'), [`Tick off your actions on My courses: ${link}`]).join('\n'),
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:640px"><p>${esc(intro)}</p>` +
+      parts.map(p => `<h3 style="font-size:16px;margin:20px 0 6px">${esc(p.title)}</h3>` + p.rows.map(r => `<p style="margin:6px 0"><b>${esc(r[0])}:</b> ${esc(r[1]).replace(/\n/g, '<br>')}</p>`).join('')).join('') +
+      `<p style="margin-top:20px"><a href="${esc(link)}">Tick off your actions on My courses</a></p></div>`
+  };
+}
+
+/** Marks lost by cause and by sub-topic: { total, codes: { K: 3 }, topics: { SQL: 2 } }. */
+function lostTotals(answers) {
+  const totals = { total: 0, codes: {}, topics: {} };
+  answers.lost.forEach(l => {
+    const n = Number(l.marks) || 0;
+    totals.total += n;
+    if (l.code) totals.codes[l.code] = (totals.codes[l.code] || 0) + n;
+    if (l.topic) totals.topics[l.topic] = (totals.topics[l.topic] || 0) + n;
+  });
+  return totals;
+}
+
+/** The review of an action, or undefined. Changing an action or its date makes it a new one, to review on its new date. */
+function actionReview(answers, action) {
+  return answers.reviews.find(r => r.what === action.what && r.when === action.when);
+}
+
+/** The actions in a finished reflection whose date has come and that haven't been reviewed. today is 'YYYY-MM-DD', and is the date in the UK if left out. */
+function dueActions(reflection, today) {
+  if (!reflection || !reflection.done) return [];
+  const day = today || streakDay(new Date(), 0);
+  return reflection.answers.plan.filter(p => p.what && p.when && p.when <= day && !actionReview(reflection.answers, p));
+}
+
+/** The first thing missing from a reflection that a student says is finished, or ''. setup and max are the test's. */
+function reflectionMissing(a, setup, max) {
+  if (a.predicted === '') return 'Section 1: put in the mark you predicted.';
+  if (a.predicted > max) return `Section 1: the test was out of ${max}.`;
+  if (!a.started) return 'Section 2: choose when you started revising.';
+  const unrated = setup.topics.find(t => { const r = a.topics.find(x => norm(x.name) === norm(t.name)); return !r || !r.before || !r.now; });
+  if (unrated) return `Section 3: rate ${unrated.name} before the test and now.`;
+  const uncoded = a.lost.find(l => l.marks && !l.code);
+  if (uncoded) return `Section 4: choose why you lost marks${uncoded.q ? ' in question ' + uncoded.q : ''}.`;
+  if (!a.plan.some(p => p.what)) return 'Section 5: write at least one thing you will do.';
+  const vague = a.plan.find(p => p.what.length < 10);
+  if (vague) return 'Section 5: say exactly what you will do in each action.';
+  if (a.plan.some(p => !p.when)) return 'Section 5: choose a date for each action.';
+  return '';
+}
+
+/**
+ * Checks what a student saves. request: { key, answers, finish }; marks is what myMarks gave this
+ * student, so they can only reflect on a test they can see their own mark for. Work in progress can be
+ * saved with parts missing; once finished it has to stay complete. Returns { ok, error?, row }.
+ *
+ * Afterwards, instead of answers, request can have
+ *   tick:   { what, when, done }                    the student ticks an action off, or unticks it
+ *   review: { what, when, did, question, done }     what they did, once the action's date has come
+ * which change only that part of what is saved. today is for the tests.
+ */
+function reflectionRow(email, course, request, marks, today) {
+  const mark = (marks || []).find(m => m.course === norm(course) && m.key && m.key === String(request.key));
+  if (!mark) return { ok: false, error: "Your teacher isn't showing this check test any more. Reload the page." };
+  const saved = mark.reflection;
+  const change = request.review || request.tick || request.answer;
+  const done = Boolean(request.finish || (saved && saved.done));
+  // Reviews are kept from what is saved, so a page left open can't lose one.
+  const answers = change ? cleanReflection(saved && saved.answers) : cleanReflection(Object.assign({}, request.answers, { reviews: saved ? saved.answers.reviews : [] }));
+  if (request.answer) {
+    // What helped after the teacher's reply, and a new rating. The action itself may have changed since.
+    const review = saved && saved.done && actionReview(answers, change);
+    const reply = review && questionState(review) === 'student' && review.replies[review.replies.length - 1];
+    if (!reply || reply.asked !== change.asked) return { ok: false, error: 'You have already answered this, or your teacher has replied again. Reload the page.' };
+    const words = cellText(change.text);
+    if (words.length < REVIEW_MIN) return { ok: false, error: 'Write a sentence about what helped.' };
+    if (!CONFIDENCE_LEVELS.some(l => l.rating === change.rating)) return { ok: false, error: 'Choose how confident you feel now.' };
+    Object.assign(reply, { text: words.slice(0, 600), rating: change.rating, done: new Date().toISOString() });
+  } else if (change) {
+    const action = saved && saved.done && answers.plan.find(p => p.what === change.what && p.when === change.when);
+    if (!action) return { ok: false, error: 'That action has changed since you opened this page. Reload the page.' };
+    if (request.review) {
+      if (!dueActions(saved, today).some(p => p.what === action.what && p.when === action.when)) return { ok: false, error: 'You have already reviewed this action, or its date has not come yet. Reload the page.' };
+      const did = cellText(change.did), question = cellText(change.question);
+      if (did.length < REVIEW_MIN) return { ok: false, error: 'Write a sentence about what you have done.' };
+      answers.reviews = answers.reviews.concat({ what: action.what, when: action.when, did: did.slice(0, 600), question: question.slice(0, 600), time: new Date().toISOString(), replies: [] }).slice(-REVIEWS_MAX);
+    }
+    action.done = change.done === true;
+  }
+  const missing = done && !change ? reflectionMissing(answers, mark.setup, mark.max) : '';
+  if (missing) return { ok: false, error: missing };
+  const json = JSON.stringify(answers);
+  if (json.length > 45000) return { ok: false, error: 'That is too much to save. Shorten some of your answers.' };
+  return { ok: true, row: {
+    email: norm(email), course: mark.course, unit: mark.unit, source: mark.source, task: mark.task, status: done ? 'done' : 'started',
+    action_plan: answers.plan.map(p => `${p.done ? '✓ ' : ''}${[p.what, p.resource, p.when].filter(Boolean).join(' · ')}`).join('\n'),
+    for_teacher: answers.help, chat: answers.chat, questions: questionsCell(answers), answers: json
+  } };
+}
+
+/**
+ * A teacher's reply to a further question: request is { email, key, what, when, note }. rows is the
+ * Reflections tab. Returns { ok, error?, index, row }: the place of the student's row and its new contents.
+ * Its time stays as it was, because that is when the student wrote it.
+ */
+function reflectionReply(course, request, rows) {
+  const index = (rows || []).map((r, i) => (norm(r.email) === norm(request.email) && norm(r.course) === norm(course) && taskKey(r) === String(request.key) ? i : -1)).filter(i => i >= 0).pop();
+  const found = index === undefined ? null : reflectionsFor(request.email, course, [rows[index]]).get(String(request.key));
+  const review = questionsFor('teacher', found).find(r => r.what === request.what && r.when === request.when);
+  if (!review) return { ok: false, error: 'This question already has a reply, or the student has changed it. Reload the page.' };
+  const note = cellText(request.note);
+  if (!note) return { ok: false, error: 'Write a reply, or say what you did together.' };
+  if (note.length > 600) return { ok: false, error: 'Keep the reply to 600 characters or fewer.' };
+  review.replies = review.replies.concat({ note: note, asked: new Date().toISOString(), text: '', rating: null, done: '' }).slice(-REPLIES_MAX);
+  const json = JSON.stringify(found.answers);
+  if (json.length > 45000) return { ok: false, error: 'This reflection is too long to add a reply to. Speak to the student instead.' };
+  return { ok: true, index: index, row: Object.assign({}, rows[index], { questions: questionsCell(found.answers), answers: json }) };
+}
+
+/** How many check tests a student has still to reflect on, actions to review and replies to answer. marks is what myMarks gave. */
+function reflectionsToDo(marks) {
+  return (marks || []).filter(m => m.key).reduce((n, m) => n + (m.reflection && m.reflection.done ? dueActions(m.reflection).length + questionsFor('student', m.reflection).length : 1), 0);
+}
+
+/** The same as notifications: replies to answer, actions to review and check tests to reflect on, then those done in the last 30 days. */
+function reflectionNotices(marks) {
+  const keep = Date.now() - 30 * 86400000;
+  const actions = (marks || []).filter(m => m.key && m.reflection && m.reflection.done).reduce((all, m) => {
+    const about = { kind: 'action', course: m.course, unit: m.unit, key: m.key, task: m.task };
+    const replies = m.reflection.answers.reviews.flatMap(r => r.replies.map(p => Object.assign({}, about, { kind: 'reply', what: r.what, question: r.question, note: p.note, date: p.asked, open: !p.done, text: p.text, rating: p.rating, done: p.done })));
+    return all.concat(replies, dueActions(m.reflection).map(p => Object.assign({}, about, { what: p.what, date: p.when, open: true, done: '' })),
+      m.reflection.answers.reviews.map(r => Object.assign({}, about, { what: r.what, date: r.when, open: false, did: r.did, question: r.question, done: r.time })));
+  }, []);
+  return actions.concat((marks || []).filter(m => m.key).map(m => {
+    const r = m.reflection, done = Boolean(r && r.done);
+    return { kind: 'reflection', course: m.course, unit: m.unit, key: m.key, task: m.task, date: m.date, open: !done, started: Boolean(r && !done),
+      plan: done ? r.answers.plan.map(p => p.what) : [], done: done ? r.time : '' };
+  })).filter(n => n.open || new Date(n.done).getTime() > keep);
+}
+
+/** What one student is sent: their own released marks, for the courses they are in, newest first. Check tests come with a key and the student's reflection. */
 function myMarks(email, data) {
   const mine = new Set(data.access.filter(r => norm(r.email) === norm(email)).map(r => norm(r.course)));
   return (data.marks || []).filter(r => norm(r.email) === norm(email) && isReleased(r) && mine.has(norm(r.course)))
     .map(markRow).filter(Boolean)
-    .map(m => ({ course: m.course, unit: m.unit, source: m.source, task: m.task, mark: m.mark, max: m.max, percent: m.percent, date: m.date }))
+    .map(m => {
+      const mark = { course: m.course, unit: m.unit, source: m.source, task: m.task, mark: m.mark, max: m.max, percent: m.percent, date: m.date };
+      if (isReflected(m)) {
+        mark.key = taskKey(m);
+        mark.reflection = reflectionsFor(email, m.course, data.reflections).get(mark.key) || null;
+        mark.setup = checkTestSetup(checkTestRow(m.course, mark.key, data.checkTests));
+      }
+      return mark;
+    })
     .sort(newestFirst);
 }
 
@@ -1232,6 +1554,17 @@ function marksView(course, data) {
     const task = tasks.get(key);
     task.marks[norm(row.email)] = m.mark;
     if (!m.released) task.released = false;
+  });
+  // What each student wrote about a check test. Only those with a mark for it are asked.
+  tasks.forEach(task => {
+    if (!isReflected(task)) return;
+    const about = checkTestRow(id, task.key, data.checkTests) || {};
+    task.setup = { topics: cellText(about.topics), questions: cellText(about.questions), revision: cellText(about.revision) };
+    task.reflections = {};
+    Object.keys(task.marks).forEach(email => {
+      const found = reflectionsFor(email, id, data.reflections).get(task.key);
+      if (found) task.reflections[email] = teacherReflection(found);
+    });
   });
   const units = [];
   const steps = linkableSteps(data.lessons.filter(r => norm(r.course) === id)).map(s => ({ unit: s.unit, step: s.step, name: s.focus || s.title }));
@@ -1303,7 +1636,7 @@ function saveMarks(course, request, data) {
   const over = all.find(r => markNumber(r.mark) > max);
   if (over) return fail(`${over.email} has ${over.mark}, which is more than ${max}.`);
 
-  return { ok: true, key: key, update: update.reverse(), append: append, remove: remove.sort((a, b) => a - b) };
+  return { ok: true, key: key, task: row, update: update.reverse(), append: append, remove: remove.sort((a, b) => a - b) };
 }
 
 /** The places in marks of every row of one task, for deleting it. */
@@ -1552,13 +1885,14 @@ function adminView(data) {
   // Group Progress and Activity by student once, instead of once per student per unit.
   const mine = new Map();
   const own = email => {
-    if (!mine.has(email)) mine.set(email, { progress: [], activity: [], marks: [], scores: [] });
+    if (!mine.has(email)) mine.set(email, { progress: [], activity: [], marks: [], scores: [], reflections: [] });
     return mine.get(email);
   };
   data.progress.forEach(r => own(norm(r.email)).progress.push(r));
   (data.activity || []).forEach(r => own(norm(r.email)).activity.push(r));
   (data.marks || []).forEach(r => own(norm(r.email)).marks.push(r));
   (data.scores || []).forEach(r => own(norm(r.email)).scores.push(r));
+  (data.reflections || []).forEach(r => own(norm(r.email)).reflections.push(r));
 
   return courses.map(course => {
     const lessons = data.lessons.filter(r => norm(r.course) === course);
@@ -1583,7 +1917,7 @@ function adminView(data) {
 
     const list = Array.from(students.values()).map(student => {
       // Only this student's rows, so courseView doesn't search the whole sheet for each student.
-      const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [] };
+      const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [], reflections: [] };
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
       const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, quizzes: quizzes, progress: progress, activity: activity });
@@ -1630,6 +1964,7 @@ function adminView(data) {
       progress.forEach(r => { last = Math.max(last, toTime(r.completed)); });
       activity.forEach(r => { last = Math.max(last, toTime(r.time)); });
 
+      const reflections = reflectionsFor(student.email, course, rows.reflections);
       return {
         email: student.email,
         groups: student.groups,
@@ -1641,7 +1976,8 @@ function adminView(data) {
         rated: rated,
         lowConfidence: low, // steps rated 1 or 2
         reviewsOpen: reviewsOpen, // reviews asked for and not yet done
-        marks: rows.marks.filter(r => norm(r.course) === course).map(markRow).filter(Boolean).sort(newestFirst), // the markbook, released or not
+        marks: rows.marks.filter(r => norm(r.course) === course).map(markRow).filter(Boolean).sort(newestFirst) // the markbook, released or not
+          .map(m => (isReflected(m) ? Object.assign(m, { reflection: teacherReflection(reflections.get(taskKey(m))) }) : m)),
         // Practice pages opened from this course's lessons, or on their own (no course).
         practice: practiceSummary(rows.scores.filter(r => norm(r.course) === course || !norm(r.course))),
         lastActive: last ? new Date(last).toISOString() : ''
@@ -1705,4 +2041,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

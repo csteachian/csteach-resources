@@ -129,6 +129,12 @@
 .support-groups { margin: 0 0 1rem; border: 1px solid rgba(var(--bad-rgb),0.4); border-radius: 12px; background: rgba(var(--bad-rgb),0.06); }
 .support-groups summary { cursor: pointer; padding: 0.7rem 1rem; font-size: 0.85rem; color: var(--heading); }
 .support-groups summary:focus-visible { outline: 3px solid var(--purple-light); outline-offset: 2px; }
+#questionBox { border-color: rgba(var(--info-rgb),0.5); background: rgba(var(--info-rgb),0.06); }
+#questionList { padding: 0 1rem 0.8rem; display: grid; gap: 0.7rem; }
+.question-row { padding-top: 0.6rem; border-top: 1px solid var(--purple-border); font-size: 0.82rem; overflow-wrap: anywhere; }
+.question-row.addressed { opacity: 0.75; }
+.reflect-reply { margin-top: 0.5rem; }
+.reflect-reply .btn { padding: 0.35rem 0.9rem; font-size: 0.78rem; }
 #supportList { padding: 0 1rem 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; }
 .support-row { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: baseline; padding-top: 0.6rem; border-top: 1px solid var(--purple-border); }
 .support-step { font-size: 0.82rem; font-weight: 600; color: var(--heading); min-width: 260px; }
@@ -208,3 +214,18 @@
   .m-editor .b-savebar .btn { padding: 0.45rem 0.7rem; font-size: 0.75rem; }
   .m-editor #saveState:not(:empty) { flex: 1 0 100%; }
 }
+
+/* Reflections after a check test */
+.m-tasks .m-read { display: block; margin-top: 4px; font-size: 0.75rem; font-weight: 400; }
+.detail-list .reflect-plan li { background: none; border: 0; border-radius: 0; padding: 0.1rem 0; }
+.detail-list .reflect-summary b { display: inline; margin: 0; }
+.m-reflections-bar { padding-top: 0; border-top: 0; }
+.m-reflections-bar .b-hint { padding-bottom: 0.5rem; }
+.m-reflections { list-style: none; margin-top: 1rem; }
+.m-reflections > li { padding: 0.8rem 0; border-top: 1px solid var(--purple-border); }
+.m-target-who { font-size: 0.88rem; font-weight: 500; margin-bottom: 0.3rem; overflow-wrap: anywhere; }
+.m-target-who .groups { margin-left: 8px; font-size: 0.75rem; color: var(--muted); }
+.m-setup { margin: 0 0 1.1rem; }
+.m-setup summary { cursor: pointer; font-size: 0.85rem; color: var(--heading); }
+.m-setup .m-field { margin-top: 0.7rem; }
+.m-setup textarea { resize: vertical; line-height: 1.5; }
