@@ -157,6 +157,7 @@
       loadingBox.hidden = true;
       bookBox.hidden = false;
       view = result;
+      showing.clear();
       closeReflections();
       closeEditor();
       note('');
@@ -185,6 +186,34 @@
     return d && !isNaN(d) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : date || '';
   };
 
+  // Showing or hiding a task takes the sheet a few seconds, so its row says what is happening:
+  // { state: 'saving' | 'saved' | 'failed', released } by task key. Changes are sent one at a time, so
+  // pressing several buttons in a row works and an older answer never lands on top of a newer one.
+  const showing = new Map();
+  let showQueue = Promise.resolve();
+
+  function setShown(t) {
+    const course = view.course, released = !t.released;
+    showing.forEach((s, key) => { if (s.state !== 'saving') showing.delete(key); });
+    showing.set(t.key, { state: 'saving', released });
+    note('');
+    drawTasks();
+    showQueue = showQueue.then(async () => {
+      let result = null, problem = '';
+      try {
+        result = await api({ action: 'marks-save', course, key: t.key, task: Object.assign({}, t, { released, marks: undefined }), marks: [] });
+      } catch (err) { problem = err.message; }
+      if (view.course !== course) return; // they have opened another course since
+      if (result) view = result;
+      showing.set(t.key, { state: result ? 'saved' : 'failed', released });
+      drawTasks();
+      if (result) note(released ? `Saved. Students can now see their mark for ${t.task}.` : `Saved. ${t.task} is hidden from students.`);
+      else note(`Couldn’t ${released ? 'show' : 'hide'} ${t.task}. ${/failed to fetch|networkerror|load failed|json/i.test(problem) ? 'The course sheet didn’t answer, so it may not have saved. Check your connection and try again.' : problem}`, true);
+      const button = [...$('tasks').querySelectorAll('.m-toggle')].find(b => b.dataset.key === t.key);
+      if (button && document.activeElement === document.body) button.focus({ preventScroll: true }); // redrawing lost their place
+    });
+  }
+
   function drawTasks() {
     const table = $('tasks');
     table.innerHTML = '';
@@ -202,6 +231,9 @@
       const row = body.insertRow();
       const name = el('button', 'm-open', t.task);
       name.type = 'button';
+      const change = showing.get(t.key) || {};
+      const saving = change.state === 'saving';
+      name.disabled = saving; // the editor would open with the old setting
       name.addEventListener('click', () => openTask(t));
       const first = row.insertCell();
       first.appendChild(name);
@@ -227,18 +259,21 @@
       average.textContent = Math.round(100 * marks.reduce((n, m) => n + m, 0) / marks.length / t.max) + '%';
       const seen = row.insertCell();
       seen.className = t.released ? 'm-shown' : 'm-hidden';
-      seen.textContent = t.released ? 'Yes' : 'No';
-      const toggle = el('button', 'btn btn-secondary', t.released ? 'Hide from students' : 'Show to students');
+      if (saving) {
+        const busy = el('span', 'm-saving');
+        busy.append(el('span', 'spinner small'), 'Saving…');
+        seen.appendChild(busy);
+      } else {
+        seen.textContent = t.released ? 'Yes' : 'No';
+        if (change.state === 'saved') seen.appendChild(el('span', 'm-result', '✓ Saved'));
+        if (change.state === 'failed') seen.appendChild(el('span', 'm-result bad', 'Try again'));
+      }
+      const toggle = el('button', 'btn btn-secondary m-toggle', saving ? (change.released ? 'Showing…' : 'Hiding…') : t.released ? 'Hide from students' : 'Show to students');
       toggle.type = 'button';
       toggle.setAttribute('aria-label', `${toggle.textContent}: ${t.task}`);
-      toggle.addEventListener('click', async () => {
-        toggle.disabled = true;
-        try {
-          view = await api({ action: 'marks-save', course: view.course, key: t.key, task: Object.assign({}, t, { released: !t.released, marks: undefined }), marks: [] });
-          drawTasks();
-          note(t.released ? `${t.task} is hidden from students.` : `Students can now see their mark for ${t.task}.`);
-        } catch (err) { toggle.disabled = false; note(err.message, true); }
-      });
+      toggle.dataset.key = t.key;
+      toggle.disabled = saving;
+      toggle.addEventListener('click', () => setShown(t));
       row.insertCell().appendChild(toggle);
     });
   }
@@ -379,7 +414,7 @@
   const allDetails = () => JSON.stringify([details(), setupValue()]);
   const dirty = () => Boolean(open) && (changedEntries().length > 0 || allDetails() !== detailsBefore);
   const mayLeave = () => !dirty() || window.confirm('You have marks that are not saved. Leave them?');
-  window.addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (dirty() || [...showing.values()].some(s => s.state === 'saving')) { e.preventDefault(); e.returnValue = ''; } });
 
   /** What is wrong with a typed mark, or ''. */
   function problem(e) {
