@@ -1520,9 +1520,9 @@ function reflectionNotices(marks) {
 function myMarks(email, data) {
   const mine = new Set(data.access.filter(r => norm(r.email) === norm(email)).map(r => norm(r.course)));
   return (data.marks || []).filter(r => norm(r.email) === norm(email) && isReleased(r) && mine.has(norm(r.course)))
-    .map(markRow).filter(Boolean)
-    .map(m => {
-      const mark = { course: m.course, unit: m.unit, source: m.source, task: m.task, mark: m.mark, max: m.max, percent: m.percent, date: m.date };
+    .map(r => ({ m: markRow(r), hidden: norm(r.hidden) === 'yes' })).filter(x => x.m)
+    .map(({ m, hidden }) => {
+      const mark = { id: taskKey(m), course: m.course, unit: m.unit, source: m.source, task: m.task, mark: m.mark, max: m.max, percent: m.percent, date: m.date, hidden: hidden };
       if (isReflected(m)) {
         mark.key = taskKey(m);
         mark.reflection = reflectionsFor(email, m.course, data.reflections).get(mark.key) || null;
@@ -1531,6 +1531,25 @@ function myMarks(email, data) {
       return mark;
     })
     .sort(newestFirst);
+}
+
+/**
+ * Whether a student has nothing left to do for a mark, so can hide it on My courses. For a check test, that is
+ * once they have finished the reflection, ticked every action, reviewed those whose date has come and answered
+ * their teacher. A hidden mark is shown again if any of that changes. m is from myMarks.
+ */
+function markFinished(m, today) {
+  if (!m.key) return true;
+  const r = m.reflection;
+  return Boolean(r && r.done) && r.answers.plan.every(p => p.done) && !dueActions(r, today).length && !questionsFor('student', r).length;
+}
+
+/** Checks a student's request to hide one of their marks or show it again: { id, hidden }. marks is what myMarks gave. */
+function hideMark(course, request, marks) {
+  const mark = (marks || []).find(m => m.course === norm(course) && m.id === String(request.id));
+  if (!mark) return { ok: false, error: "Your teacher isn't showing this mark any more. Reload the page." };
+  if (request.hidden === true && !markFinished(mark)) return { ok: false, error: 'Finish your reflection and action plan first, then you can hide this.' };
+  return { ok: true, hidden: request.hidden === true ? 'yes' : '' };
 }
 
 /** The markbook page for one course: its students, units, steps and tasks. */
@@ -1628,7 +1647,8 @@ function saveMarks(course, request, data) {
     seen.add(email);
     const mark = changed.has(email) ? changed.get(email) : x.r.mark;
     if (mark === null) remove.push(x.i);
-    else update.push({ index: x.i, row: Object.assign({ email: email, mark: mark }, row) });
+    // A student who hid this mark sees it again if it changes.
+    else update.push({ index: x.i, row: Object.assign({ email: email, mark: mark }, row, markNumber(mark) !== markNumber(x.r.mark) ? { hidden: '' } : {}) });
   });
   changed.forEach((mark, email) => { if (!seen.has(email) && mark !== null) append.push(Object.assign({ email: email, mark: mark }, row)); });
   const all = update.map(u => u.row).concat(append);
@@ -2041,4 +2061,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

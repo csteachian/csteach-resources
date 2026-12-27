@@ -32,7 +32,7 @@
  *   Scores    email | course | unit | step | item | resource | score | max | percent | detail | time
  *             written by the script: one row for each finished attempt at a practice page
  *             (two's complement, floating point, pseudocode → Python) opened from the lessons page, or a quiz
- *   Marks     email | course | unit | step | source | task | mark | max | date | released
+ *   Marks     email | course | unit | step | source | task | mark | max | date | released | hidden
  *             marks from outside the lessons (Achieve, check tests, prelims…), one row per student per
  *             task, written by courses/admin/marks.html. Students see their own once released is "yes".
  *   Reflections email | course | unit | source | task | status | action_plan | for_teacher | chat | questions | time | answers
@@ -68,7 +68,7 @@ const SHEETS = {
   Streaks:  ['email', 'streak', 'best', 'last_day', 'state', 'challenge', 'updated'],
   Courses:  ['course', 'title', 'emoji'],
   Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time'],
-  Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released'],
+  Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released', 'hidden'],
   Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'action_plan', 'for_teacher', 'chat', 'questions', 'time', 'answers'],
   CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision']
 };
@@ -366,6 +366,7 @@ function doGet(e) {
  *   { action: 'notifications', token }   the student's review requests and check tests to reflect on, on every course
  *   { action: 'reflect', token, course, key, answers, finish }   a student's reflection on a check test,
  *                                                            or with tick, review or answer instead of answers, one of its actions
+ *   { action: 'hide-mark', token, course, id, hidden }   a student hides one of their marks on My courses, or shows it again
  *   { action: 'reflect-reply', token, course, email, key, what, when, note, from }   admins: replies to a student's
  *                                                            further question; from 'marks' gets marks-load's answer
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
@@ -472,6 +473,14 @@ function doPost(e) {
       const data = withStudent(saved.shared, studentData(email, saved.shared, false));
       const emailed = request.finish ? emailReflection(email, course, saved.marks.find(m => m.course === course && m.key === String(request.key)), saved.shared) : undefined;
       return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks), marks: saved.marks, emailed: emailed });
+    }
+
+    // A student hides a mark they have finished with, or shows it again.
+    if (request.action === 'hide-mark') {
+      const saved = saveHidden(email, course, request);
+      if (!saved.ok) return json({ ok: false, error: saved.error });
+      const data = withStudent(saved.shared, studentData(email, saved.shared, false));
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks), marks: saved.marks });
     }
 
     if (request.action === 'streak-answer') {
@@ -679,13 +688,41 @@ function saveReflection(email, course, request) {
     putRow('Reflections', index, row);
     SpreadsheetApp.flush();
     mine.reflections = mine.reflections.filter(r => !same(r)).concat(pick(row, SHEETS.Reflections));
-    const entries = {};
-    addBig(entries, markCopyKey(gen, email), mine);
-    putAll(entries, STUDENT_SECONDS);
-    return { ok: true, shared: shared, marks: marksOf(email, shared, mine) };
+    return keepMarkRows(email, shared, gen, mine);
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Writes hidden in a student's row in Marks (every copy of it), and returns their marks with it in. */
+function saveHidden(email, course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const shared = sharedData();
+    const gen = generation('marks');
+    const mine = studentMarkRows(email, shared, true);
+    const made = hideMark(course, request, marksOf(email, shared, mine));
+    if (!made.ok) return made;
+    const same = r => norm(r.email) === email && norm(r.course) === course && taskKey(r) === String(request.id);
+    addMissingColumns('Marks');
+    const sheet = SpreadsheetApp.getActive().getSheetByName('Marks');
+    const at = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase()).indexOf('hidden') + 1;
+    readMarks().forEach((r, i) => { if (same(r)) sheet.getRange(i + 2, at).setValue(made.hidden); });
+    SpreadsheetApp.flush();
+    mine.marks = mine.marks.map(r => (same(r) ? Object.assign({}, r, { hidden: made.hidden }) : r));
+    return keepMarkRows(email, shared, gen, mine);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Keeps a student's changed rows as their saved copy. Only call this holding the lock. */
+function keepMarkRows(email, shared, gen, mine) {
+  const entries = {};
+  addBig(entries, markCopyKey(gen, email), mine);
+  putAll(entries, STUDENT_SECONDS);
+  return { ok: true, shared: shared, marks: marksOf(email, shared, mine) };
 }
 
 /** Adds a teacher's reply to a student's row in Reflections. */

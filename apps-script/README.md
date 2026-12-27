@@ -31,7 +31,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
-| **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
+| **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released`, `hidden` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 | **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
 | **CheckTests** | `course`, `unit`, `source`, `task`, `topics`, `questions`, `revision` | What was in each check test, filled in from the markbook. Made automatically. |
 
@@ -227,7 +227,13 @@ outside the lessons, such as Achieve homework, check tests and prelims.
 - **On the dashboard:** click a student to see their marks (shown or not) and practice page scores
   beside their progress and confidence in each unit. *Download CSV* has a column for each task.
 
-You can edit the **Marks** tab by hand too; `released` is *yes* or *no*. The script leaves alone any row whose
+- **Hiding finished marks:** a student can press *Hide* under a mark on *My courses*. For a check test it appears once
+  they have finished the reflection, ticked every action, and answered any review or reply. Hidden marks move to a
+  *Hidden marks* list at the bottom of the course, where they can still be read and shown again. This only changes the
+  student's own page: you see every mark as before. A hidden mark comes back by itself if you change it or reply to a
+  question, or when an action's review date arrives.
+
+You can edit the **Marks** tab by hand too; `released` is *yes* or *no*, and `hidden` is *yes* when the student has hidden it. The script leaves alone any row whose
 mark isn't a number.
 
 ### Reflections after a check test
