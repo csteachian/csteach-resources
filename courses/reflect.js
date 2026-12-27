@@ -315,12 +315,12 @@ const Reflection = (function () {
     const box = el('span', 'reflect-review');
     const line = (label, text) => { const l = el('span'); l.append(el('b', null, label), ` ${text}`); box.appendChild(l); };
     line(mine ? 'What I did:' : 'What they did:', review.did);
-    if (review.question) line(mine ? 'My question:' : '❓ Question:', review.question);
+    if (review.question) line(mine ? 'My question:' : 'Question:', review.question);
     review.replies.forEach(p => {
-      line(mine ? '💬 My teacher:' : '💬 Reply:', p.note);
+      line(mine ? 'My teacher:' : 'Reply:', p.note);
       const level = CONFIDENCE_LEVELS.find(l => l.rating === p.rating);
       if (p.done) line(mine ? 'What helped:' : 'What they said:', `${p.text}${level ? ` ${level.emoji} ${level.label}` : ''}`);
-      else if (!mine) line('⏳', 'Waiting for the student to say if this helped');
+      else if (!mine) line('Next:', 'waiting for the student to say if this helped');
     });
     return box;
   }
