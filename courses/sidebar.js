@@ -62,7 +62,7 @@
   const logo = make('img', 'sb-logo');
   logo.src = at('../assets/images/new_csteach_logo.png');
   logo.alt = '';
-  brand.append(logo, make('span', 'sb-word', 'CSTeach'));
+  brand.append(logo, make('span', 'sb-word', 'CSTeach+'));
   brand.setAttribute('aria-label', 'CSTeach: My courses');
   const fold = make('button', 'sb-fold');
   fold.type = 'button';
