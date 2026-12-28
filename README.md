@@ -131,7 +131,7 @@ reset with *Start Over*.
 
 ## Display options (accessibility)
 
-Every page has an **Aa Display** button (bottom left). Students can choose a colour theme,
+Pages with the menu have a **Display options** button at the bottom of it; other pages have an **Aa Display** button (bottom left). Students can choose a colour theme,
 text size, an easier-to-read font and less movement. Their choice is saved in their browser
 and used on every page, including pages in the lessons pop-up.
 
@@ -158,7 +158,8 @@ with the lessons from `hcs.csteach.uk`, Advanced Higher from `ahcs.csteach.uk` a
 from `n5cs.csteach.uk`; the other courses link to their current sites.
 
 ```
-courses/index.html          course hub, built from courses/data/courses.json
+courses/my.html             My courses: the students' dashboard, where they start after signing in
+courses/index.html          course hub, built from courses/data/courses.json (not in the menu, as www.csteach.uk does this)
 courses/course.html?c=higher a course: unit tabs, "I can" objectives, resources
 courses/notes.html          shows one notes page from courses/notes/<course>/<name>.html
 courses/data/higher.json    the Higher units, topics and resources

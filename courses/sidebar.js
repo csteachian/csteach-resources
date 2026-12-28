@@ -8,21 +8,16 @@
   if (root.classList.contains('embedded')) return; // pages inside the lessons pop-up
 
   const FOLD_KEY = 'csteach-sidebar';
-  const LAST_KEY = 'csteach-last-course';
   const script = document.currentScript;
   const base = new URL('./', script ? script.src : location.href).href; // …/courses/
   const at = path => new URL(path, base).href;
   const pageName = document.body.dataset.page || '';
   const query = new URLSearchParams(location.search);
   const demo = query.has('demo') ? '?demo' : '';
-  const narrow = window.matchMedia('(max-width: 900px)');
 
   /* ── Icons (24×24 outlines) ── */
   const ICONS = {
-    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
     mine: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-    learn: '<path d="M2 8.5 12 4l10 4.5-10 4.5z"/><path d="M6 10.5V16c2 2 10 2 12 0v-5.5"/><path d="M22 8.5V14"/>',
-    courses: '<path d="M4 5.5C6.5 4 9.5 4 12 5.5 14.5 4 17.5 4 20 5.5V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0z"/><path d="M12 5.5V19"/>',
     practice: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m9 9 2 2-2 2M13 13h2"/>',
     display: '<path d="M4 20 9.5 5h1L16 20"/><path d="M6.2 14h7.6"/><path d="M17 20v-6.5a2.5 2.5 0 0 1 5 0V20M17 16.5h5"/>',
     dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -54,7 +49,6 @@
   const user = typeof signedInUser === 'function' ? signedInUser() : null;
   const admin = (localStorage.getItem('csteach-admin') || '').toLowerCase();
   let isAdmin = Boolean(demo && /^(admin|builder|marks)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
-  const lastCourse = localStorage.getItem(LAST_KEY) || '';
 
   /* ── Building the sidebar ── */
   const side = make('aside', 'sb');
@@ -63,12 +57,12 @@
 
   const top = make('div', 'sb-top');
   const brand = make('a', 'sb-brand');
-  brand.href = at('./');
+  brand.href = at('my.html' + demo);
   const logo = make('img', 'sb-logo');
   logo.src = at('../assets/images/new_csteach_logo.png');
   logo.alt = '';
   brand.append(logo, make('span', 'sb-word', 'CSTeach'));
-  brand.setAttribute('aria-label', 'CSTeach courses home');
+  brand.setAttribute('aria-label', 'CSTeach: My courses');
   const fold = make('button', 'sb-fold');
   fold.type = 'button';
   fold.appendChild(icon('fold'));
@@ -80,7 +74,7 @@
   side.appendChild(top);
 
   const nav = make('nav', 'sb-nav');
-  nav.setAttribute('aria-label', 'Courses');
+  nav.setAttribute('aria-label', 'Pages');
   side.appendChild(nav);
 
   function link(label, iconName, href, opts = {}) {
@@ -95,7 +89,6 @@
   }
   const rule = () => make('div', 'sb-rule');
 
-  nav.appendChild(link('All courses', 'home', at('./'), { active: pageName === 'hub' }));
   nav.appendChild(link('My courses', 'mine', at('my.html' + demo), { active: pageName === 'my' }));
   // Notifications: what a signed-in student's teacher has asked them to do, with a count.
   const bell = link('Notifications', 'bell', at('notifications.html' + demo), { active: pageName === 'notifications' });
@@ -112,65 +105,7 @@
   window.addEventListener('csteach-notifications-change', showBellCount);
   const bellShown = Boolean(user || demo || pageName === 'notifications');
   if (bellShown) nav.appendChild(bell);
-  if (lastCourse || pageName === 'learn') {
-    const id = pageName === 'learn' ? (query.get('c') || 'higher') : lastCourse;
-    nav.appendChild(link('My lessons', 'learn', at('learn.html?c=' + encodeURIComponent(id) + (demo ? '&demo' : '')), { active: pageName === 'learn' }));
-  }
-  nav.appendChild(rule());
-
-  // Courses: opens to list every course (names from the course sheet, via loadHub in courses.js).
-  const group = make('div', 'sb-group');
-  const groupBtn = make('button', 'sb-item sb-toggle' + (/^(course|notes)$/.test(pageName) ? ' active' : ''));
-  groupBtn.type = 'button';
-  groupBtn.title = 'Courses';
-  groupBtn.setAttribute('aria-expanded', 'false');
-  groupBtn.setAttribute('aria-controls', 'sbCourses');
-  groupBtn.append(icon('courses'), make('span', 'sb-label', 'Courses'), icon('chevron', 'sb-end sb-chev'));
-  const list = make('div', 'sb-sub');
-  list.id = 'sbCourses';
-  list.hidden = true;
-  group.append(groupBtn, list);
-  nav.appendChild(group);
-  groupBtn.addEventListener('click', () => {
-    if (side.classList.contains('folded') && !narrow.matches) { setFolded(false); openGroup(true); return; }
-    openGroup(list.hidden);
-  });
-  function openGroup(open) {
-    list.hidden = !open;
-    groupBtn.setAttribute('aria-expanded', String(open));
-    group.classList.toggle('open', open);
-  }
-
-  function drawCourses(hub) {
-    list.innerHTML = '';
-    const current = /^(course|notes|learn)$/.test(pageName) ? (query.get('c') || 'higher') : '';
-    hub.groups.forEach(g => {
-      list.appendChild(make('div', 'sb-sub-head', g.title));
-      g.courses.forEach(c => {
-        const a = make('a', 'sb-sub-item' + (c.id === current && pageName !== 'learn' ? ' active' : ''));
-        a.href = c.data ? at('course.html?c=' + encodeURIComponent(c.id)) : c.url;
-        if (!c.data) { a.target = '_blank'; a.rel = 'noopener'; }
-        a.append(make('span', 'sb-emoji', c.emoji || '📘'), make('span', null, c.title));
-        if (!c.data) a.appendChild(icon('external', 'sb-end'));
-        list.appendChild(a);
-      });
-    });
-  }
-  if (typeof loadHub === 'function') {
-    loadHub(base, drawCourses).then(drawCourses).catch(() => { /* the page shows its own error */ });
-  }
-
   nav.appendChild(link('Practice resources', 'practice', at('../'), { active: pageName === 'practice' }));
-  const display = make('button', 'sb-item');
-  display.type = 'button';
-  display.title = 'Display options';
-  display.append(icon('display'), make('span', 'sb-label', 'Display options'));
-  display.addEventListener('click', e => {
-    e.stopPropagation(); // or the display panel's "click outside" would close it again
-    const button = document.querySelector('.a11y-button');
-    if (button) { closeDrawer(); button.click(); }
-  });
-  nav.appendChild(display);
 
   let teacherLinks = [];
   function showTeacherLinks(show) {
@@ -205,23 +140,20 @@
   me.append(avatar, who, icon('chevron', 'sb-end'));
   foot.append(rule(), me);
 
-  // The highlighted button: carry on where you left off.
-  const cta = make('a', 'sb-cta');
-  if (lastCourse) {
-    cta.href = at('learn.html?c=' + encodeURIComponent(lastCourse));
-    cta.append(make('span', 'sb-cta-main', 'Continue learning'), make('span', 'sb-cta-sub', ''));
-    if (typeof loadHub === 'function') {
-      loadHub(base).then(hub => {
-        const c = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).find(x => x.id === lastCourse);
-        cta.lastChild.textContent = c ? `${c.emoji || ''} ${c.title}`.trim() : lastCourse;
-      }).catch(() => {});
-    }
-  } else {
-    cta.href = at('my.html' + demo);
-    cta.append(make('span', 'sb-cta-main', 'Start learning'), make('span', 'sb-cta-sub', 'Open your courses'));
-  }
-  cta.title = cta.firstChild.textContent;
-  foot.appendChild(cta);
+  // The highlighted button: colours, text size and font (assets/js/a11y.js).
+  const display = make('button', 'sb-cta');
+  display.type = 'button';
+  display.title = 'Display options';
+  const displayText = make('span', 'sb-cta-text');
+  displayText.append(make('span', 'sb-cta-main', 'Display options'), make('span', 'sb-cta-sub', 'Colours, text size and font'));
+  display.append(icon('display'), displayText);
+  display.setAttribute('aria-label', 'Display options');
+  display.addEventListener('click', e => {
+    e.stopPropagation(); // or the display panel's "click outside" would close it again
+    const button = document.querySelector('.a11y-button');
+    if (button) { closeDrawer(); button.click(); }
+  });
+  foot.appendChild(display);
   side.appendChild(foot);
 
   // Phone: a bar at the top with the menu button.
@@ -253,7 +185,6 @@
     fold.setAttribute('aria-label', on ? 'Open the sidebar' : 'Fold the sidebar');
     fold.title = fold.getAttribute('aria-label');
     fold.setAttribute('aria-expanded', String(!on));
-    if (on && !narrow.matches) openGroup(false);
     localStorage.setItem(FOLD_KEY, on ? 'folded' : 'open');
   }
   fold.addEventListener('click', () => setFolded(!side.classList.contains('folded')));
@@ -277,5 +208,4 @@
   document.body.prepend(bar, side, shade);
   root.classList.add('has-sidebar');
   setFolded(localStorage.getItem(FOLD_KEY) === 'folded');
-  if (/^(course|notes)$/.test(pageName)) openGroup(true);
 })();

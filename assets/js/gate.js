@@ -28,8 +28,26 @@
     try { return JSON.parse(localStorage.getItem(REGISTERED_KEY)) || {}; } catch (err) { return {}; }
   }
 
+  const isStudent = () => {
+    const email = signedInEmail();
+    return Boolean(email) && email !== (localStorage.getItem('csteach-admin') || '').toLowerCase();
+  };
+  /** The site's front pages: practice resources and the course list. Not when shown as a demo or in the pop-up. */
+  function isFrontPage(address) {
+    const url = new URL(address);
+    return ['', 'index.html', 'courses/', 'courses/index.html'].includes((url.origin + url.pathname).replace(root, '')) &&
+      !url.searchParams.has('demo') && !url.searchParams.has('embed');
+  }
+  const dashboard = root + 'courses/my.html';
+
   const gate = window.csteachGate = {
     off,
+    /**
+     * Where to go after signing in. Students start on My courses, their dashboard, unless they
+     * opened a link to a particular page. After Sign out it is always My courses, as the next
+     * person on this computer may be someone else. Teachers go on to the page they asked for.
+     */
+    startPage(next, signedOut) { return isStudent() && (signedOut || isFrontPage(next)) ? dashboard : next; },
     /** True if the person signed in now is known to be registered. */
     open() {
       const email = signedInEmail();
@@ -48,7 +66,15 @@
     }
   };
 
-  if (!document.documentElement.hasAttribute('data-sign-in-page') && !gate.open()) gate.leave();
+  if (!document.documentElement.hasAttribute('data-sign-in-page')) {
+    if (!gate.open()) gate.leave();
+    // Students stay signed in for days, so opening the site's front page also starts them on My
+    // courses. Coming from another page here (the Practice resources link) shows the page itself.
+    else if (!off && isStudent() && isFrontPage(location.href) && !document.referrer.startsWith(root)) {
+      document.documentElement.style.visibility = 'hidden';
+      location.replace(dashboard);
+    }
+  }
 
   // A sign-in can run out while a page is open. The page then shows its own sign-in box, and
   // that box's demo, which shows real lessons, is only for registered people too.
