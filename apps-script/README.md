@@ -350,8 +350,10 @@ you saved from shows it straight away.
 
 ### My courses and course codes
 
-`courses/my.html` (*My courses* on the course hub, and *← My courses* on every lessons page)
+`courses/my.html` (*My courses* in the menu, and where students start after signing in)
 shows each signed-in student the courses they have in **Access**, with their progress and badges.
+The menu has a link to each of them under *My courses*, which the arrow beside it opens and closes. Teachers in
+**Admins** see the same for the courses they have in **Access**, and a *Teachers* menu.
 Below that is a box for a **course code**, which adds a course to their Access row by itself.
 
 | Codes column | What it does |
@@ -558,8 +560,9 @@ Limits to know about:
 Every page on the site needs a sign-in. A person is **registered** if their Google email is in the
 **Access** tab with a course, or in the **Admins** tab. Anyone else is sent to `sign-in.html`, which has
 the Google button and a link to <https://www.csteach.uk/>. Someone who signs in but isn't registered is told
-so, and can use a course code there, which registers them. After signing in, people go on to the page they
-were opening. *Try the demo* and `?demo` pages also need a registered sign-in.
+so, and can use a course code there, which registers them. After signing in, students start on *My courses*,
+their dashboard, unless they had opened a link to a particular page, such as a lesson or *Notifications*. Students
+who are still signed in also start there when they open the site's address. Teachers go on to the page they were opening. *Try the demo* and `?demo` pages also need a registered sign-in.
 
 - **To register someone**, add them to **Access** or **Admins**, or give them a course code.
 - **To remove someone**, delete all their rows in those tabs. The site checks again once an hour, when they

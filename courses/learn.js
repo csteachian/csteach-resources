@@ -10,7 +10,6 @@
 (async function () {
   const page = document.getElementById('page');
   const courseId = params.get('c') || 'higher';
-  localStorage.setItem('csteach-last-course', courseId); // the sidebar's "Continue" button
   function getToken() { return currentToken(); } // courses.js: a session or Google token
   const DEMO_KEY = `csteach-demo-progress-${courseId}`;
 

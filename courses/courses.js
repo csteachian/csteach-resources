@@ -444,7 +444,6 @@ async function initCourse() {
   } catch (err) { showLoadError(page, `courses/data`, err); return; }
 
   document.title = `${course.title} · CSTeach`;
-  document.getElementById('myLessons').href = `learn.html?c=${encodeURIComponent(course.id)}`;
   document.getElementById('courseTitle').textContent = course.title;
   document.getElementById('courseCode').textContent = course.code ? `Course ${course.code}` : '';
 

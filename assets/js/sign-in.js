@@ -1,10 +1,12 @@
 // sign-in.html: signs people in with Google, asks the course sheet if they are registered
-// (checkRegistration in common.js), then sends them on to the page they wanted.
+// (checkRegistration in common.js), then sends students to My courses and teachers to the page they
+// wanted (startPage in gate.js).
 (async function () {
   const $ = id => document.getElementById(id);
   const gate = window.csteachGate;
   const params = new URLSearchParams(location.search);
-  let signedOut = params.has('out'); // they pressed Sign out, so don't let Google sign them straight back in
+  const cameFromSignOut = params.has('out');
+  let signedOut = cameFromSignOut; // they pressed Sign out, so don't let Google sign them straight back in
 
   /** The page they came from, but only ever one on this site. */
   function nextPage() {
@@ -14,7 +16,7 @@
     } catch (err) { /* not an address */ }
     return SITE_ROOT;
   }
-  const goOn = () => location.replace(nextPage());
+  const goOn = () => location.replace(gate.startPage(nextPage(), cameFromSignOut));
 
   function show(id) {
     ['loading', 'signIn', 'notRegistered', 'problem'].forEach(box => { $(box).hidden = box !== id; });

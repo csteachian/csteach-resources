@@ -364,6 +364,7 @@
   let signedInAs = '';
   function show(result, added) {
     signedInAs = result.email;
+    if (demo) window.dispatchEvent(new Event('csteach-my-courses-change')); else rememberMyCourses(result); // the menu's quick links
     if (sheet && sheet.email !== signedInAs) closeSheet(); // someone else signed in on this computer
     mineBox.hidden = false;
     if ('marks' in result) showMarks(result.marks);
