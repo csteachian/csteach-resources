@@ -8,6 +8,7 @@
   if (root.classList.contains('embedded')) return; // pages inside the lessons pop-up
 
   const FOLD_KEY = 'csteach-sidebar';
+  const CLOSED_KEY = 'csteach-sidebar-closed'; // menus this person has collapsed
   const script = document.currentScript;
   const base = new URL('./', script ? script.src : location.href).href; // …/courses/
   const at = path => new URL(path, base).href;
@@ -89,7 +90,86 @@
   }
   const rule = () => make('div', 'sb-rule');
 
-  nav.appendChild(link('My courses', 'mine', at('my.html' + demo), { active: pageName === 'my' }));
+  /** Makes a button open and close a list, and remembers which. */
+  function collapsible(button, list, name) {
+    const closed = () => { try { return JSON.parse(localStorage.getItem(CLOSED_KEY)) || []; } catch (err) { return []; } };
+    const show = open => {
+      list.classList.toggle('sb-closed', !open);
+      button.setAttribute('aria-expanded', String(open));
+    };
+    button.type = 'button';
+    button.setAttribute('aria-controls', list.id);
+    button.addEventListener('click', () => {
+      const open = list.classList.contains('sb-closed');
+      show(open);
+      localStorage.setItem(CLOSED_KEY, JSON.stringify(closed().filter(n => n !== name).concat(open ? [] : name)));
+    });
+    show(!closed().includes(name));
+  }
+
+  // My courses: the name opens the dashboard, and the arrow shows or hides a link to each course.
+  const mineRow = make('div', 'sb-row');
+  const mineToggle = make('button', 'sb-toggle');
+  mineToggle.setAttribute('aria-label', 'Show my courses in the menu');
+  mineToggle.appendChild(icon('chevron', 'sb-end sb-chev'));
+  mineRow.append(link('My courses', 'mine', at('my.html' + demo), { active: pageName === 'my' }), mineToggle);
+  const mineList = make('div', 'sb-sub');
+  mineList.id = 'sbMyCourses';
+  nav.append(mineRow, mineList);
+  collapsible(mineToggle, mineList, 'courses');
+
+  const openCourse = /^(learn|course|notes)$/.test(pageName) ? (query.get('c') || 'higher') : '';
+  let hub = null, loadingCourses = false;
+  function myCourseIds() {
+    if (demo) return localStorage.getItem('csteach-demo-codes') ? ['higher', 'ah'] : ['higher']; // as in my.js
+    const saved = user && savedMyCourses(user.email);
+    return saved && saved.ids;
+  }
+  function drawMyCourses() {
+    const ids = myCourseIds();
+    mineRow.classList.toggle('sb-empty', !user && !demo);
+    mineList.hidden = !user && !demo;
+    mineList.innerHTML = '';
+    const known = hub ? hub.groups.flatMap(g => g.courses).concat(hub.hidden || []) : [];
+    (ids || []).forEach(id => {
+      const about = known.find(c => c.id === id) || {};
+      const a = make('a', 'sb-sub-item' + (id === openCourse ? ' active' : ''));
+      a.href = at('learn.html?c=' + encodeURIComponent(id) + (demo ? '&demo' : ''));
+      if (id === openCourse && pageName === 'learn') a.setAttribute('aria-current', 'page');
+      const emoji = make('span', 'sb-emoji', about.emoji || '📘');
+      emoji.setAttribute('aria-hidden', 'true');
+      a.append(emoji, make('span', null, about.title || id.charAt(0).toUpperCase() + id.slice(1)));
+      mineList.appendChild(a);
+    });
+    if (ids && ids.length) return;
+    if (loadingCourses) { mineList.appendChild(make('span', 'sb-sub-note', 'Loading…')); return; }
+    const a = make('a', 'sb-sub-item');
+    a.href = at('my.html');
+    a.appendChild(make('span', 'sb-sub-note', ids ? 'No courses yet' : 'See my courses'));
+    mineList.appendChild(a);
+  }
+  drawMyCourses();
+  window.addEventListener('csteach-my-courses-change', drawMyCourses);
+  if ((user || demo) && typeof loadHub === 'function') {
+    const named = fresh => { hub = fresh; drawMyCourses(); };
+    loadHub(base, named).then(named).catch(() => { /* ids are shown instead */ });
+  }
+  // Students start on My courses, which saves their list. Teachers often don't open it, so the menu
+  // asks for theirs. It doesn't ask for students, because that request also counts towards their streak.
+  async function loadTeachersCourses() {
+    const saved = user && savedMyCourses(user.email);
+    if (!isAdmin || demo || !user || pageName === 'my' || loadingCourses || (saved && Date.now() - saved.at < 60 * 60 * 1000)) return;
+    loadingCourses = true;
+    drawMyCourses();
+    try {
+      const config = await loadJSON(base + 'data/vle-config.json');
+      if (config.scriptUrl) rememberMyCourses(await askSheet(config, { action: 'mycourses' }));
+    } catch (err) { /* the list links to My courses instead */ }
+    loadingCourses = false;
+    drawMyCourses();
+  }
+  loadTeachersCourses();
+
   // Notifications: what a signed-in student's teacher has asked them to do, with a count.
   const bell = link('Notifications', 'bell', at('notifications.html' + demo), { active: pageName === 'notifications' });
   const bellCount = make('span', 'sb-count');
@@ -112,12 +192,18 @@
     teacherLinks.forEach(node => node.remove());
     teacherLinks = [];
     if (!show) return;
-    teacherLinks = [rule(), make('div', 'sb-section', 'Teachers'),
+    const heading = make('button', 'sb-section');
+    heading.append(make('span', 'sb-label', 'Teachers'), icon('chevron', 'sb-end sb-chev'));
+    const list = make('div', 'sb-teachers');
+    list.id = 'sbTeachers';
+    list.append(
       link('Teacher dashboard', 'dashboard', at('admin/' + demo), { active: pageName === 'admin' }),
       link('Markbook', 'marks', at('admin/marks.html' + demo), { active: pageName === 'marks' }),
       link('Progress reports', 'report', at('admin/report.html' + demo), { active: pageName === 'report' }),
-      link('Course builder', 'builder', at('admin/builder.html' + demo), { active: pageName === 'builder' })];
-    teacherLinks.forEach(node => nav.appendChild(node));
+      link('Course builder', 'builder', at('admin/builder.html' + demo), { active: pageName === 'builder' }));
+    collapsible(heading, list, 'teachers');
+    teacherLinks = [rule(), heading, list];
+    nav.append(...teacherLinks);
   }
   showTeacherLinks(isAdmin);
 
@@ -134,6 +220,7 @@
     const now = (localStorage.getItem('csteach-admin') || '').toLowerCase();
     isAdmin = Boolean(user && now && user.email === now);
     showTeacherLinks(isAdmin);
+    loadTeachersCourses();
     const role = who.querySelector('.sb-role');
     if (role && user) role.textContent = isAdmin ? 'Teacher' : 'Student';
   });

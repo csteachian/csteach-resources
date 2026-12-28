@@ -197,10 +197,28 @@ function notificationCount(email) {
   } catch (err) { return 0; }
 }
 
+/* The courses the signed-in person is in, kept so the menu (courses/sidebar.js) can link to them on every page. */
+const MY_COURSES_KEY = 'csteach-my-courses'; // { email, at, ids }
+
+/** mycourses is the course sheet's answer to 'mycourses' or 'redeem'. */
+function rememberMyCourses(mycourses) {
+  localStorage.setItem(MY_COURSES_KEY, JSON.stringify({ email: String(mycourses.email).toLowerCase(), at: Date.now(), ids: mycourses.courses.map(c => c.course) }));
+  window.dispatchEvent(new Event('csteach-my-courses-change'));
+}
+
+/** { at, ids } for this person, or null if this browser hasn't been told their courses yet. */
+function savedMyCourses(email) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MY_COURSES_KEY));
+    return saved && saved.email === String(email || '').toLowerCase() && Array.isArray(saved.ids) ? saved : null;
+  } catch (err) { return null; }
+}
+
 /** Signs out in this browser and goes to the sign-in page, or stays on this page if stay is true. */
 function forgetSignIn(stay) {
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(NOTIFY_KEY);
+  localStorage.removeItem(MY_COURSES_KEY);
   localStorage.removeItem(GOOGLE_TOKEN_KEY);
   if (!window.csteachGate) return;
   window.csteachGate.forget();

@@ -352,6 +352,8 @@ you saved from shows it straight away.
 
 `courses/my.html` (*My courses* in the menu, and where students start after signing in)
 shows each signed-in student the courses they have in **Access**, with their progress and badges.
+The menu has a link to each of them under *My courses*, which the arrow beside it opens and closes. Teachers in
+**Admins** see the same for the courses they have in **Access**, and a *Teachers* menu.
 Below that is a box for a **course code**, which adds a course to their Access row by itself.
 
 | Codes column | What it does |
