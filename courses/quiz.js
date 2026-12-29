@@ -24,8 +24,10 @@ function quizResult(tries) {
 /**
  * Opens a quiz in the viewer. submit(answers) sends [{ question, answer }] to be marked and
  * resolves to { score, max, results: [{ correct, feedback }] }, or { error } if it couldn't be.
+ * In a unit with a pass mark it can also have mark (the percentage needed), passed, and support: titles
+ * to open before another try. onSupport is then called when they press the button to go to them.
  */
-function openQuiz(title, questions, submit) {
+function openQuiz(title, questions, submit, onSupport) {
   const form = el('form', 'quiz');
   form.noValidate = true;
   const boxes = questions.map((q, i) => quizQuestionBox(q, i, questions.length));
@@ -37,11 +39,12 @@ function openQuiz(title, questions, submit) {
   bar.append(status, button);
   form.append(...boxes.map(b => b.node), bar);
 
-  let marked = false;
+  let marked = false, support = false;
   const say = (text, cls) => { status.textContent = text; status.className = 'quiz-status' + (cls ? ' ' + cls : ''); };
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
+    if (support) { closeViewer(); onSupport(); return; }
     if (marked) { // Try again: every answer is cleared
       marked = false;
       boxes.forEach(b => b.retry());
@@ -71,6 +74,13 @@ function openQuiz(title, questions, submit) {
     const all = result.score === result.max;
     say(`${all ? '🎉 ' : ''}You scored ${result.score} out of ${result.max}.` + (all ? ' Every answer is right.' : ' Read the notes on the ones marked ✗, then try the whole quiz again.'), all ? 'ok' : '');
     button.textContent = all ? 'Do it again' : 'Try again';
+    if (result.mark && !all) {
+      const got = `You scored ${result.score} out of ${result.max}. `;
+      support = Boolean(!result.passed && onSupport && result.support && result.support.length);
+      if (result.passed) say(got + (result.score * 100 >= result.mark * result.max ? `That reaches the ${result.mark}% you need.` : `Your best score already reaches the ${result.mark}% you need.`) + ' Read the notes on the ones marked ✗.', 'ok');
+      else say(got + `You need ${result.mark}% to finish this step. Read the notes on the ones marked ✗` + (support ? ', then get some support before you try again.' : ', then try the whole quiz again.'));
+      if (support) button.textContent = 'Get support';
+    }
     const firstWrong = boxes[result.results.findIndex(r => !r.correct)];
     if (firstWrong) firstWrong.node.scrollIntoView({ block: 'nearest' });
   });

@@ -632,6 +632,10 @@
 .review-box { margin-top: 0.9rem; padding: 0.8rem 0.9rem; border: 1px solid rgba(var(--info-rgb),0.5); border-radius: 12px; background: rgba(var(--info-rgb),0.07); }
 .review-box-title { font-weight: 600; color: var(--heading); font-size: 0.88rem; margin-bottom: 0.4rem; }
 .review-teacher { font-size: 0.82rem; color: var(--text); margin: 0 0 0.4rem; font-style: italic; }
+.support-first { margin-bottom: 0.8rem; font-size: 0.85rem; }
+.support-first p { margin: 0.3rem 0; }
+.support-first ul { margin: 0.2rem 0; padding-left: 1.2rem; }
+.support-first:focus { outline: 3px solid var(--purple-light); outline-offset: 2px; }
 .review-todo { font-size: 0.82rem; color: var(--text); }
 .review-todo p { margin: 0.3rem 0; }
 .review-todo ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }

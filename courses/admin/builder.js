@@ -32,6 +32,7 @@
   let canQuiz = false; // whether the course sheet's script knows about quizzes and backup links
   let sheetNames = {}; // the Courses tab: { id: { title, emoji } }
   let library = [];    // every step in every course, for linking to: { course, unit, step, title, focus }
+  let canMark = false; // whether the script knows about pass marks
   let canLink = true;  // false when the sheet's script is from before links were added
   let dirty = false;
 
@@ -117,6 +118,7 @@
       if (!sheet.lessons.some(r => r.course === 'ah')) sheet.lessons = sheet.lessons.concat(await demoLinkedLessons('higher', '../'));
     }
     if (!sheet.quizzes) sheet.quizzes = DEMO_QUIZZES.slice();
+    if (!sheet.passMarks) sheet.passMarks = Object.assign({}, DEMO_PASS_MARKS);
     const course = norm(body.course);
     sheet.names = sheet.names || {};
     const view = () => {
@@ -125,8 +127,8 @@
       const links = sheet.links.filter(r => r.course === course);
       const quizzes = sheet.quizzes.filter(r => r.course === course);
       const named = sheet.names[course] || { title: '', emoji: '' };
-      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks, quizzes, edpuzzle: sheet.edpuzzle !== false,
-        links: builderLinks(links, sheet.lessons), library: linkableSteps(sheet.lessons), stamp: JSON.stringify([lessons, checks, links, quizzes]).length + ':' + lessons.length };
+      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks, quizzes, passMarks: coursePassMarks(course, sheet.passMarks), edpuzzle: sheet.edpuzzle !== false,
+        links: builderLinks(links, sheet.lessons), library: linkableSteps(sheet.lessons), stamp: JSON.stringify([lessons, checks, links, quizzes, coursePassMarks(course, sheet.passMarks)]).length + ':' + lessons.length };
     };
     if (body.action === 'builder-save') {
       const clean = cleanCourse(course, body.lessons, body.checks, body.quizzes);
@@ -135,6 +137,8 @@
       if (!quizzed.ok) throw new Error(quizzed.error);
       const linked = cleanLinks(course, body.links, clean.lessons);
       if (!linked.ok) throw new Error(linked.error);
+      const passes = cleanPassMarks(body.passMarks, clean.lessons);
+      if (!passes.ok) throw new Error(passes.error);
       const name = cleanCourseName(body.title, body.emoji);
       if (!name.ok) throw new Error(name.error);
       if (body.stamp !== view().stamp) throw new Error('Someone changed this course since you opened it. Press Reload.');
@@ -143,6 +147,8 @@
       sheet.links = sheet.links.filter(r => r.course !== course).concat(linked.links);
       sheet.quizzes = sheet.quizzes.filter(r => r.course !== course).concat(quizzed.quizzes);
       sheet.edpuzzle = body.edpuzzle;
+      Object.keys(sheet.passMarks).filter(key => key.startsWith(course + '|')).forEach(key => { delete sheet.passMarks[key]; });
+      Object.keys(passes.marks).forEach(unit => { sheet.passMarks[course + '|' + unit] = passes.marks[unit]; });
       if (name.title || name.emoji) sheet.names[course] = { title: name.title, emoji: name.emoji }; else delete sheet.names[course];
       localStorage.setItem(DEMO_KEY, JSON.stringify(sheet));
     }
@@ -200,15 +206,18 @@
       st.links.forEach(l => links.push({ unit: u.unit, step: i + 1, level: l.level, to_course: l.to_course, to_unit: l.web ? '' : l.to_unit, to_step: l.web ? '' : l.to_step,
         title: l.title, link: l.web ? l.link : '', students: l.students }));
     }));
-    return Object.assign({ lessons, checks }, canLink ? { links } : {}, canQuiz ? { quizzes: quizzes.concat(spareQuizzes.filter(r => !quizzes.some(q => norm(q.quiz) === norm(r.quiz)))), edpuzzle: state.edpuzzle } : {});
+    return Object.assign({ lessons, checks }, canLink ? { links } : {}, canQuiz ? { quizzes: quizzes.concat(spareQuizzes.filter(r => !quizzes.some(q => norm(q.quiz) === norm(r.quiz)))), edpuzzle: state.edpuzzle } : {},
+      canMark ? { passMarks: Object.fromEntries(state.units.map(u => [u.unit, u.passMark || ''])) } : {});
   }
 
   function stateFrom(result) {
     sheetNames = result.names || {};
     canLink = Array.isArray(result.links);
     canQuiz = Array.isArray(result.quizzes);
+    canMark = Boolean(result.passMarks);
     library = result.library || [];
-    return { course: result.course, title: result.title || '', emoji: result.emoji || '', stamp: result.stamp, edpuzzle: result.edpuzzle !== false, units: fromRows(result.lessons, result.checks, result.links, result.quizzes) };
+    return { course: result.course, title: result.title || '', emoji: result.emoji || '', stamp: result.stamp, edpuzzle: result.edpuzzle !== false, units: fromRows(result.lessons, result.checks, result.links, result.quizzes)
+      .map(u => Object.assign(u, { passMark: String((result.passMarks || {})[u.unit] || '') })) };
   }
 
   // What students see: the name in the Courses tab, else the one in courses.json, else the id.
@@ -238,6 +247,7 @@
       state = stateFrom(result);
       if (!state.units.length && state.course) state.units = [{ unit: 'unit-1', steps: [blankStep()] }];
       setDirty(false);
+      document.getElementById('quizReport').hidden = true;
       show(result.email);
     } catch (err) {
       if (/sign in/i.test(err.message)) forgetSignIn();
@@ -267,6 +277,7 @@
     coursePick.appendChild(new Option('➕ New course…', NEW, false, !state.course));
     document.getElementById('newIdBox').hidden = coursePick.value !== NEW;
     document.getElementById('schoolBox').hidden = !canQuiz;
+    document.getElementById('quizFileBox').hidden = !canQuiz || !state.course;
     document.getElementById('edpuzzle').checked = state.edpuzzle;
 
     const from = document.getElementById('fromFile');
@@ -294,8 +305,48 @@
     if (!e.target.value || !state) return;
     const file = await loadJSON('../' + e.target.value);
     const rows = lessonRows(file, new URL('../../', location.href).href);
-    state.units = fromRows(rows, []);
+    const marks = Object.fromEntries(state.units.map(u => [u.unit, u.passMark || '']));
+    state.units = fromRows(rows, []).map(u => Object.assign(u, { passMark: marks[u.unit] || '' }));
     e.target.value = '';
+    setDirty(true);
+    render();
+  });
+
+  // Adds every quiz in a file (parseQuizFile in vle-rules.js) to its step. Nothing reaches the sheet until Save.
+  document.getElementById('quizFile').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file || !state) return;
+    const read = parseQuizFile(await file.text());
+    e.target.value = '';
+    const report = document.getElementById('quizReport');
+    const problems = read.errors.slice(), byNumber = [];
+    const slidesId = link => (String(link).match(/\/presentation\/d\/([\w-]+)/) || [])[1] || '';
+    const placed = read.quizzes.map(q => {
+      const unit = state.units.find(u => norm(u.unit) === q.unit);
+      const id = slidesId(q.slides);
+      const bySlides = unit && id && unit.steps.find(st => st.items.some(i => slidesId(i.link) === id));
+      const step = bySlides || (unit && unit.steps[q.step - 1]);
+      if (!step) problems.push(`${q.title}: this course has no unit ${q.unit}, step ${q.step}.`);
+      else if (q.slides && !bySlides) byNumber.push(`${q.title} (step ${q.step})`);
+      return { q, step };
+    });
+    report.hidden = false;
+    report.innerHTML = '';
+    if (problems.length) {
+      report.appendChild(el('p', null, '⚠ Nothing was added. Fix these in the file, then choose it again:'));
+      const list = el('ul');
+      problems.forEach(p => list.appendChild(el('li', null, p)));
+      report.appendChild(list);
+      return;
+    }
+    placed.forEach(({ q, step }) => {
+      let item = step.items.find(i => i.type === 'quiz' && norm(i.title) === norm(q.title));
+      if (!item) { item = Object.assign(blankItem(), { type: 'quiz', title: q.title }); step.items.push(item); }
+      item.quiz = q.text;
+      openQuizzes.add(item);
+    });
+    report.appendChild(el('p', null, `✓ Added ${placed.length} quiz${placed.length === 1 ? '' : 'zes'}. Read them below and change anything you like. Students see them once you press Save to sheet.`));
+    if (byNumber.length) report.appendChild(el('p', null, `⚠ The slides for these weren't found, so they went in by step number. Check they are in the right step: ${byNumber.join(', ')}.`));
     setDirty(true);
     render();
   });
@@ -311,7 +362,8 @@
     const clean = cleanCourse(state.course, rows.lessons, rows.checks, rows.quizzes);
     const name = cleanCourseName(state.title, state.emoji);
     const linked = clean.ok && rows.links ? checkLinks(rows.links, clean.lessons) : { ok: true };
-    const wrong = [checkQuizzes(), clean, linked, name].find(r => !r.ok);
+    const passes = clean.ok && rows.passMarks ? cleanPassMarks(rows.passMarks, clean.lessons) : { ok: true };
+    const wrong = [checkQuizzes(), clean, linked, passes, name].find(r => !r.ok);
     if (wrong) { saveState.textContent = wrong.error; saveState.className = 'bad'; return; }
     button.disabled = true;
     saveState.textContent = 'Saving to the course sheet…';
@@ -542,6 +594,15 @@
       sum.append(el('span', 'b-label', 'Unit'), input(u.unit, 'unit id, e.g. cs', v => { u.unit = v; }, 'b-unit-id'),
         el('span', 'b-count', `${u.steps.length} step${u.steps.length === 1 ? '' : 's'}`), tools(state.units, ui, 'unit'));
       unit.appendChild(sum);
+      if (canMark) {
+        const pass = el('label', 'b-pass');
+        const passBox = input(u.passMark || '', 'none', v => { u.passMark = v; }, 'b-pass-mark');
+        passBox.inputMode = 'numeric';
+        passBox.setAttribute('aria-label', `Pass mark for unit ${u.unit}, as a percentage`);
+        pass.append(el('span', 'b-label', 'Pass mark'), passBox,
+          el('span', 'b-hint', '% needed in each main quiz with questions on the site to finish its step, for example 80. Blank means any score will do. Steps students have already finished stay finished.'));
+        unit.appendChild(pass);
+      }
 
       u.steps.forEach((st, si) => {
         const step = el('div', 'b-step');

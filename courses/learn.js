@@ -99,6 +99,7 @@
       progress: demoSaved(courseId).progress,
       activity: demoSaved(courseId).activity,
       badges: demoSaved(courseId).badges,
+      passMarks: DEMO_PASS_MARKS,
       marks: demoStudentMarks()
     };
     if (body.action === 'streak-answer') return Streak.demo(email, data.progress, body, '');
@@ -452,6 +453,7 @@
       const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'locked' ? '🔒' : String(step.step));
       const body = el('div', 'step-body');
       body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.focus ? ` · ${step.focus}` : '') + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : '')));
+      if (step.items.some(i => i.support && i.support.length)) body.appendChild(supportBox(current.unit, step));
       const tileFor = row => step.state === 'locked' ? lockedTile(row) : trackedTile(row, current.unit, step);
       [
         ['core', null],
@@ -501,7 +503,7 @@
 
   function levelLink(unit, step, link) {
     const key = [unit, step.step, link.level, link.key].join('|');
-    const opened = row => { if (!row.opened) track(unit, step.step, row.title, 'opened', link.key); };
+    const opened = row => { if (!row.opened || wantsSupport(step, row.title)) track(unit, step.step, row.title, 'opened', link.key); };
     const from = courseTitles[link.course] || link.course;
     if (link.web) {
       const a = el('a', 'level-link level-web');
@@ -696,20 +698,48 @@
         const earned = units.find(u => u.unit === result.badge);
         document.addEventListener('viewerclosed', () => { if (earned) showBadge(earned, true); }, { once: true });
       }
-      return result && result.quiz ? result.quiz : { error: `Not marked: ${scoreProblem(lastSendError)}` };
-    });
+      if (!result || !result.quiz) return { error: `Not marked: ${scoreProblem(lastSendError)}` };
+      const now = link ? null : units.find(u => u.unit === unit).steps.find(st => st.step === step.step).items.find(i => i.title === row.title);
+      // A finished step can be practised again freely, so its pass mark isn't mentioned.
+      return now && now.mark && !now.letThrough && step.state === 'open' ? Object.assign({}, result.quiz, { mark: now.mark, passed: now.passed, support: now.support }) : result.quiz;
+    }, () => goToSupport(unit, step.step));
+  }
+
+  /* ── Below the pass mark: open some support before the next try ── */
+
+  function supportBox(unit, step) {
+    const waiting = step.items.filter(i => i.support && i.support.length);
+    const box = el('div', 'review-box support-first');
+    box.id = `support-${unit}-${step.step}`;
+    box.tabIndex = -1;
+    box.append(el('div', 'review-box-title', '🤝 Get some support, then try the quiz again'),
+      el('p', null, `You need ${waiting[0].mark}% in ${waiting.map(i => i.title).join(' and ')} to finish this step. First open ${waiting[0].support.length === 1 ? 'this' : 'one of these'} in the step again:`));
+    const list = el('ul');
+    waiting[0].support.forEach(title => list.appendChild(el('li', null, title)));
+    box.append(list, el('p', null, 'If you are still stuck, ask your teacher. They can see your score.'));
+    return box;
+  }
+
+  function goToSupport(unit, stepNo) {
+    const box = document.getElementById(`support-${unit}-${stepNo}`);
+    if (!box) return;
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.focus({ preventScroll: true });
   }
 
   function trackedTile(row, unit, step) {
     if (row.quiz) {
-      const tile = quizTile(row, () => startQuiz(unit, step, row));
+      const tile = quizTile(row, () => { if (row.support && row.support.length) goToSupport(unit, step.step); else startQuiz(unit, step, row); });
       const done = quizResult(row.tries);
-      if (done || row.need) tile.querySelector('.item-text').appendChild(el('span', 'item-status' + (done ? ' ok' : ''), done || 'Not done yet'));
+      const short = row.mark && done && !row.passed; // tried, but below the pass mark
+      const label = !done ? 'Not done yet' + (row.mark ? ` · ${row.mark}% needed` : '')
+        : !short ? done : done.replace('✓ ', '') + (row.letThrough ? ' · your teacher has let you move on' : ` · ${row.mark}% needed`);
+      if (done || row.need) tile.querySelector('.item-text').appendChild(el('span', 'item-status' + (done && (!short || row.letThrough) ? ' ok' : ''), label));
       return tile;
     }
     const item = itemFromRow(row);
     const tile = itemTile(item, courseId, {
-      onOpen: () => { if (!row.opened) track(unit, step.step, row.title, 'opened'); },
+      onOpen: () => { if (!row.opened || wantsSupport(step, row.title)) track(unit, step.step, row.title, 'opened'); },
       onEmbed: (it, target) => {
         if (it.type === 'video' && it.youtube) openTrackedVideo(row, unit, step, target);
         else {
@@ -1011,7 +1041,8 @@
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     if (todo.open) parts.push(`open ${plural(todo.open, 'item')}`);
     if (todo.watch) parts.push(`watch ${plural(todo.watch, 'video')}`);
-    if (todo.quiz) parts.push(`do ${todo.quiz} quiz${todo.quiz === 1 ? '' : 'zes'}`);
+    const mark = (step.items.find(i => i.need === 'quiz' && i.mark) || {}).mark;
+    if (todo.quiz) parts.push(mark ? `get ${mark}% in ${todo.quiz === 1 ? 'the quiz' : todo.quiz + ' quizzes'}` : `do ${todo.quiz} quiz${todo.quiz === 1 ? '' : 'zes'}`);
     if (todo.answer) parts.push(`answer ${plural(todo.answer, 'question')}`);
 
     const btn = el('button', 'btn btn-primary finish-btn', "I've finished this step ✓");

@@ -79,10 +79,78 @@ const BADGE_MARK = 80;
 /** The percentage a badge needs, from the Settings rows (badge_mark, 1 to 100). */
 function badgeMark(settings) {
   const row = (settings || []).find(r => norm(r.setting) === 'badge_mark');
-  if (!row) return BADGE_MARK;
+  return (row && percentOf(row.value)) || BADGE_MARK;
+}
+
+/** A percentage typed in the sheet, as a whole number from 1 to 100, or 0 if it isn't one. */
+function percentOf(cell) {
   // A cell formatted as a percentage holds 0.8 for 80%.
-  const value = typeof row.value === 'number' && row.value > 0 && row.value <= 1 ? row.value * 100 : Number(norm(row.value).replace(/%$/, '') || NaN);
-  return value >= 1 && value <= 100 ? Math.round(value) : BADGE_MARK;
+  const value = typeof cell === 'number' && cell > 0 && cell <= 1 ? cell * 100 : Number(norm(cell).replace(/%$/, '') || NaN);
+  return value >= 1 && value <= 100 ? Math.round(value) : 0;
+}
+
+/* ── Pass marks ──
+ * A unit can have a pass mark, set in the course builder and kept in Settings (setting "pass_mark higher/cs",
+ * value 80). A student then needs that percentage, on their best try, in each main quiz on the site to finish
+ * its step. Units without one work as before: any try will do. Steps already finished stay finished.
+ *
+ * After a try below the mark they open some support before the next one: the step's support items or easier
+ * lessons, or its main items if it has neither. Activity is in the order things happened, so that is
+ * anything opened since the try ("revisited" is written for an item they had opened before).
+ * After STUCK_TRIES tries they are listed for the teacher, who can let them through ("let-through").
+ */
+const STUCK_TRIES = 2;
+const SUPPORT_EVENTS = ['opened', 'watched', 'revisited', 'link-opened'];
+
+/** { "higher|cs": 80 } from the Settings rows. */
+function passMarks(settings) {
+  const marks = {};
+  (settings || []).forEach(row => {
+    const at = norm(row.setting).match(/^pass_mark\s+([^\s/]+)\/(\S+)$/);
+    const mark = at && percentOf(row.value);
+    if (mark) marks[at[1] + '|' + at[2]] = mark;
+  });
+  return marks;
+}
+
+/** One course's pass marks, { unit: percent }, for the course builder. */
+function coursePassMarks(course, marks) {
+  const mine = {};
+  Object.keys(marks || {}).forEach(key => { const at = key.split('|'); if (at[0] === norm(course)) mine[at[1]] = marks[key]; });
+  return mine;
+}
+
+/** Checks the builder's pass marks, { unit: percent or '' }. Returns { ok, error?, marks } without the blank ones. */
+function cleanPassMarks(marks, lessons) {
+  const out = {};
+  for (const id of Object.keys(marks || {})) {
+    const unit = norm(id).replace(/\s+/g, '-'), typed = norm(marks[id]).replace(/%$/, '').trim();
+    if (!typed || !lessons.some(l => l.unit === unit)) continue;
+    const mark = Number(typed);
+    if (!Number.isInteger(mark) || mark < 1 || mark > 100) return { ok: false, error: `The pass mark for unit ${unit} must be a whole number from 1 to 100, or blank for none.` };
+    out[unit] = mark;
+  }
+  return { ok: true, marks: out };
+}
+
+/** Whether a quiz's best try reaches the mark. With no mark, any try does. */
+const reachesMark = (tries, mark) => Boolean(tries) && (!mark || tries.best * 100 >= mark * tries.max);
+
+/** Titles to open before trying a quiz again after a try below the mark, or [] if they can try now. rows are this student's in the unit. */
+function supportFirst(step, quizTitle, items, links, rows) {
+  const linked = i => i.link || i.quiz;
+  let titles = items.filter(i => i.kind === 'support' && linked(i)).map(i => i.title)
+    .concat(...links.filter(l => l.level === 'easier').map(l => l.items.filter(linked).map(i => i.title)));
+  if (!titles.length) titles = items.filter(i => i.kind === 'core' && i.link).map(i => i.title);
+  const names = titles.map(t => t.trim());
+  let waiting = false;
+  rows.forEach(row => {
+    if (Number(row.step) !== step) return;
+    const event = norm(row.event), item = String(row.item).trim();
+    if (event === 'quiz' && item === quizTitle.trim()) waiting = true;
+    else if (SUPPORT_EVENTS.includes(event) && names.includes(item)) waiting = false;
+  });
+  return waiting ? titles : [];
 }
 
 /**
@@ -130,6 +198,7 @@ function awardBadge(email, course, unit, add, data) {
 /**
  * What one student sees in one course: for each unit they can open, its steps in order,
  * each marked done, open (the next one to do) or locked. Locked steps have no links.
+ * In a unit with a pass mark, a main quiz also has mark, passed, and support (what to open before another try).
  * Each item has a kind: core, support or extension. Support and extension rows appear
  * in the step with the same number, only for the students they are given to, and
  * never stop a student finishing the step.
@@ -174,6 +243,8 @@ function courseView(email, course, data) {
     const rated = confidenceFor(email, course, unit, data.activity || []);
     const tries = quizTries(email, course, unit, data.activity || []);
     const reviews = reviewsFor(email, course, unit, data.activity || []);
+    const mark = (data.passMarks || {})[norm(course) + '|' + unit] || 0;
+    const mine = mark ? (data.activity || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit) : [];
     let open = true; // the first step not yet done is open; everything after it is locked
     const steps = Array.from(stepMap.values()).sort((a, b) => a.step - b.step).map(s => {
       let state;
@@ -195,6 +266,14 @@ function courseView(email, course, data) {
         if (item.quiz) status.tries = tries.get(`${s.step}|${item.title.trim()}`) || null;
         return Object.assign({}, item, { need: need }, status);
       });
+      const links = linksFor.get(unit + '|' + s.step) || [];
+      const letThrough = mine.some(r => Number(r.step) === s.step && norm(r.event) === 'let-through');
+      if (mark) items.filter(i => i.need === 'quiz').forEach(i => {
+        i.mark = mark;
+        i.passed = reachesMark(i.tries, mark);
+        i.letThrough = letThrough;
+        i.support = state === 'open' && i.tries && !i.passed && !letThrough ? supportFirst(s.step, i.title, items, links, mine) : [];
+      });
       const checks = (checksFor.get(unit + '|' + s.step) || []).map(question => ({
         question: question,
         answered: log.has(`${s.step}|${question}|answered`)
@@ -203,11 +282,11 @@ function courseView(email, course, data) {
         open: items.filter(i => i.need === 'open' && !i.opened).length,
         watch: items.filter(i => i.need === 'watch' && !i.watched).length,
         answer: checks.filter(c => !c.answered).length,
-        quiz: items.filter(i => i.need === 'quiz' && !i.tries).length
+        quiz: items.filter(i => i.need === 'quiz' && !(letThrough ? i.tries : reachesMark(i.tries, mark))).length
       };
       const rating = rated.get(s.step);
       return { step: s.step, section: s.section, focus: s.focus, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer && !todo.quiz,
-        links: linksFor.get(unit + '|' + s.step) || [],
+        links: links,
         confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
         review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
     });
@@ -553,6 +632,36 @@ function quizText(rows) {
   }).filter(Boolean).join('\n\n');
 }
 
+/**
+ * A file of quizzes for the course builder. Each quiz starts with a line saying where it goes, and can then
+ * have the link of the slides it goes with, so it finds its step even if the steps have been renumbered:
+ *   # cs step 3: Floating point quiz
+ *   @ https://docs.google.com/presentation/d/…
+ * followed by its questions, as parseQuiz reads them. Anything before the first quiz is ignored.
+ * Returns { quizzes: [{ unit, step, title, slides, text }], errors: [text] }.
+ */
+function parseQuizFile(text) {
+  const quizzes = [], errors = [];
+  let now = null;
+  String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n').forEach(line => {
+    const head = line.match(/^#\s*(\S+)\s+step\s+(\d+)\s*:\s*(\S.*?)\s*$/i);
+    if (head) { now = { unit: norm(head[1]), step: Number(head[2]), title: head[3], slides: '', lines: [] }; quizzes.push(now); return; }
+    if (!now) return;
+    const slides = line.match(/^@\s*(\S+)\s*$/);
+    if (slides && !now.lines.some(l => l.trim())) now.slides = slides[1];
+    else now.lines.push(line);
+  });
+  if (!quizzes.length) errors.push('No quizzes found. Each one starts with a line like "# cs step 3: Floating point quiz".');
+  const out = quizzes.map(q => {
+    const body = q.lines.join('\n').trim();
+    const read = parseQuiz(body);
+    if (!read.questions.length && !read.errors.length) errors.push(`${q.title} has no questions.`);
+    read.errors.forEach(e => errors.push(`${q.title}: ${e}`));
+    return { unit: q.unit, step: q.step, title: q.title, slides: q.slides, text: body };
+  });
+  return { quizzes: out, errors: errors };
+}
+
 /** Checks and tidies the builder's Quizzes rows. lessons is what the course's Lessons rows will be. */
 function cleanQuizzes(course, rows, lessons) {
   if (!Array.isArray(rows)) return { ok: false, error: 'Nothing to save.' };
@@ -695,6 +804,25 @@ function findStep(email, course, unit, step, data) {
   return { step: target };
 }
 
+/** Whether opening this item now would let the student try one of the step's quizzes again. */
+const wantsSupport = (step, title) => step.items.some(i => (i.support || []).includes(title));
+
+/**
+ * The teacher lets students finish a step without reaching its pass mark. emails are the students chosen.
+ * Returns { ok, error?, rows } with one "let-through" Activity row each.
+ */
+function letThroughRows(emails, course, unit, step, data) {
+  if (!Array.isArray(emails) || !emails.length) return { ok: false, error: 'Choose at least one student.' };
+  const rows = [];
+  for (const email of new Set(emails.map(norm))) {
+    const found = findStep(email, course, unit, step, data);
+    const waiting = !found.error && found.step.state === 'open' && found.step.items.some(i => i.mark && i.tries && !i.passed && !i.letThrough);
+    if (!waiting) return { ok: false, error: `${email} is no longer below the pass mark in this step. Press Refresh to see where they are.` };
+    rows.push({ email: email, course: norm(course), unit: norm(unit), step: Number(step), item: 'Pass mark', event: 'let-through', detail: '' });
+  }
+  return { ok: true, rows: rows };
+}
+
 /** A student can only finish the open step, once its items are opened, videos watched and checks answered. */
 function canComplete(email, course, unit, step, data) {
   const found = findStep(email, course, unit, step, data);
@@ -705,7 +833,10 @@ function canComplete(email, course, unit, step, data) {
     const parts = [];
     if (target.todo.open) parts.push(`open ${target.todo.open} more item${target.todo.open === 1 ? '' : 's'}`);
     if (target.todo.watch) parts.push(`watch ${target.todo.watch} more video${target.todo.watch === 1 ? '' : 's'}`);
-    if (target.todo.quiz) parts.push(`do ${target.todo.quiz} more quiz${target.todo.quiz === 1 ? '' : 'zes'}`);
+    if (target.todo.quiz) {
+      const mark = (target.items.find(i => i.need === 'quiz' && i.mark) || {}).mark;
+      parts.push(mark ? `get ${mark}% or more in ${target.todo.quiz} more quiz${target.todo.quiz === 1 ? '' : 'zes'}` : `do ${target.todo.quiz} more quiz${target.todo.quiz === 1 ? '' : 'zes'}`);
+    }
     if (target.todo.answer) parts.push(`answer ${target.todo.answer} more check question${target.todo.answer === 1 ? '' : 's'}`);
     return { ok: false, error: `Before you finish this step, ${parts.join(', ')}.` };
   }
@@ -749,6 +880,7 @@ function handleRequest(email, course, request, data) {
     if (event !== 'opened' && event !== 'watched') return { ok: false, error: 'Unknown event.', add: add };
     if (event === 'watched' && item.type !== 'video') return { ok: false, error: 'Only videos can be watched.', add: add };
     if (!item[event]) add.Activity.push(activityRow(item.title, event));
+    else if (wantsSupport(found.step, item.title)) add.Activity.push(activityRow(item.title, 'revisited'));
     return { ok: true, add: add };
   }
 
@@ -773,6 +905,7 @@ function handleRequest(email, course, request, data) {
     if (!link) return { ok: false, error: 'That item is not in this lesson any more. Reload the page.', add: add };
     if (request.action === 'link-event') {
       if (!link.items.find(i => i.title === title).opened) add.Activity.push(activityRow(title, 'link-opened', linkDetail(link)));
+      else if (wantsSupport(found.step, title)) add.Activity.push(activityRow(title, 'revisited'));
       return { ok: true, add: add };
     }
     const score = Number(request.score);
@@ -799,6 +932,8 @@ function handleRequest(email, course, request, data) {
     const isIt = i => i.title === title && i.quiz;
     const link = request.link ? (found.step.links || []).find(l => l.key === String(request.link) && l.items.some(isIt)) : null;
     if (request.link ? !link : !found.step.items.some(isIt)) return { ok: false, error: 'That quiz is not in this step any more. Reload the page.', add: add };
+    const first = link ? [] : found.step.items.find(isIt).support || [];
+    if (first.length) return { ok: false, error: `Before you try again, open ${first.length === 1 ? first[0] : 'one of these: ' + first.join(', ')}.`, add: add };
     const marked = markQuiz(quizzesFor(link ? link.course : course, data.quizzes).get(norm(title)), request.answers);
     if (!marked.ok) return { ok: false, error: marked.error, add: add };
     const quiz = marked.quiz;
@@ -1997,7 +2132,7 @@ function adminView(data) {
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
       const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, quizzes: quizzes, progress: progress, activity: activity,
-        badges: rows.badges, marks: rows.marks, badgeMark: data.badgeMark });
+        badges: rows.badges, marks: rows.marks, badgeMark: data.badgeMark, passMarks: data.passMarks });
       let done = 0, total = 0, badges = 0, rated = 0, ratingSum = 0, low = 0, reviewsOpen = 0;
       const perUnit = {};
       view.forEach(u => {
@@ -2028,6 +2163,7 @@ function adminView(data) {
           badge: u.badge ? u.badge.earned || true : null,
           badgeHow: u.badge ? u.badge.how : '',
           understanding: u.understanding, // what the student has shown so far towards the badge
+          stuck: open ? stuckAt(open, activity.filter(a => norm(a.unit) === u.unit)) : null,
           current: open ? { step: open.step, section: open.section, focus: open.focus || '', todo: open.todo } : null,
           attempts: attempts
         };
@@ -2067,6 +2203,28 @@ function adminView(data) {
   });
 }
 
+/** Where a student is held below the pass mark after STUCK_TRIES tries: { step, section, focus, mark, time, quizzes: [{ title, best, max, count }] }, or null. */
+function stuckAt(step, rows) {
+  const low = step.items.filter(i => i.mark && i.tries && i.tries.count >= STUCK_TRIES && !i.passed && !i.letThrough);
+  if (!low.length) return null;
+  const times = rows.filter(r => Number(r.step) === step.step && norm(r.event) === 'quiz').map(r => isoTime(r.time)).sort();
+  return { step: step.step, section: step.section, focus: step.focus || '', mark: low[0].mark, time: times.pop() || '',
+    quizzes: low.map(i => ({ title: i.title, best: i.tries.best, max: i.tries.max, count: i.tries.count })) };
+}
+
+/** Everyone below a pass mark, grouped by step: [{ course, unit, step, focus, section, mark, students: [{ email, quizzes, time }] }], most students first. */
+function stuckGroups(courses) {
+  const groups = new Map();
+  courses.forEach(c => c.students.forEach(s => Object.keys(s.units).forEach(unit => {
+    const at = s.units[unit].stuck;
+    if (!at) return;
+    const key = [c.course, unit, at.step].join('|');
+    if (!groups.has(key)) groups.set(key, { course: c.course, unit: unit, step: at.step, focus: at.focus, section: at.section, mark: at.mark, students: [] });
+    groups.get(key).students.push({ email: s.email, quizzes: at.quizzes, time: at.time });
+  })));
+  return Array.from(groups.values()).sort((a, b) => (b.students.length - a.students.length) || a.course.localeCompare(b.course) || a.unit.localeCompare(b.unit) || (a.step - b.step));
+}
+
 /**
  * For the teachers' daily email: steps students rated 😟 or 😕 that the teacher hasn't
  * responded to yet (no review asked for since). courses is adminView's answer. Returns
@@ -2092,7 +2250,8 @@ function supportDigest(courses, now) {
     });
   })));
   const list = Array.from(steps.values()).sort((a, b) => (b.students.length - a.students.length) || a.course.localeCompare(b.course) || a.unit.localeCompare(b.unit) || (a.step - b.step));
-  return { students: people.size, steps: list, fresh: fresh };
+  const stuck = stuckGroups(courses);
+  return { students: people.size, steps: list, fresh: fresh, stuck: stuck, stuckStudents: new Set(stuck.flatMap(g => g.students.map(x => x.email))).size };
 }
 
 /**
@@ -2120,4 +2279,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { badgeMark, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { badgeMark, passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

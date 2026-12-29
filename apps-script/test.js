@@ -3,6 +3,7 @@ const assert = require('assert');
 const path = require('path');
 const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { studentReport, reportHighlights } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { usesEdpuzzle, badgeMark, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
@@ -804,5 +805,78 @@ const cs = rows.filter(r => r.unit === 'cs');
 assert.deepStrictEqual(cs.slice(0, 4).map(r => [r.step, r.type]), [[1, 'slides'], [2, 'slides'], [2, 'notes'], [2, 'practice']]);
 assert.strictEqual(cs[3].link, 'https://example.org/site/twos/');
 assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a link, title and step');
+
+/* ── Pass marks ── */
+{
+  const L = (step, type, title, more) => Object.assign({ course: 'higher', unit: 'cs', step, section: '', type, title, link: type === 'quiz' ? '' : 'https://' + title }, more);
+  const make = more => Object.assign({ access: [{ email: 'b@s.org', course: 'higher', units: 'cs' }], progress: [], activity: [], checks: [], badges: [], marks: [], links: [],
+    lessons: [L(1, 'slides', 'S1'), L(1, 'quiz', 'Q1'), L(2, 'slides', 'S2')], passMarks: { 'higher|cs': 80 },
+    quizzes: Array.from({ length: 5 }, (_, i) => ({ course: 'higher', quiz: 'Q1', question: `Q1 ${i}`, options: '', answer: 'yes', feedback: '' })) }, more);
+  const ask = (d, request) => {
+    const r = handleRequest('b@s.org', 'higher', Object.assign({ unit: 'cs', step: 1 }, request), d);
+    d.progress.push(...r.add.Progress); d.activity.push(...r.add.Activity); d.badges.push(...r.add.Badges);
+    return r;
+  };
+  const quiz = (d, right) => ask(d, { action: 'quiz', item: 'Q1', answers: Array.from({ length: 5 }, (_, i) => ({ question: `Q1 ${i}`, answer: i < right ? 'yes' : 'no' })) });
+  const open = (d, item) => ask(d, { action: 'event', item, event: 'opened' });
+  const finish = d => ask(d, { action: 'complete' });
+  const item = (d, title) => courseView('b@s.org', 'higher', d)[0].steps[0].items.find(i => i.title === title);
+
+  // 80% finishes the step; less doesn't, and needs the slides opened again before the next try.
+  let d = make(); open(d, 'S1');
+  assert.ok(quiz(d, 3).ok);
+  assert.match(finish(d).error, /get 80% or more in 1 more quiz/);
+  assert.deepStrictEqual(item(d, 'Q1').support, ['S1'], 'with no support items, the main ones count');
+  assert.match(quiz(d, 5).error, /Before you try again, open S1/);
+  assert.strictEqual(open(d, 'S1').add.Activity[0].event, 'revisited');
+  assert.strictEqual(open(d, 'S1').add.Activity.length, 0, 'only written when it lets them try again');
+  assert.ok(quiz(d, 4).ok); assert.ok(item(d, 'Q1').passed);
+  assert.ok(quiz(d, 1).ok, 'practising after passing needs no support'); assert.ok(item(d, 'Q1').passed, 'the best try counts');
+  assert.ok(finish(d).ok);
+
+  // Support items come before the slides, and easier lessons count too.
+  d = make(); d.lessons.push(L(1, 'video', 'Help', { kind: 'support' }), { course: 'n5', unit: 'cs', step: 1, type: 'slides', title: 'N5 binary', link: 'https://n5' });
+  d.links.push({ course: 'higher', unit: 'cs', step: 1, level: 'easier', to_course: 'n5', to_unit: 'cs', to_step: 1, title: 'N5 binary' });
+  open(d, 'S1'); quiz(d, 0);
+  assert.deepStrictEqual(item(d, 'Q1').support, ['Help', 'N5 binary']);
+  open(d, 'S1'); assert.ok(!quiz(d, 5).ok, 'the slides are not enough when there is support');
+  open(d, 'Help'); assert.ok(quiz(d, 0).ok);
+  ask(d, { action: 'link-event', link: 'n5/cs/1', item: 'N5 binary' }); assert.ok(quiz(d, 0).ok);
+  assert.strictEqual(ask(d, { action: 'link-event', link: 'n5/cs/1', item: 'N5 binary' }).add.Activity[0].event, 'revisited');
+  assert.ok(quiz(d, 5).ok);
+
+  // A step with nothing to open never blocks another try. Units without a mark, and finished steps, are as before.
+  d = make(); d.lessons = [L(1, 'quiz', 'Q1')]; quiz(d, 0); assert.ok(quiz(d, 1).ok);
+  d = make({ passMarks: {} }); open(d, 'S1'); quiz(d, 0); assert.ok(quiz(d, 0).ok); assert.ok(finish(d).ok);
+  assert.strictEqual(item(d, 'Q1').mark, undefined);
+  d.passMarks = { 'higher|cs': 80 }; assert.strictEqual(courseView('b@s.org', 'higher', d)[0].steps[0].state, 'done'); assert.ok(quiz(d, 0).ok); assert.ok(quiz(d, 0).ok);
+
+  // Two tries below the mark puts a student on the teacher's list; letting them through takes them off it.
+  d = make(); open(d, 'S1'); quiz(d, 2);
+  assert.ok(letThroughRows(['b@s.org'], 'higher', 'cs', 1, d).ok);
+  assert.deepStrictEqual(stuckGroups(adminView(d)), [], 'not after one try');
+  open(d, 'S1'); quiz(d, 3);
+  let digest = supportDigest(adminView(d));
+  assert.strictEqual(digest.stuckStudents, 1); assert.strictEqual(digest.steps.length, 0);
+  assert.deepStrictEqual(digest.stuck[0].students[0].quizzes, [{ title: 'Q1', best: 3, max: 5, count: 2 }]);
+  assert.ok(!letThroughRows([], 'higher', 'cs', 1, d).ok); assert.ok(!letThroughRows(['x@s.org'], 'higher', 'cs', 1, d).ok);
+  d.activity.push(...letThroughRows(['B@s.org'], 'higher', 'cs', 1, d).rows);
+  assert.ok(!letThroughRows(['b@s.org'], 'higher', 'cs', 1, d).ok, 'not twice');
+  assert.deepStrictEqual(stuckGroups(adminView(d)), []); assert.deepStrictEqual(item(d, 'Q1').support, []);
+  assert.ok(finish(d).ok);
+
+  // Settings and the course builder.
+  assert.deepStrictEqual(passMarks([{ setting: 'Pass_mark higher/cs', value: 0.8 }, { setting: 'pass_mark n5/wdd', value: '70%' }, { setting: 'pass_mark n5/cs', value: '' }, { setting: 'badge_mark', value: 80 }]), { 'higher|cs': 80, 'n5|wdd': 70 });
+  assert.deepStrictEqual(coursePassMarks('Higher', { 'higher|cs': 80, 'n5|wdd': 70 }), { cs: 80 });
+  assert.deepStrictEqual(cleanPassMarks({ cs: ' 80% ', sdd: '', gone: '50' }, [{ unit: 'cs' }, { unit: 'sdd' }]), { ok: true, marks: { cs: 80 } });
+  ['0', '101', '7.5', 'high'].forEach(v => assert.ok(!cleanPassMarks({ cs: v }, [{ unit: 'cs' }]).ok, v));
+
+  // A file of quizzes.
+  const file = parseQuizFile('Notes\n\n# CS step 3: Floating point quiz\n@ https://docs/x\n\nPick -64\n- 64\n* -64\n\n# cs step 4: Range quiz\nTyped?\n= yes');
+  assert.deepStrictEqual(file.errors, []);
+  assert.deepStrictEqual(file.quizzes.map(q => [q.unit, q.step, q.title, q.slides]), [['cs', 3, 'Floating point quiz', 'https://docs/x'], ['cs', 4, 'Range quiz', '']]);
+  assert.strictEqual(parseQuiz(file.quizzes[0].text).questions[0].answer, '-64');
+  assert.ok(parseQuizFile('hello').errors.length); assert.ok(parseQuizFile('# cs step 1: Empty').errors.length); assert.ok(parseQuizFile('# cs step 1: Bad\nQ?\n- a\n- b').errors.length);
+}
 
 console.log('All access rule tests passed.');

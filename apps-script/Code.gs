@@ -10,7 +10,8 @@
  *   Quizzes   course | quiz | question | options | answer | feedback
  *             questions for quizzes done on the site; quiz is the title of a quiz item in Lessons
  *   Settings  setting | value | about   edpuzzle: yes or no, whether this school uses Edpuzzle;
- *             badge_mark: the percentage a student needs in quizzes or a check test for a unit's badge
+ *             badge_mark: the percentage a student needs in quizzes or a check test for a unit's badge;
+ *             pass_mark higher/cs: the percentage needed in each quiz in that unit to finish its step (set in the course builder)
  *   Progress  email | course | unit | step | completed   one row per finished step
  *   Checks    course | unit | step | question | answer | students
  *             optional exit-ticket questions; "|" separates accepted answers
@@ -92,6 +93,7 @@ const SESSION_DAYS = 7;
 const TIME_ZONE = 'Europe/London';
 
 const EDPUZZLE_ABOUT = 'yes or no. With no, items with an Edpuzzle link use their backup_link in Lessons instead.';
+const PASS_ABOUT = 'The percentage a student needs in each quiz on the site in this unit to finish its step. Set in the course builder.';
 const BADGE_ABOUT = 'The percentage a student needs in every quiz in a unit, or in its check test, to earn the badge.';
 
 /* ── Sheet menu and setup ── */
@@ -193,23 +195,39 @@ function sendSupportEmail(options) {
   const always = Boolean(options && options.always);
   const admins = readTab('Admins').map(r => String(r.email || '').trim()).filter(e => /^[^@\s]+@[^@\s]+$/.test(e));
   if (!admins.length) return 0;
-  const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), readOptional('Quizzes')), checks: readTab('Checks'), quizzes: readOptional('Quizzes'), progress: readTab('Progress'), activity: readTab('Activity') };
+  const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), readOptional('Quizzes')), checks: readTab('Checks'), quizzes: readOptional('Quizzes'), progress: readTab('Progress'), activity: readTab('Activity'), passMarks: passMarks(readOptional('Settings')) };
   const digest = supportDigest(adminView(data), Date.now());
   // Each question goes in one email: those asked since the last run (or in the last day, the first time).
   const props = PropertiesService.getScriptProperties();
   const now = Date.now();
   const questions = reflectionQuestions(readReflections(), Number(props.getProperty('QUESTIONS_SENT')) || now - 86400000);
-  if (!digest.steps.length && !questions.length && !always) { props.setProperty('QUESTIONS_SENT', String(now)); return 0; }
+  if (!digest.steps.length && !digest.stuck.length && !questions.length && !always) { props.setProperty('QUESTIONS_SENT', String(now)); return 0; }
   const names = siteNames();
   const day = Utilities.formatDate(new Date(), TIME_ZONE, 'EEE d MMM');
-  const asked = questions.length ? `${questions.length} question${questions.length === 1 ? '' : 's'} from students` : '';
+  const asked = [questions.length ? `${questions.length} question${questions.length === 1 ? '' : 's'} from students` : '',
+    digest.stuckStudents ? `${digest.stuckStudents} below the pass mark` : ''].filter(Boolean).join(', ');
   const subject = asked ? `CSTeach: ${asked}${digest.students ? `, ${digest.students} waiting for support` : ''} (${day})` : digest.students
     ? `CSTeach: ${digest.students} student${digest.students === 1 ? '' : 's'} waiting for support (${day})`
     : `CSTeach: nobody waiting for support (${day})`;
-  const mail = addQuestions(supportEmailBody(digest, names), questions, names);
+  const mail = addQuestions(addStuck(supportEmailBody(digest, names), digest.stuck, names), questions, names);
   MailApp.sendEmail({ to: admins.join(','), subject: subject, body: mail.text, htmlBody: mail.html, name: 'CSTeach' });
   props.setProperty('QUESTIONS_SENT', String(now)); // only once it has been sent, so a failed email loses nothing
   return admins.length;
+}
+
+/** Puts the students who are below a pass mark after two tries above the confidence ratings in the support email. */
+function addStuck(mail, stuck, names) {
+  if (!stuck.length) return mail;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const title = 'Below the pass mark after two or more tries';
+  const where = g => `${(names.courses[g.course] && names.courses[g.course].title) || g.course} · ${(names.units[g.course + '|' + g.unit] || {}).title || g.unit} · ${g.focus ? `${g.focus} (step ${g.step})` : `Step ${g.step}`}, ${g.mark}% needed`;
+  const line = x => `${x.email}: ${x.quizzes.map(q => `${q.title}, best ${q.best}/${q.max} in ${q.count} tries`).join('; ')}`;
+  const help = 'They can\'t finish the step yet. Teach them together, or let a student through under "Below the pass mark" on the dashboard.';
+  return {
+    text: [title, help, ''].concat(stuck.map(g => `${where(g)}\n${g.students.map(x => '  - ' + line(x)).join('\n')}\n`)).join('\n') + '\n' + mail.text,
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222"><h3 style="font-size:16px;margin:0 0 8px">${title}</h3><p>${esc(help)}</p>` +
+      stuck.map(g => `<p style="margin:12px 0 4px"><b>${esc(where(g))}</b></p><ul style="margin:0;padding-left:20px">${g.students.map(x => `<li>${esc(line(x))}</li>`).join('')}</ul>`).join('') + '</div><hr>' + mail.html
+  };
 }
 
 /** Puts the questions students asked about their action plans at the top of the support email. */
@@ -420,6 +438,29 @@ function doPost(e) {
       }
     }
 
+    // The teacher lets students finish a step without reaching its pass mark.
+    if (request.action === 'let-through') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      const lock = LockService.getScriptLock();
+      lock.waitLock(30000);
+      try {
+        const data = adminData(sharedData());
+        const made = letThroughRows(request.students, course, request.unit, request.step, data);
+        if (!made.ok) return json({ ok: false, error: made.error });
+        const sheet = SpreadsheetApp.getActive().getSheetByName('Activity');
+        const now = new Date();
+        made.rows.forEach(row => {
+          row.time = now;
+          sheet.appendRow(SHEETS.Activity.map(col => asCell('Activity', col, row[col])));
+          data.activity.push(row);
+        });
+        forget('students'); // each student's saved copy is rebuilt with this in it
+        return json({ ok: true, email: email, courses: adminView(data) });
+      } finally {
+        lock.releaseLock();
+      }
+    }
+
     // The teacher replies to a further question a student asked when reviewing an action.
     if (request.action === 'reflect-reply') {
       if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
@@ -562,7 +603,7 @@ function makeTab(name) {
 function adminData(shared) {
   const book = SpreadsheetApp.getActive();
   return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], progress: readTab('Progress'), activity: readTab('Activity'),
-    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), reflections: readReflections(), badges: readOptional('Badges'), badgeMark: shared.badgeMark };
+    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), reflections: readReflections(), badges: readOptional('Badges'), badgeMark: shared.badgeMark, passMarks: shared.passMarks };
 }
 
 /* ── Markbook (courses/admin/marks.html) ── */
@@ -844,12 +885,13 @@ function loadCourse(course) {
     lessons: lessons.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Lessons)),
     checks: checks.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Checks)),
     links: links.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Links)),
-    quizzes: quizzes.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Quizzes))
+    quizzes: quizzes.filter(row => course && norm(row.course) === course).map(row => pick(row, SHEETS.Quizzes)),
+    passMarks: coursePassMarks(course, passMarks(readOptional('Settings')))
   };
   const names = courseNameMap(readCourses());
   const named = names[course] || { title: '', emoji: '' };
   return { courses: ids, names: names, course: course, title: named.title, emoji: named.emoji, lessons: mine.lessons, checks: mine.checks,
-    quizzes: mine.quizzes, edpuzzle: usesEdpuzzle(readOptional('Settings')),
+    quizzes: mine.quizzes, passMarks: mine.passMarks, edpuzzle: usesEdpuzzle(readOptional('Settings')),
     links: builderLinks(mine.links, lessons), library: linkableSteps(lessons), stamp: stampOf(mine) };
 }
 
@@ -875,6 +917,9 @@ function saveCourse(course, request) {
   // A builder page from before links were added doesn't send any: then the sheet's links are left alone.
   const linked = request.links === undefined ? null : cleanLinks(course, request.links, clean.lessons);
   if (linked && !linked.ok) return linked;
+  // The same for pass marks.
+  const passes = request.passMarks === undefined ? null : cleanPassMarks(request.passMarks, clean.lessons);
+  if (passes && !passes.ok) return passes;
   const name = cleanCourseName(request.title, request.emoji);
   if (!name.ok) return name;
   const lock = LockService.getScriptLock();
@@ -890,6 +935,7 @@ function saveCourse(course, request) {
     if (linked) saveLinks(norm(course), linked.links);
     if (quizzes) saveQuizzes(norm(course), quizzes.quizzes);
     if (typeof request.edpuzzle === 'boolean') saveEdpuzzle(request.edpuzzle);
+    if (passes) savePassMarks(norm(course), passes.marks);
     if (request.title !== undefined) saveCourseName(norm(course), name);
     forget('static'); // students see the new lessons on their next click
     return { ok: true };
@@ -929,6 +975,23 @@ function saveEdpuzzle(on) {
   const row = { setting: 'edpuzzle', value: on ? 'yes' : 'no', about: EDPUZZLE_ABOUT };
   if (at >= 0) sheet.getRange(at + 2, head.indexOf('value') + 1).setValue(row.value);
   else sheet.appendRow(head.map(h => (h in row ? row[h] : '')));
+}
+
+/** Replaces one course's pass marks, { unit: percent }, in Settings. */
+function savePassMarks(course, marks) {
+  const rows = readOptional('Settings');
+  if (JSON.stringify(coursePassMarks(course, passMarks(rows))) === JSON.stringify(marks)) return;
+  const sheet = SpreadsheetApp.getActive().getSheetByName('Settings') || makeTab('Settings');
+  addMissingColumns('Settings');
+  // From the bottom up, so removing a row doesn't move the ones still to check.
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (norm(rows[i].setting).indexOf('pass_mark ' + course + '/') === 0) sheet.deleteRow(i + 2);
+  }
+  const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
+  Object.keys(marks).forEach(unit => {
+    const row = { setting: `pass_mark ${course}/${unit}`, value: marks[unit], about: PASS_ABOUT };
+    sheet.appendRow(head.map(h => (h in row ? row[h] : '')));
+  });
 }
 
 /** The Links tab, or nothing if it hasn't been made yet. */
@@ -1138,14 +1201,14 @@ function getBig(key) {
 
 /** Access, Lessons (with the links this school uses), Checks, Quizzes, Links, Challenges, Courses and Admins: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared7:' + generation('static');
+  const key = 'shared8:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
   const quizzes = readOptional('Quizzes');
   const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), quizzes), checks: readTab('Checks'), quizzes: quizzes, links: readLinks(),
     challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [], courses: readCourses(),
-    admins: readTab('Admins'), badgeMark: badgeMark(readOptional('Settings')) };
+    admins: readTab('Admins'), badgeMark: badgeMark(readOptional('Settings')), passMarks: passMarks(readOptional('Settings')) };
   const entries = {};
   addBig(entries, key, data);
   putAll(entries, SHARED_SECONDS);
@@ -1308,7 +1371,7 @@ function saveStreak(found, row, email) {
 /** marks is the student's released marks (testMarks), only needed where badges are shown or earned. */
 function withStudent(shared, mine, marks) {
   return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], links: shared.links || [], progress: mine.progress, activity: mine.activity,
-    badges: mine.badges, marks: marks || [], badgeMark: shared.badgeMark };
+    badges: mine.badges, marks: marks || [], badgeMark: shared.badgeMark, passMarks: shared.passMarks };
 }
 
 // The rules (courseView, handleRequest and helpers) are in Rules.gs,

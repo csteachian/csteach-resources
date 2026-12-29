@@ -21,7 +21,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
 | **Quizzes** | `course`, `quiz`, `question`, `options`, `answer`, `feedback` | Questions for quizzes done on the site, one row each (below). |
-| **Settings** | `setting`, `value`, `about` | `edpuzzle` is `yes` or `no`: whether this school uses Edpuzzle (below). `badge_mark` is the percentage a student needs for a unit's badge, 80 unless you change it (see *Badges*). |
+| **Settings** | `setting`, `value`, `about` | `edpuzzle` is `yes` or `no`: whether this school uses Edpuzzle (below). `badge_mark` is the percentage a student needs for a unit's badge, 80 unless you change it (see *Badges*). A row such as `pass_mark higher/cs` is a unit's pass mark, written by the course builder (see *Pass marks*). |
 | **Links** | `course`, `unit`, `step`, `level`, `to_course`, `to_unit`, `to_step`, `title`, `link`, `students` | Optional links from a step to an easier or harder lesson in another course (below). The course builder fills it in, and makes the tab the first time you save a link. |
 | **Badges** | `email`, `course`, `unit`, `earned`, `how` | Written by the script when a student earns a unit's badge. `how` is what they did to show they understand it (see *Badges* below). |
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
@@ -115,12 +115,48 @@ The **I've finished this step** button stays greyed out, and the script refuses 
 
 - every main item with a link in the step has been **opened** (support and extension extras don't count);
 - every YouTube video in the step has been **watched to 90%**, counted in seconds actually played, so skipping ahead doesn't count;
-- every main **quiz** on the site has been done at least once;
+- every main **quiz** on the site has been done at least once, or has reached the unit's pass mark if it has one (below);
 - every **check question** for the step has been answered correctly.
 
 Answers are checked by the script and never sent to the browser. Case, spaces and a full stop at the
 end are ignored. Google Slides can't report which slides were viewed and Edpuzzle scores can't be read
 from outside Edpuzzle, so for those "opened" is the check.
+
+### Pass marks
+
+A unit can have a pass mark, so students show they understand a step before the next one opens. In the course
+builder, type a percentage in **Pass mark** under the unit's name (80 is a good start) and save. Leave it blank for
+none. It applies to main quizzes with questions on the site: Edpuzzle scores can't be read, so an Edpuzzle quiz only
+has to be opened.
+
+- A student's **best** try counts. Steps they had already finished stay finished.
+- After a try below the mark, they must open some support before trying again: one of the step's 🤝 support items
+  or 🪜 easier lessons, or one of its main items if it has neither. Opening something they have opened before counts.
+- After **two tries** below the mark, the student is listed under *🧗 Below the pass mark* on the dashboard and in
+  the daily support email, grouped by step. Press a name twice to let that student finish the step anyway.
+  They still need the badge mark in that quiz for the unit's badge.
+
+In **Activity**, `revisited` means they opened an item again after a low score, and `let-through` that you let them
+through (delete that row to undo it, if they haven't finished the step).
+
+### Adding quizzes from a file
+
+*Add quizzes from a file* in the course builder puts a text file of quizzes into their steps. Nothing is saved until you
+press *Save to sheet*, so you can read and change them first. Each quiz starts with where it goes, then the link of
+the slides it goes with (optional, but it finds the right step even if yours are numbered differently), then its
+questions as above:
+
+```
+# cs step 3: Floating point quiz
+@ https://docs.google.com/presentation/d/…/present
+
+Which part holds the significant digits?
+* The mantissa
+- The exponent
+```
+
+A quiz with the same title in that step has its questions replaced. Keep these files out of this repository, as it is
+public and they contain the answers.
 
 ### Badges
 
