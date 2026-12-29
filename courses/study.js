@@ -202,8 +202,6 @@
 
   function running(s) {
     const paused = !s.since;
-    const lessons = el('a', 'btn btn-secondary', `Open my ${info(s.course).title} lessons`);
-    lessons.href = `learn.html?c=${encodeURIComponent(s.course)}${demo ? '&demo' : ''}`;
     // Each button looks at the session again first, as another tab may have changed it.
     const ifWorking = act => () => { const t = session(); if (t && t.phase === 'work') act(t); draw(true); };
     panel(paused ? 'Paused' : 'Studying', s.item && el('p', 'study-goal', s.item), clockFace(paused ? 'paused' : 'left', paused),
@@ -212,8 +210,8 @@
         button("I'm finished", paused ? 'secondary' : 'primary', ifWorking(t => {
           stopStudy(t);
           if (!session()) say('That was under half a minute, so it is not in your activity.');
-        })), lessons),
-      el('p', 'study-help', 'The timer carries on in the menu while you use other pages.'));
+        }))),
+      el('p', 'study-help', 'The timer carries on in the menu while you use other pages, so you can open any of your courses from there.'));
   }
 
   function saving(s) {
