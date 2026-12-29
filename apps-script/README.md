@@ -497,8 +497,8 @@ Pseudocode → Python), each attempt is saved as a row in the **Scores** tab:
 
 | resource | What counts as one attempt | score / max |
 | --- | --- | --- |
-| `twos` | A full round of questions, when the final score shows | Rows right / rows asked (3 per question) |
-| `floatingpoint` | A full round of questions, when the final score shows | Sections right / sections asked (3 per question) |
+| `twos` | A full round of questions, when the final score shows | Rows right first time / rows asked (3 per question) |
+| `floatingpoint` | A full round of questions, when the final score shows | Sections right first time / sections asked (3 per question) |
 | `p2pc` | Each press of *Check Solution* | Lines right / lines in the model solution; `detail` gives the level, topic and whether it was correct |
 
 `item`, `unit` and `step` say which lesson item the page was opened from, so the same practice page

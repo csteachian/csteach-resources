@@ -1,176 +1,136 @@
-// Floating Point practice. Questions come from questions.json.
+// Floating Point practice. Questions are made up as the student goes; see
+// assets/js/bit-practice.js for how they are marked.
 
-(async function () {
-  const DATA_PATH = 'questions.json';
+(function () {
+  const MANTISSA_BITS = 15;
+  const EXPONENT_BITS = 8;
 
-  let mantissaBits = 15;
-  let exponentBits = 8;
-  let questions = [];
-  let currentQ = 0;
-  let score = 0;
+  // One round: how many places the point moves in each question (positive is to the left).
+  // Each round mixes small and large numbers, with one where the point doesn't move.
+  const ROUND = [[1, 3], [2, 5], [4, 7], [8, 10], [-1, -1], [-3, -2], [-6, -4], [0, 0]];
 
-  try {
-    const data = await loadJSON(DATA_PATH);
-    mantissaBits = data.mantissaBits || 15;
-    exponentBits = data.exponentBits || 8;
-    questions = data.questions.map(prepareQuestion);
-    if (data.shuffle) questions = shuffled(questions);
-  } catch (err) {
-    showLoadError(document.getElementById('page'), `floatingpoint/${DATA_PATH}`, err);
-    return;
+  // Worked example videos, offered with the worked solution. The closest one is used.
+  const VIDEOS = [
+    { binary: '110.101', id: 'sz4BEvJbUfQ' },
+    { binary: '-0.00011011001', id: 'aoXV9HE3gAM' },
+    { binary: '1010001011.111', id: 'hmhtVX5nhqY' },
+    { binary: '-1111010.11', id: 'Ulf2_ND8oeY' },
+    { binary: '0.00000100110011', id: 'SePugYnzCPw' },
+    { binary: '-0.100001', id: '92Ikk-qmmIs' },
+    { binary: '1.01', id: 'ZN4tpx-5n1w' },
+    { binary: '0.011101001', id: 'hYO-8i7oLXg' }
+  ].map(video => Object.assign(video, readBinary(video.binary)));
+
+  /** Works out the sign, and how far the point moves, from a binary number such as "-110.101". */
+  function readBinary(binary) {
+    const [whole, fraction] = binary.replace('-', '').split('.');
+    const digits = whole + fraction;
+    const first = digits.indexOf('1');
+    return { negative: binary.startsWith('-'), digits: digits.slice(first), moved: whole.length - first };
   }
 
-  /**
-   * Work out sign / mantissa / exponent from the binary string when they
-   * are not given in the JSON. The mantissa is the significant bits starting
-   * at the first 1; the exponent is how far the point moves, stored in
-   * two's complement.
-   */
-  function prepareQuestion(q) {
-    const binary = String(q.binary).trim();
-    const negative = binary.startsWith('-');
-    const digits = binary.replace(/^[+-]/, '');
-    const [intPart, fracPart = ''] = digits.split('.');
-    const all = intPart + fracPart;
-    const first = all.indexOf('1');
-
-    const sign = q.sign != null ? toBits(q.sign) : [negative ? 1 : 0];
-    const mantissa = q.mantissa != null
-      ? toBits(q.mantissa)
-      : toBits(all.slice(first).replace(/0+$/, '').slice(0, mantissaBits).padEnd(mantissaBits, '0'));
-    const exp = intPart.length - first;
-    const exponent = q.exponent != null
-      ? toBits(q.exponent)
-      : toBits((((exp % 2 ** exponentBits) + 2 ** exponentBits) % 2 ** exponentBits)
-          .toString(2).padStart(exponentBits, '0'));
-
-    return { binary, sign, mantissa, exponent, video: q.video || '' };
+  function makeQuestions() {
+    // Half the round is negative.
+    const signs = shuffled(ROUND.map((_, i) => i % 2 === 1));
+    return shuffled(ROUND.map(([a, b], i) => makeQuestion(signs[i], randomInt(Math.min(a, b), Math.max(a, b)))));
   }
 
-  function buildInputs(rowId, count, label) {
-    const row = document.getElementById(rowId);
-    row.innerHTML = '';
-    for (let i = 0; i < count; i++) {
-      const inp = document.createElement('input');
-      inp.type = 'text';
-      inp.maxLength = 1;
-      inp.value = '_';
-      inp.className = 'bit-input';
-      inp.inputMode = 'numeric';
-      inp.setAttribute('aria-label', `${label} bit ${i + 1}`);
-      inp.dataset.index = i;
-      inp.addEventListener('focus', e => { if (e.target.value === '_') e.target.value = ''; });
-      inp.addEventListener('blur', e => { if (e.target.value === '') e.target.value = '_'; });
-      inp.addEventListener('input', e => {
-        if (!'01'.includes(e.target.value)) e.target.value = '_';
-      });
-      row.appendChild(inp);
+  function makeQuestion(negative, moved) {
+    // Significant digits start and end with 1, and always leave some after the point.
+    const length = moved > 0 ? moved + randomInt(1, 4) : randomInt(3, 8);
+    let digits = '1';
+    while (digits.length < length - 1) digits += randomInt(0, 1);
+    digits += '1';
+    const number = moved > 0 ? `${digits.slice(0, moved)}.${digits.slice(moved)}` : `0.${'0'.repeat(-moved)}${digits}`;
+    return {
+      binary: (negative ? '-' : '') + number,
+      negative,
+      digits,
+      moved,
+      sign: [negative ? 1 : 0],
+      mantissa: toBits(digits.padEnd(MANTISSA_BITS, '0')),
+      exponent: numberToBits(moved, EXPONENT_BITS)
+    };
+  }
+
+  function hint(q, key, bits) {
+    if (key === 'sign') return 'Look at the front of the number. The sign bit is 0 for a positive number and 1 for a negative number.';
+    if (key === 'mantissa') {
+      return 'Move the point so it sits just before the first 1. The mantissa is every bit from that 1 onwards, ' +
+        `without the point, then 0s to fill all ${MANTISSA_BITS} boxes.`;
     }
+    const entered = bits.join('');
+    if (q.moved !== 0 && entered === numberToBits(-q.moved, EXPONENT_BITS).join('')) {
+      return 'You have the right number of places but the wrong direction. Moving the point left gives a positive exponent, and moving it right gives a negative one.';
+    }
+    return 'Count how many places the point moves to sit just before the first 1. Left is positive, right is negative and no move is 0. ' +
+      `Write that number in ${EXPONENT_BITS}-bit two's complement.`;
   }
 
-  function displayQuestion() {
-    const q = questions[currentQ];
-    document.getElementById('binaryDisplay').textContent = q.binary;
-    document.getElementById('qCounter').textContent = `${currentQ + 1} / ${questions.length}`;
-    buildInputs('signRow', 1, 'Sign');
-    buildInputs('mantRow', mantissaBits, 'Mantissa');
-    buildInputs('expoRow', exponentBits, 'Exponent');
-    document.getElementById('feedbackMsg').className = 'feedback-msg';
-    document.getElementById('btnCheck').style.display = 'block';
-    document.getElementById('btnNext').style.display = 'none';
-    document.getElementById('btnVid').style.display = 'none';
-
-    document.getElementById('videoFrame').src = q.video
-      ? `https://www.youtube.com/embed/${encodeURIComponent(q.video)}?enablejsapi=1`
-      : '';
-  }
-
-  function checkAnswer() {
-    const q = questions[currentQ];
-    const sections = [
-      { id: 'signRow', key: 'sign', name: 'Sign' },
-      { id: 'mantRow', key: 'mantissa', name: 'Mantissa' },
-      { id: 'expoRow', key: 'exponent', name: 'Exponent' },
+  function worked(q) {
+    const places = Math.abs(q.moved);
+    const count = `${places} place${places === 1 ? '' : 's'}`;
+    const exponent = q.exponent.join('');
+    const positive = numberToBits(places, EXPONENT_BITS);
+    return [
+      { label: 'Sign:', text: `the number is ${q.negative ? 'negative' : 'positive'}, so the sign bit is ${q.sign[0]}` },
+      { label: 'Mantissa:', text: (q.moved ? `move the point to just before the first 1: 0.${q.digits}` : `the point is already just before the first 1: 0.${q.digits}`) +
+        `. Take the bits after the point and fill up with 0s: ${q.mantissa.join('')}` },
+      { label: 'Exponent:', text: q.moved === 0 ? `the point didn't move, so the exponent is 0: ${exponent}`
+        : q.moved > 0 ? `the point moved ${count} left, so the exponent is ${places}: ${exponent}`
+          : `the point moved ${count} right, so the exponent is −${places}. In two's complement, ${places} is ${positive.join('')}, ` +
+            `flip every bit to get ${positive.map(b => 1 - b).join('')}, then add 1: ${exponent}` }
     ];
-
-    const correct = [0, 0, 0];
-    sections.forEach(({ id, key }, si) => {
-      const inputs = document.querySelectorAll(`#${id} .bit-input`);
-      let ok = true;
-      inputs.forEach((inp, i) => {
-        const val = parseInt(inp.value, 10);
-        if (val === q[key][i]) {
-          inp.className = 'bit-input correct';
-        } else {
-          inp.className = 'bit-input incorrect';
-          ok = false;
-        }
-      });
-      if (ok) { correct[si] = 1; score++; }
-    });
-
-    document.getElementById('scoreDisplay').textContent = score;
-
-    const msg = document.getElementById('feedbackMsg');
-    const total = correct.reduce((a, b) => a + b, 0);
-    if (total === 3) {
-      msg.textContent = '✓ All sections correct!';
-      msg.className = 'feedback-msg show ok';
-    } else {
-      const wrong = correct.map((c, i) => (c === 0 ? sections[i].name : null)).filter(Boolean);
-      msg.textContent = `✗ Incorrect: ${wrong.join(', ')}. Check the highlighted cells.`;
-      msg.className = 'feedback-msg show bad';
-    }
-
-    document.getElementById('btnCheck').style.display = 'none';
-    if (q.video) document.getElementById('btnVid').style.display = 'block';
-
-    if (currentQ >= questions.length - 1) {
-      setTimeout(showFinal, 900);
-    } else {
-      document.getElementById('btnNext').style.display = 'block';
-    }
   }
 
-  function showVideo() {
-    document.getElementById('videoModal').classList.add('show');
+  /* ── Worked example video ── */
+  const modal = document.getElementById('videoModal');
+  const frame = document.getElementById('videoFrame');
+  const videoButton = document.getElementById('btnVid');
+
+  /** The video that moves the point the same way, by the most similar number of places. */
+  function closestVideo(q) {
+    const distance = v => (Math.sign(v.moved) === Math.sign(q.moved) ? 0 : 100) + Math.abs(v.moved - q.moved) + (v.negative === q.negative ? 0 : 0.5);
+    return VIDEOS.reduce((best, v) => (distance(v) < distance(best) ? v : best));
+  }
+
+  function offerVideo(q) {
+    const video = closestVideo(q);
+    videoButton.textContent = `▶ Video of a similar one: ${video.binary}`;
+    videoButton.style.display = 'block';
+    frame.src = `https://www.youtube.com/embed/${encodeURIComponent(video.id)}?enablejsapi=1`;
   }
 
   function hideVideo() {
-    document.getElementById('videoModal').classList.remove('show');
-    const frame = document.getElementById('videoFrame');
+    modal.classList.remove('show');
     if (frame.contentWindow) {
       frame.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*');
     }
   }
 
-  function showFinal() {
-    document.getElementById('questionCard').style.display = 'none';
-    const max = questions.length * 3;
-    document.getElementById('finalScore').textContent = `${score} / ${max}`;
-    document.getElementById('finalLabel').textContent = 'Floating point complete';
-    document.getElementById('finalCongrats').textContent = congratsFor(score, max);
-    document.getElementById('finalScreen').className = 'final show';
-    reportScore({
-      resource: 'floatingpoint',
-      score,
-      max,
-      detail: `${score} of ${max} sections right over ${questions.length} questions`
-    });
-  }
-
-  document.getElementById('btnCheck').addEventListener('click', checkAnswer);
-  document.getElementById('btnVid').addEventListener('click', showVideo);
+  videoButton.addEventListener('click', () => modal.classList.add('show'));
   document.getElementById('btnCloseVideo').addEventListener('click', hideVideo);
-  document.getElementById('btnNext').addEventListener('click', () => {
-    currentQ++;
-    hideVideo();
-    displayQuestion();
-  });
-  document.getElementById('btnRestart').addEventListener('click', () => location.reload());
-  window.addEventListener('click', e => {
-    if (e.target === document.getElementById('videoModal')) hideVideo();
-  });
+  window.addEventListener('click', e => { if (e.target === modal) hideVideo(); });
 
-  displayQuestion();
+  const part = (key, name, rowId, count) => ({ key, name, rowId, count, label: i => `${name} bit ${i + 1}` });
+
+  startBitPractice({
+    resource: 'floatingpoint',
+    title: 'Floating point',
+    partWord: 'sections',
+    parts: [
+      part('sign', 'Sign', 'signRow', 1),
+      part('mantissa', 'Mantissa', 'mantRow', MANTISSA_BITS),
+      part('exponent', 'Exponent', 'expoRow', EXPONENT_BITS)
+    ],
+    questions: makeQuestions,
+    show: q => {
+      document.getElementById('binaryDisplay').textContent = q.binary;
+      videoButton.style.display = 'none';
+      hideVideo();
+    },
+    hint,
+    worked,
+    onWorked: offerVideo
+  });
 })();

@@ -1,140 +1,79 @@
-// Two's Complement practice. Questions come from questions.json.
+// Two's Complement practice. Questions are made up as the student goes; see
+// assets/js/bit-practice.js for how they are marked.
 
-(async function () {
-  const DATA_PATH = 'questions.json';
-  const ROWS = ['row1', 'row2', 'row3'];
-  const ROW_NAMES = ['Row 1', 'Row 2', 'Row 3'];
-
-  let bits = 8;
-  let questions = [];
-  let currentQ = 0;
-  let score = 0;
-
-  try {
-    const data = await loadJSON(DATA_PATH);
-    bits = data.bits || 8;
-    questions = data.questions.map(prepareQuestion);
-    if (data.shuffle) questions = shuffled(questions);
-  } catch (err) {
-    showLoadError(document.getElementById('page'), `twos/${DATA_PATH}`, err);
-    return;
-  }
+(function () {
+  const BITS = 8;
+  const QUESTIONS = 8; // in a round
 
   // Place values for the header row, e.g. [128, 64, ..., 1]
-  const powers = Array.from({ length: bits }, (_, i) => 2 ** (bits - 1 - i));
+  const powers = Array.from({ length: BITS }, (_, i) => 2 ** (BITS - 1 - i));
 
-  /** Fill in any rows not given in the JSON, working them out from the decimal value. */
-  function prepareQuestion(q) {
-    const positive = q.positive != null
-      ? toBits(q.positive)
-      : toBits((-q.decimal).toString(2).padStart(bits, '0'));
-    const flipped = q.flipped != null ? toBits(q.flipped) : positive.map(b => 1 - b);
-    const answer = q.answer != null
-      ? toBits(q.answer)
-      : toBits(((2 ** bits + q.decimal) % (2 ** bits)).toString(2).padStart(bits, '0'));
-    return { decimal: q.decimal, row1: positive, row2: flipped, row3: answer };
-  }
-
-  function buildRow(id) {
-    const row = document.getElementById(id);
-    row.innerHTML = '';
-    powers.forEach((p, i) => {
-      const col = document.createElement('div');
-      col.className = 'bit-col';
-      if (id === 'row1') {
-        const hdr = document.createElement('div');
-        hdr.className = 'bit-header';
-        hdr.textContent = p;
-        col.appendChild(hdr);
-      }
-      const inp = document.createElement('input');
-      inp.type = 'text';
-      inp.maxLength = 1;
-      inp.value = '0';
-      inp.className = 'bit-input';
-      inp.inputMode = 'numeric';
-      inp.setAttribute('aria-label', `${id} bit ${p}`);
-      inp.dataset.index = i;
-      inp.addEventListener('input', e => {
-        if (!'01'.includes(e.target.value)) e.target.value = '';
-      });
-      col.appendChild(inp);
-      row.appendChild(col);
-    });
-  }
-
-  function displayQuestion() {
-    const q = questions[currentQ];
-    document.getElementById('decimalDisplay').textContent = q.decimal;
-    document.getElementById('qCounter').textContent = `${currentQ + 1} / ${questions.length}`;
-    ROWS.forEach(buildRow);
-    document.getElementById('feedbackMsg').className = 'feedback-msg';
-    document.getElementById('btnCheck').style.display = 'block';
-    document.getElementById('btnNext').style.display = 'none';
-  }
-
-  function checkAnswer() {
-    const q = questions[currentQ];
-    const correct = [0, 0, 0];
-
-    ROWS.forEach((id, ri) => {
-      const inputs = document.querySelectorAll(`#${id} .bit-input`);
-      let rowOk = true;
-      inputs.forEach((inp, i) => {
-        const val = parseInt(inp.value, 10);
-        if (val === q[id][i]) {
-          inp.className = 'bit-input correct';
-        } else {
-          inp.className = 'bit-input incorrect';
-          rowOk = false;
-        }
-      });
-      if (rowOk) { correct[ri] = 1; score++; }
-    });
-
-    document.getElementById('scoreDisplay').textContent = score;
-
-    const msg = document.getElementById('feedbackMsg');
-    const total = correct.reduce((a, b) => a + b, 0);
-    if (total === 3) {
-      msg.textContent = '✓ All three rows correct!';
-      msg.className = 'feedback-msg show ok';
-    } else {
-      const wrong = correct.map((c, i) => (c === 0 ? ROW_NAMES[i] : null)).filter(Boolean);
-      msg.textContent = `✗ Incorrect: ${wrong.join(', ')}. Check the highlighted cells.`;
-      msg.className = 'feedback-msg show bad';
+  /**
+   * A new round, with no number twice. Half are even, because those are the ones where adding 1
+   * carries. The most negative number (-128 in 8 bits) is left out: its positive value
+   * doesn't fit in two's complement, so the three steps don't make sense for it.
+   */
+  function makeQuestions() {
+    const largest = 2 ** (BITS - 1) - 1;
+    const used = new Set();
+    const questions = [];
+    while (questions.length < QUESTIONS) {
+      const n = randomInt(1, largest);
+      if (used.has(n) || n % 2 !== questions.length % 2) continue;
+      used.add(n);
+      questions.push(makeQuestion(n));
     }
+    return shuffled(questions);
+  }
 
-    document.getElementById('btnCheck').style.display = 'none';
+  function makeQuestion(n) {
+    const positive = numberToBits(n, BITS);
+    return { n, positive, flipped: positive.map(b => 1 - b), answer: numberToBits(-n, BITS) };
+  }
 
-    if (currentQ >= questions.length - 1) {
-      setTimeout(showFinal, 900);
-    } else {
-      document.getElementById('btnNext').style.display = 'block';
+  function hint(q, key, bits) {
+    if (key === 'positive') {
+      const made = powers.reduce((sum, p, i) => sum + p * bits[i], 0);
+      return `Your step 1 makes ${made}, but it should make ${q.n}. Start with the biggest place value that fits into ${q.n}, ` +
+        'put a 1 under it and take it away. Then do the same with what is left. Steps 2 and 3 follow on from step 1, so check them again too.';
     }
+    if (key === 'flipped') {
+      return 'Go along step 1 one bit at a time. Every 0 becomes a 1 and every 1 becomes a 0, including the 0s at the start.';
+    }
+    return 'Start with the right-hand bit of step 2 and add 1. If that bit is 0, it becomes 1 and you are finished. ' +
+      'If it is 1, it becomes 0 and you carry 1 to the next bit on the left.';
   }
 
-  function showFinal() {
-    document.getElementById('questionCard').style.display = 'none';
-    const max = questions.length * 3;
-    document.getElementById('finalScore').textContent = `${score} / ${max}`;
-    document.getElementById('finalLabel').textContent = 'Two\'s complement complete';
-    document.getElementById('finalCongrats').textContent = congratsFor(score, max);
-    document.getElementById('finalScreen').className = 'final show';
-    reportScore({
-      resource: 'twos',
-      score,
-      max,
-      detail: `${score} of ${max} rows right over ${questions.length} questions`
-    });
+  function worked(q) {
+    const sum = (bits, values) => values.filter((_, i) => bits[i]).join(' + ').replace(/^-/, '−');
+    const carries = q.flipped.length - 1 - q.flipped.lastIndexOf(0);
+    return [
+      { label: 'Step 1:', text: `${q.n} = ${sum(q.positive, powers)}, so put a 1 under each of those: ${q.positive.join('')}` },
+      { label: 'Step 2:', text: `flip every bit: ${q.flipped.join('')}` },
+      { label: 'Step 3:', text: 'add 1. ' + (carries
+        ? `The ${carries === 1 ? 'last bit is 1, so it becomes 0' : `last ${carries} bits are 1s, so they become 0s`} and the 1 is carried to the next bit: `
+        : 'The last bit is 0, so it becomes 1: ') + q.answer.join('') },
+      { label: 'Check:', text: `the first bit is worth −${powers[0]}, so this is ${sum(q.answer, powers.map((p, i) => (i ? p : -p)))} = −${q.n}` }
+    ];
   }
 
-  document.getElementById('btnCheck').addEventListener('click', checkAnswer);
-  document.getElementById('btnNext').addEventListener('click', () => {
-    currentQ++;
-    displayQuestion();
+  const row = (key, step) => ({
+    key,
+    name: `Step ${step}`,
+    rowId: `row${step}`,
+    count: BITS,
+    label: i => `Step ${step}, bit worth ${powers[i]}`,
+    header: step === 1 ? i => powers[i] : null
   });
-  document.getElementById('btnRestart').addEventListener('click', () => location.reload());
 
-  displayQuestion();
+  startBitPractice({
+    resource: 'twos',
+    title: 'Two\'s complement',
+    partWord: 'rows',
+    parts: [row('positive', 1), row('flipped', 2), row('answer', 3)],
+    questions: makeQuestions,
+    show: q => { document.getElementById('decimalDisplay').textContent = `-${q.n}`; },
+    hint,
+    worked
+  });
 })();
