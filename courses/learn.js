@@ -462,7 +462,8 @@
       const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'known' ? '💡' : step.state === 'locked' ? '🔒' : String(step.step));
       const body = el('div', 'step-body');
       body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.focus ? ` · ${step.focus}` : '') + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : step.state === 'known' ? ' · you know this' : '')));
-      if (step.state === 'known') body.appendChild(el('p', 'step-known-note', 'You unlocked this step with “Show what you know”, so you can skip it. Everything is still here if you want to look back.'));
+      if (step.state === 'known') body.appendChild(el('p', 'step-known-note', 'You unlocked this step with “Show what you know”, so you can skip it. ' + (step.items.some(i => i.need === 'quiz')
+        ? `For the unit’s badge, get ${current.understanding ? current.understanding.mark : 80}% or more in its quiz. You don’t have to do anything else here.` : 'Everything is still here if you want to look back.')));
       if (step.items.some(i => i.support && i.support.length)) body.appendChild(supportBox(current.unit, step));
       const tileFor = row => step.state === 'locked' ? lockedTile(row) : trackedTile(row, current.unit, step);
       [
@@ -504,6 +505,7 @@
       return {
         show: result.show, next: now.show, start,
         known: now.steps.filter(st => st.state === 'known').length,
+        badgeQuizzes: now.understanding && !now.badge ? now.understanding.quizzes.filter(q => !q.passed).length : 0,
         onDone: () => {
           if (result.badge) { show(result); showBadge(now, true); return; }
           const card = start && content.querySelector(`.step[data-step="${start.step}"]`);
@@ -765,9 +767,10 @@
     if (row.quiz) {
       const tile = quizTile(row, () => { if (row.support && row.support.length) goToSupport(unit, step.step); else startQuiz(unit, step, row); });
       const done = quizResult(row.tries);
-      const mark = step.state === 'known' ? 0 : row.mark; // a skipped step needs no quiz
+      const known = step.state === 'known'; // a skipped step's quiz only counts for the badge
+      const mark = known ? 0 : row.mark;
       const short = mark && done && !row.passed; // tried, but below the pass mark
-      const label = !done ? 'Not done yet' + (mark ? ` · ${mark}% needed` : '')
+      const label = !done ? 'Not done yet' + (known ? ' · needed for the badge' : mark ? ` · ${mark}% needed` : '')
         : !short ? done : done.replace('✓ ', '') + (row.letThrough ? ' · your teacher has let you move on' : ` · ${mark}% needed`);
       if (done || row.need) tile.querySelector('.item-text').appendChild(el('span', 'item-status' + (done && (!short || row.letThrough) ? ' ok' : ''), label));
       return tile;

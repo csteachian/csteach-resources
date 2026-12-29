@@ -70,7 +70,7 @@ function badgeDate(email, course, unit, progress, knew) {
  * A unit's badge needs every step finished and one of these:
  *   - the badge mark (80% unless Settings says otherwise) or more, on their best try, in every main quiz on the site in the unit
  *   - the badge mark or more in one of the unit's check tests, once its marks are shown to students
- * A step they showed they know ("show what you know") counts as finished, and its quizzes as passed.
+ * A step they showed they know ("show what you know") counts as finished, but its quizzes still need the badge mark.
  * Opening items, check questions (any number of tries) and practice scores (worked out in the browser)
  * don't show enough on their own. The Badges tab keeps each badge once it is earned: "how" says what
  * the student did. A row with no "how" is from when badges were for finishing a unit; it still counts
@@ -159,7 +159,7 @@ function supportFirst(step, quizTitle, items, links, rows) {
  * How far a student has shown they understand a unit:
  * { mark, quizzes: [{ step, title, best (percent, or null if not tried), passed }], test (best check test percent, or null), how }
  * how is what they did, in words for the certificate, or '' if they haven't shown it yet.
- * steps is [{ step, known, items }] with every item in the unit, locked or not.
+ * steps is [{ step, items }] with every item in the unit, locked or not.
  */
 function understandingOf(email, course, unit, steps, tries, data) {
   const mark = data.badgeMark || BADGE_MARK;
@@ -167,14 +167,11 @@ function understandingOf(email, course, unit, steps, tries, data) {
   steps.forEach(s => s.items.filter(i => requirementOf(i) === 'quiz').forEach(i => {
     const t = tries.get(`${s.step}|${i.title.trim()}`);
     const tried = Boolean(t && t.max);
-    quizzes.push(Object.assign({ step: s.step, title: i.title, best: tried ? Math.floor(t.best / t.max * 100) : null, passed: Boolean(s.known) || (tried && t.best * 100 >= mark * t.max) }, s.known ? { known: true } : {}));
+    quizzes.push({ step: s.step, title: i.title, best: tried ? Math.floor(t.best / t.max * 100) : null, passed: tried && t.best * 100 >= mark * t.max });
   }));
   const tests = (data.marks || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit && isReleased(r) && isReflected(r))
     .map(markRow).filter(m => m && !m.step);
-  const showed = 'every question right in “Show what you know”';
-  const how = steps.length && steps.every(s => s.known) ? showed
-    : quizzes.length && quizzes.every(q => q.known) ? showed
-    : quizzes.length && quizzes.every(q => q.passed) ? (quizzes.some(q => q.known) ? `${showed} and ${mark}% or more in every other quiz on the site` : `${mark}% or more in every quiz on the site`)
+  const how = quizzes.length && quizzes.every(q => q.passed) ? `${mark}% or more in every quiz on the site`
     : tests.some(m => m.mark * 100 >= mark * m.max) ? `${mark}% or more in a check test` : '';
   return { mark: mark, quizzes: quizzes, test: tests.length ? Math.max.apply(null, tests.map(m => Math.floor(m.mark / m.max * 100))) : null, how: how };
 }
@@ -302,7 +299,7 @@ function courseView(email, course, data) {
     });
     // A step they showed they know counts as finished.
     const complete = steps.length > 0 && steps.every(isPassed);
-    const understanding = understandingOf(email, course, unit, steps.map(st => ({ step: st.step, known: st.state === 'known', items: stepMap.get(st.step).items.map(row => withQuiz(row, quizzes)) })), tries, data);
+    const understanding = understandingOf(email, course, unit, steps.map(st => ({ step: st.step, items: stepMap.get(st.step).items.map(row => withQuiz(row, quizzes)) })), tries, data);
     const next = shown.missed ? null : showNext(steps, step => showQuestions(step, checksFor.get(unit + '|' + step.step), quizzes));
     return { unit: unit, steps: steps, understanding: understanding, badge: badgeOf(email, course, unit, complete, understanding.how, data, shown.knew),
       show: next && { step: next.step, focus: next.focus, started: shown.knew.size > 0, questions: next.questions.map(askedAs) } };

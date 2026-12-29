@@ -1039,9 +1039,12 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   assert.deepStrictEqual([p.done, p.known, p.knownMiss], [3, [1, 2, 3], null]);
   const rep = studentReport({ email: 'k@s.org', course: 'c', from: '2026-12-01', to: '2026-12-10' }, d).report;
   assert.deepStrictEqual([rep.progress.done, rep.todo[0].left, rep.units[0].steps.map(s => s.step)], [3, ['S4', 'S5'], [1, 3]], 'a report lists the steps they answered questions on');
-  // Getting the last step right finishes the unit.
+  // Getting the last step right finishes the unit, but its badge still needs the quiz.
   const last = go(d, 5, ['e']);
-  assert.deepStrictEqual([last.badge, last.add.Badges.length, states(d)], ['u', 1, 'known known known known known']);
+  assert.deepStrictEqual([last.badge, last.add.Badges.length, states(d)], [undefined, 0, 'known known known known known']);
+  const s3 = handleRequest('k@s.org', 'c', { action: 'quiz', unit: 'u', step: 3, item: 'S3', answers: ['m', 'n', 'o'].map(question => ({ question, answer: 'yes' })) }, d);
+  assert.strictEqual(s3.badge, 'u', 'its quiz then earns the badge');
+  d.activity.push(...s3.add.Activity.map(a => ({ ...a, time: '2026-12-05T10:00:00Z' })));
   assert.strictEqual(view(d).badge.earned, '2026-12-05T10:00:00.000Z');
   assert.strictEqual(view(d).show, null);
 
@@ -1064,7 +1067,7 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   assert.strictEqual(view(d).show, null);
 }
 
-// Skipped steps with badges and pass marks: a skipped step needs no quiz, and the rest keep theirs.
+// Skipped steps with badges and pass marks: a skipped step's quiz is only needed for the badge.
 {
   const lesson = (step, type, title) => ({ course: 'c', unit: 'u', step, type, title, link: type === 'quiz' ? '' : 'https://' + title });
   const make = () => ({ access: [{ email: 'k@s.org', course: 'c', units: 'all' }], progress: [], activity: [], badges: [], marks: [], checks: [], passMarks: { 'c|u': 80 },
@@ -1088,12 +1091,15 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   assert.strictEqual(letThroughRows(['k@s.org'], 'c', 'u', 1, d).ok, false, 'a skipped step needs no let-through');
   ask(d, 2, { action: 'event', item: 'B', event: 'opened' });
   ask(d, 2, { action: 'quiz', item: 'QB', answers: [{ question: 'QB', answer: 'yes' }] });
-  assert.strictEqual(ask(d, 2, { action: 'complete' }).badge, 'u');
-  assert.match(d.badges[0].how, /Show what you know” and 80% or more in every other quiz/);
+  assert.strictEqual(ask(d, 2, { action: 'complete' }).badge, undefined, 'no badge until the skipped step\'s quiz is done');
+  assert.strictEqual(ask(d, 1, { action: 'quiz', item: 'QA', answers: [{ question: 'QA', answer: 'no' }] }).badge, undefined);
+  assert.strictEqual(ask(d, 1, { action: 'quiz', item: 'QA', answers: [{ question: 'QA', answer: 'yes' }] }).badge, 'u', 'and nothing else in the step, not even its slides');
+  assert.strictEqual(d.badges[0].how, '80% or more in every quiz on the site');
 
   d = make(); show(d, 1, 'yes');
-  assert.strictEqual(show(d, 2, 'yes').badge, 'u', 'skipping the whole unit earns its badge');
-  assert.strictEqual(d.badges[0].how, 'every question right in “Show what you know”');
+  assert.strictEqual(show(d, 2, 'yes').badge, undefined, 'skipping the whole unit does not earn its badge');
+  assert.strictEqual(unit(d).badge, null);
+  ['QA', 'QB'].forEach((item, i) => ask(d, i + 1, { action: 'quiz', item, answers: [{ question: item, answer: 'yes' }] }));
   assert.strictEqual(d.badges.length, 1);
   const { recallView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
   assert.strictEqual(recallView('k@s.org', d, new Date('2026-12-05T12:00:00Z')), null, 'not asked again in the week it was skipped');

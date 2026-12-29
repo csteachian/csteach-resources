@@ -192,7 +192,8 @@ The script marks the answers, and never sends the right ones. Each unlocked step
 event `known` (`detail` is the score, or *No questions to ask*), and the step where it ended has the
 event `known-miss`, with what was wrong. To let a student try again, delete their `known-miss` row.
 
-Known steps count towards the unit's progress and its badge. They are kept apart from **Progress**, so the
+Known steps count towards the unit's progress. For its badge, a student still needs the badge mark in a known step's
+quiz, but nothing else in that step (see *Badges*). They are kept apart from **Progress**, so the
 dashboard and progress reports say which steps a student already knew, and streak questions only come
 from steps they have worked through.
 

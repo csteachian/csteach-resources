@@ -83,7 +83,7 @@ function openShow(unitTitle, first, submit) {
     const end = el('div', 'show-end');
     end.tabIndex = -1;
     const start = result.start;
-    if (!start) end.append(el('h3', null, '🎉 You know the whole unit'), el('p', null, 'Every step is unlocked. You can go back to any of them whenever you want.'));
+    if (!start) end.append(el('h3', null, '🎉 You know the whole unit'), el('p', null, 'Every step is unlocked. You can go back to any of them whenever you want.' + (result.badgeQuizzes ? ` To earn the unit’s badge, do ${result.badgeQuizzes === 1 ? 'its quiz' : `its ${result.badgeQuizzes} quizzes`} too.` : '')));
     else {
       end.append(el('h3', null, result.show.passed ? '✓ That was the last question' : 'This is a good place to start'),
         el('p', null, `Start at ${stepName(start)}.` + (result.known ? ` You can skip ${result.known === 1 ? 'the step' : `the ${result.known} steps`} before it, or look back at ${result.known === 1 ? 'it' : 'them'} any time.` : ' Work through it, then each step after it opens in turn.')));
