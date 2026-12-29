@@ -1,4 +1,5 @@
-// Only registered people can use this site. Load this first in the <head> of every page.
+// Only registered people can use the courses, lessons and dashboards. Load this first in the <head>
+// of every page. The practice resources are open to everyone: those pages say <html data-open-page>.
 //
 // Registered means the signed-in Google account is in the Access tab (students) or the Admins
 // tab (teachers) of the course sheet. The sheet is asked on sign-in.html, and the answer is
@@ -42,6 +43,8 @@
 
   const gate = window.csteachGate = {
     off,
+    /** True on a page anyone may use without signing in. */
+    openPage: document.documentElement.hasAttribute('data-open-page'),
     /**
      * Where to go after signing in. Students start on My courses, their dashboard, unless they
      * opened a link to a particular page. After Sign out it is always My courses, as the next
@@ -67,7 +70,7 @@
   };
 
   if (!document.documentElement.hasAttribute('data-sign-in-page')) {
-    if (!gate.open()) gate.leave();
+    if (!gate.open()) { if (!gate.openPage) gate.leave(); }
     // Students stay signed in for days, so opening the site's front page also starts them on My
     // courses. Coming from another page here (the Practice resources link) shows the page itself.
     else if (!off && isStudent() && isFrontPage(location.href) && !document.referrer.startsWith(root)) {

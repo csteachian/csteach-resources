@@ -48,10 +48,12 @@ straight from disk. Use a web server:
 
 ## Who can use it
 
-Only registered students and teachers. Everyone else gets a sign-in page (`sign-in.html`) with a link to
-<https://www.csteach.uk/>. Registered means being in the Access or Admins tab of the course sheet; see
+Everyone can use the practice resources (the front page and the tools it lists). The courses, lessons and
+teacher pages are for registered students and teachers. Everyone else gets a sign-in page (`sign-in.html`) there,
+with a link to <https://www.csteach.uk/>. Registered means being in the Access or Admins tab of the course sheet; see
 [Registered people only](apps-script/README.md#registered-people-only), including what this doesn't lock.
-Every new page needs `assets/js/gate.js` first in its `<head>`. The limit is off on `localhost`.
+Every new page needs `assets/js/gate.js` first in its `<head>`, and a page for everyone (such as a new practice
+tool) also needs `<html data-open-page>`. The limit is off on `localhost`.
 
 ## Adding to the menu
 

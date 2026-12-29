@@ -711,9 +711,13 @@ Limits to know about:
 
 ## Registered people only
 
-Every page on the site needs a sign-in. A person is **registered** if their Google email is in the
+The courses, lessons, *My courses*, *Study* and teacher pages need a sign-in. The **practice resources are open
+to everyone**: the menu on the site's front page and the tools it lists on this site. Without a sign-in they
+work the same, but scores aren't saved, and a banner says so.
+
+A person is **registered** if their Google email is in the
 **Access** tab with a course, or in the **Admins** tab. Anyone else is sent to `sign-in.html`, which has
-the Google button and a link to <https://www.csteach.uk/>. Someone who signs in but isn't registered is told
+the Google button and links to <https://www.csteach.uk/> and the practice resources. Someone who signs in but isn't registered is told
 so, and can use a course code there, which registers them. After signing in, students start on *My courses*,
 their dashboard, unless they had opened a link to a particular page, such as a lesson or *Notifications*. Students
 who are still signed in also start there when they open the site's address. Teachers go on to the page they were opening. *Try the demo* and `?demo` pages also need a registered sign-in.
@@ -727,7 +731,8 @@ who are still signed in also start there when they open the site's address. Teac
 It works with an older copy of the script, but the check is quicker once `Code.gs` and `Rules.gs` are up to date.
 
 **New pages** need `<script src="…/assets/js/gate.js"></script>` in the `<head>`, before the title.
-`node apps-script/test.js` fails if a page doesn't have it.
+`node apps-script/test.js` fails if a page doesn't have it. To open a page to everyone, such as a new practice
+tool, also put `data-open-page` on its `<html>` tag and add it to the list of open pages in that test.
 
 ## Staying signed in
 
