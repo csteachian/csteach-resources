@@ -1,14 +1,17 @@
 // A small MySQL simulator for the SQL and databases practice page.
 //
-// It runs the SQL that Advanced Higher uses, on tables held in questions.json. Nothing is sent to a
+// It runs the SQL that National 5, Higher and Advanced Higher use, on tables held in questions.json. Nothing is sent to a
 // server, and every run starts again from the same tables.
 //
 //   const result = sqlEngine.run(sql, { setup: 'CREATE TABLE ...', rows: { Hotel: [[...], ...] } });
+//   (add tables: ['Resort', 'Hotel'] to use only those tables)
 //   result.outputs  what each statement gave: { columns, rows } from a SELECT, or { message }
 //   result.error    null, or { line, message, tip } if a statement stopped with an error
 //   result.used     a Set of what the SQL used: 'subquery', 'having', 'exists', 'create', ...
 //   result.server   the databases and tables afterwards
-//   result.steps    [{ title, sql, note, columns, rows, kept }], showing how the last SELECT was worked out
+//   result.before   the rows of each table before the SQL ran
+//   result.tips     likely mistakes in SQL that runs, such as a wildcard with no LIKE
+//   result.steps    [{ title, sql, note, columns, rows, kept, verdict, marked }], showing how the last statement was worked out
 //
 // test.js checks it. Error messages use MySQL's wording, and tips explain them.
 
@@ -68,8 +71,8 @@
     DATE: 'DATE', TIME: 'TIME', DATETIME: 'DATETIME'
   };
 
-  /** Turns SQL into a list of statements. used collects what it uses, for markCode. */
-  function parse(sql, used) {
+  /** Turns SQL into a list of statements. used collects what it uses, and tips its likely mistakes, for markCode. */
+  function parse(sql, used, tips = []) {
     const tokens = tokenise(sql);
     let i = 0;
     let depth = 0; // how many subqueries deep
@@ -125,7 +128,10 @@
             if (!is('(')) fail(`${kind} needs a subquery in brackets after it.`);
             const query = subquery();
             left = node(start, { type: 'quantified', op, all: kind === 'ALL', left, query });
-          } else left = node(start, { type: 'compare', op, left, right: sum() });
+          } else {
+            left = node(start, { type: 'compare', op, left, right: sum() });
+            if (typeof left.right.value === 'string' && /%/.test(left.right.value)) tips.push('A wildcard only works with LIKE, not with =.');
+          }
           continue;
         }
         if (take('IS')) {
@@ -146,7 +152,11 @@
           const low = sum();
           expect('AND', 'BETWEEN needs a lowest value, then AND, then a highest value.');
           left = node(start, { type: 'between', value: left, low, high: sum(), not });
-        } else if (take('LIKE')) left = node(start, { type: 'like', value: left, pattern: sum(), not });
+        } else if (take('LIKE')) {
+          used.add('like');
+          left = node(start, { type: 'like', value: left, pattern: sum(), not });
+          if (/\*/.test(left.pattern.value)) tips.push('In MySQL the wildcard for any characters is %, not *.');
+        }
         else {
           i = from;
           if (not) fail('NOT goes in front of a whole condition, or in front of IN, BETWEEN, LIKE or EXISTS.');
@@ -305,9 +315,18 @@
         query.limit = take(',') ? [first, count()] : take('OFFSET') ? [count(), first] : [0, first];
         return true;
       });
+      unlinked(query);
       if (is('UNION')) throw new SqlError('This page doesn\'t do UNION', '', token().at);
       query.text = textFrom(start);
       return query;
+    }
+    /** Tables listed with nothing to link them give every pair of rows, which is hardly ever meant. */
+    function unlinked(query) {
+      const needed = query.tables.filter((t, k) => k && !t.on && !t.using).length;
+      const links = query.where ? nodesIn(query.where).filter(n => n.type === 'compare' && n.op === '=' && n.left.type === 'column' && n.right.type === 'column').length : 0;
+      if (links < needed) tips.push(`${query.tables.length} tables need ${query.tables.length - 1} condition${query.tables.length > 2 ? 's' : ''} to link them, with a foreign key equal to the primary key it looks up.`);
+      else if (needed) used.add('join');
+      if (query.tables.length > 1 && !needed) used.add('join');
     }
     function tableItem(query, join) {
       const at = token().at;
@@ -317,7 +336,7 @@
       query.tables.push({ name: table, alias: alias || table, join, at });
     }
 
-    /* CREATE, DROP, INSERT and DELETE */
+    /* CREATE, DROP, INSERT, UPDATE and DELETE */
     function create() {
       const at = token().at;
       i++;
@@ -424,12 +443,12 @@
       take('INTO');
       const statement = { type: 'insert', table: name('table'), columns: null, rows: [], at };
       if (is('(')) statement.columns = nameList('column');
-      if (!take('VALUES')) expect('VALUE');
+      if (!take('VALUES')) expect('VALUE', 'After the table, INSERT needs the word VALUES, then the values in brackets.');
       do {
         expect('(');
         const row = [];
         do { row.push(take('DEFAULT') ? null : expression()); } while (take(','));
-        expect(')');
+        expect(')', 'The values need a comma between each one and the next, and a bracket at the end.');
         statement.rows.push(row);
       } while (take(','));
       return statement;
@@ -438,9 +457,40 @@
       const at = token().at;
       i++;
       used.add('delete');
+      if (is('*') || (isName() && !isWord('FROM'))) fail('DELETE removes whole rows, so it doesn\'t name any columns: DELETE FROM, then the table.');
       expect('FROM');
       const table = name('table');
-      return { type: 'delete', table, where: take('WHERE') ? expression() : null, at };
+      const whereAt = token().at;
+      const where = take('WHERE') ? expression() : null;
+      return { type: 'delete', table, where, whereText: where ? textFrom(whereAt) : '', at };
+    }
+    function update() {
+      const at = token().at;
+      i++;
+      used.add('update');
+      if (is('FROM')) fail('UPDATE is followed by the name of the table, with no FROM.');
+      const table = name('table');
+      if (is(',')) throw new SqlError('This page only updates one table at a time', '', token().at);
+      const setAt = token().at;
+      expect('SET', 'After the table, UPDATE needs SET, then the column to change.');
+      const sets = [];
+      do {
+        if (is('SET')) fail('Write SET once, with a comma between the columns.');
+        const from = token().at;
+        let column = name('column');
+        if (take('.')) {
+          if (column.toLowerCase() !== table.toLowerCase()) throw new SqlError(`Unknown column '${column}.${name('column')}' in 'field list'`, '', from);
+          column = name('column');
+        }
+        expect('=', 'SET needs a column, an = sign, then the new value.');
+        const value = expression();
+        if (value.type === 'and') tips.push('To change two columns, put a comma between them, not AND.');
+        sets.push({ column, value, at: from });
+      } while (take(','));
+      const setText = textFrom(setAt);
+      const whereAt = token().at;
+      const where = take('WHERE') ? expression() : null;
+      return { type: 'update', table, sets, setText, where, whereText: where ? textFrom(whereAt) : '', at };
     }
 
     const statements = [];
@@ -451,11 +501,12 @@
       else if (is('CREATE')) statements.push(create());
       else if (is('DROP')) statements.push(drop());
       else if (is('INSERT')) statements.push(insert());
+      else if (is('UPDATE')) statements.push(update());
       else if (is('DELETE')) statements.push(remove());
       else if (isWord('USE')) { const at = token().at; i++; statements.push({ type: 'use', name: name('database'), at }); }
-      else if (isWord('UPDATE') || isWord('ALTER') || isWord('SHOW') || isWord('DESCRIBE')) throw new SqlError(`This page doesn't do ${token().value.toUpperCase()}`, 'You don\'t need it for these questions.', token().at);
-      else fail(token().type === 'name' ? 'Check the first word. SQL statements start with a word like SELECT, CREATE or DROP.' : '');
-      if (token().type !== 'end' && !is(';')) fail(isWord('SELECT') || isWord('CREATE') || isWord('DROP') || isWord('INSERT') ? 'Is there a semicolon missing before this?' : '');
+      else if (isWord('ALTER') || isWord('SHOW') || isWord('DESCRIBE')) throw new SqlError(`This page doesn't do ${token().value.toUpperCase()}`, 'You don\'t need it for these questions.', token().at);
+      else fail(token().type === 'name' ? 'Check the first word. SQL statements start with a word like SELECT, INSERT, UPDATE or DELETE.' : '');
+      if (token().type !== 'end' && !is(';')) fail(isWord('SELECT') || isWord('CREATE') || isWord('DROP') || isWord('INSERT') || isWord('UPDATE') || isWord('DELETE') ? 'Is there a semicolon missing before this?' : '');
     }
   }
 
@@ -492,7 +543,9 @@
       const table = findTable(server, name);
       rows.forEach(row => addRow(server, table, table.columns.map((c, i) => row[i])));
     });
-    const result = { outputs: [], error: null, used: new Set(), steps: [], server };
+    if (options.tables) Object.keys(server.databases[DATABASE]).filter(name => !options.tables.includes(name)).forEach(name => { delete server.databases[DATABASE][name]; });
+    const before = Object.fromEntries(Object.values(server.databases[DATABASE]).map(t => [t.name, t.rows.slice()]));
+    const result = { outputs: [], error: null, used: new Set(), tips: [], steps: [], server, before };
     try {
       execute(sql, server, result, { steps: true });
     } catch (err) {
@@ -506,7 +559,7 @@
   function execute(sql, server, result) {
     const work = { rows: 0 };
     const used = result ? result.used : new Set();
-    for (const statement of parse(sql, used)) {
+    for (const statement of parse(sql, used, result ? result.tips : [])) {
       const say = message => { if (result) result.outputs.push({ message }); };
       try {
         if (statement.type === 'select') {
@@ -515,8 +568,9 @@
           if (result) { result.outputs.push({ columns: answer.columns, aliased: answer.aliased, ordered: Boolean(statement.order), rows: answer.rows }); result.steps = steps; }
           continue;
         }
-        if (result) result.steps = [];
-        ({ createdatabase, dropdatabase, use, createtable: createTable, droptable: dropTables, insert, delete: deleteRows })[statement.type](statement, server, say);
+        const steps = [];
+        ({ createdatabase, dropdatabase, use, createtable: createTable, droptable: dropTables, insert, update: updateRows, delete: deleteRows })[statement.type](statement, server, say, steps);
+        if (result) result.steps = steps;
       } catch (err) {
         if (err instanceof SqlError && err.at === undefined) err.at = statement.at;
         throw err;
@@ -667,10 +721,18 @@
       if (value === null && c.required) throw new SqlError(`Column '${c.name}' cannot be null`);
       return store(c, value);
     });
+    checkRow(server, table, row, table.rows);
+    const auto = table.columns.findIndex(c => c.auto);
+    if (auto >= 0) table.next = Math.max(table.next, row[auto] + 1);
+    table.rows.push(row);
+  }
+
+  /** Stops with an error if a constraint doesn't allow a row. others are the rows already in the table. */
+  function checkRow(server, table, row, others) {
     const at = name => table.columns.findIndex(c => c.name === name);
     [table.primary, ...table.unique].filter(key => key.length).forEach(key => {
       const cells = key.map(n => row[at(n)]);
-      if (!cells.includes(null) && table.rows.some(r => key.every((n, k) => compare(r[at(n)], cells[k]) === 0))) {
+      if (!cells.includes(null) && others.some(r => key.every((n, k) => compare(r[at(n)], cells[k]) === 0))) {
         throw new SqlError(`Duplicate entry '${cells.map(show).join('-')}' for key '${table.name}.${key === table.primary ? 'PRIMARY' : key[0]}'`);
       }
     });
@@ -683,12 +745,9 @@
         .some(r => f.others.every((n, k) => compare(r[parent.columns.findIndex(c => c.name === n)], cells[k]) === 0));
       if (!found) throw new SqlError(`Cannot add or update a child row: a foreign key constraint fails (${f.columns.join(', ')} must be in ${f.table})`);
     });
-    const auto = table.columns.findIndex(c => c.auto);
-    if (auto >= 0) table.next = Math.max(table.next, row[auto] + 1);
-    table.rows.push(row);
   }
 
-  function insert(s, server, say) {
+  function insert(s, server, say, steps) {
     const table = findTable(server, s.table);
     const places = s.columns ? s.columns.map(n => {
       const at = table.columns.findIndex(c => same(c.name, n));
@@ -697,24 +756,86 @@
     }) : table.columns.map((c, i) => i);
     const before = table.rows.slice();
     s.rows.forEach((row, n) => {
-      if (row.length !== places.length) throw new SqlError(`Column count doesn't match value count at row ${n + 1}`);
+      if (row.length !== places.length) throw new SqlError(`Column count doesn't match value count at row ${n + 1}`, `There ${row.length === 1 ? 'is 1 value' : `are ${row.length} values`} for ${places.length} columns: ${places.map(k => table.columns[k].name).join(', ')}.`);
       const values = table.columns.map(() => undefined);
-      row.forEach((value, k) => { values[places[k]] = value === null ? undefined : evaluate(value, { server, sources: [], row: [], work: { rows: 0 } }); });
+      row.forEach((value, k) => {
+        if (value && value.type === 'column') throw new SqlError(`Unknown column '${value.text}' in 'field list'`, `If ${value.text} is text, it needs quotes: '${value.text}'.`, value.at);
+        values[places[k]] = value === null ? undefined : evaluate(value, { server, sources: [], row: [], work: { rows: 0 } });
+      });
       try { addRow(server, table, values); } catch (err) { table.rows = before; throw err; }
     });
+    const added = table.rows.slice(before.length);
+    steps.push({ title: 'INSERT INTO adds to the end of the table', sql: `INSERT INTO ${table.name}`, columns: table.columns.map(c => c.name), rows: table.rows, marked: table.rows.map(row => added.includes(row)),
+      note: s.columns && s.columns.length < table.columns.length ? 'Columns that weren\'t listed are filled in by the database, or left empty.' : 'The values go into the columns in order.' });
     say(`${s.rows.length} row${s.rows.length === 1 ? '' : 's'} added to ${table.name}.`);
   }
 
-  function deleteRows(s, server, say) {
-    const table = findTable(server, s.table);
+  /** The rows of a table that a WHERE chooses, or all of them if there isn't one. */
+  function chosenRows(s, server, table, steps) {
     const env = row => ({ server, sources: [{ alias: table.name, table }], row: [row], work: { rows: 0 }, clause: 'where clause' });
-    const gone = table.rows.filter(row => !s.where || truth(evaluate(s.where, env(row))));
-    Object.values(currentTables(server)).forEach(child => child.foreign.filter(f => f.table === table.name).forEach(f => {
-      const linked = child.rows.some(r => gone.some(g => f.columns.every((n, k) =>
-        compare(r[child.columns.findIndex(c => c.name === n)], g[table.columns.findIndex(c => c.name === f.others[k])]) === 0)));
-      if (linked) throw new SqlError(`Cannot delete or update a parent row: a foreign key constraint fails (${child.name} still uses these rows)`);
-    }));
+    // Try the names even when the table is empty, so mistakes always show.
+    if (s.where) evaluate(s.where, env(table.columns.map(() => null)));
+    const kept = table.rows.map(row => !s.where || truth(evaluate(s.where, env(row))) === true);
+    const count = kept.filter(Boolean).length;
+    steps.push({ title: s.where ? 'WHERE checks each row' : 'There is no WHERE, so every row is chosen', sql: s.whereText || `${s.type.toUpperCase()} ${s.type === 'delete' ? 'FROM ' : ''}${table.name}`,
+      columns: table.columns.map(c => c.name), rows: table.rows, kept, verdict: 'Chosen?', note: `${count} of ${table.rows.length} rows will be ${s.type === 'delete' ? 'deleted' : 'changed'}.` });
+    return table.rows.filter((row, k) => kept[k]);
+  }
+
+  function updateRows(s, server, say, steps) {
+    const table = findTable(server, s.table);
+    const places = s.sets.map(({ column, at }) => {
+      const place = table.columns.findIndex(c => same(c.name, column));
+      if (place < 0) throw new SqlError(`Unknown column '${column}' in 'field list'`, `The columns of ${table.name} are ${table.columns.map(c => c.name).join(', ')}.`, at);
+      return place;
+    });
+    const chosen = chosenRows(s, server, table, steps);
+    const rows = table.rows.slice();
+    const changed = [];
+    chosen.forEach(old => {
+      const row = old.slice();
+      // As in MySQL, each value can use the columns that have been set before it.
+      s.sets.forEach(({ value, at }, k) => {
+        const column = table.columns[places[k]];
+        try {
+          const result = evaluate(value, { server, sources: [{ alias: table.name, table }], row: [row], work: { rows: 0 }, clause: 'field list' });
+          if (result === null && column.required) throw new SqlError(`Column '${column.name}' cannot be null`);
+          row[places[k]] = store(column, result);
+        } catch (err) { if (err instanceof SqlError && err.at === undefined) err.at = at; throw err; }
+      });
+      if (row.every((v, k) => v === old[k])) return;
+      const place = rows.indexOf(old);
+      checkRow(server, table, row, rows.filter((r, k) => k !== place));
+      children(server, table).forEach(({ child, link, from, to }) => {
+        const moved = to.some(k => compare(old[k], row[k]) !== 0);
+        if (moved && child.rows.some(r => from.every((c, k) => compare(r[c], old[to[k]]) === 0))) throw new SqlError(`Cannot delete or update a parent row: a foreign key constraint fails (${child.name} still uses ${link.others.join(', ')} ${show(old[to[0]])})`);
+      });
+      rows[place] = row;
+      changed.push(row);
+    });
+    table.rows = rows;
+    steps.push({ title: 'SET changes the values in those rows', sql: s.setText, columns: table.columns.map(c => c.name), rows, marked: rows.map(row => changed.includes(row)), note: '' });
+    say(`${changed.length} row${changed.length === 1 ? '' : 's'} changed in ${table.name}.${chosen.length > changed.length ? ` ${changed.length ? 'Others' : 'Any others'} already had the new values.` : ''}`);
+  }
+
+  /** The foreign keys that look up a table: { child, link, from, to }, where from and to are places in the rows. */
+  function children(server, table) {
+    return Object.values(currentTables(server)).flatMap(child => child.foreign.filter(f => f.table === table.name).map(link => ({
+      child, link,
+      from: link.columns.map(n => child.columns.findIndex(c => c.name === n)),
+      to: link.others.map(n => table.columns.findIndex(c => c.name === n))
+    })));
+  }
+
+  function deleteRows(s, server, say, steps) {
+    const table = findTable(server, s.table);
+    const gone = chosenRows(s, server, table, steps);
+    children(server, table).forEach(({ child, from, to }) => {
+      const linked = child.rows.some(r => gone.some(g => from.every((c, k) => compare(r[c], g[to[k]]) === 0)));
+      if (linked) throw new SqlError(`Cannot delete or update a parent row: a foreign key constraint fails (${child.name} still uses these rows)`, `Those rows of ${child.name} would have to be deleted first.`);
+    });
     table.rows = table.rows.filter(row => !gone.includes(row));
+    steps.push({ title: 'DELETE removes those rows', sql: `DELETE FROM ${table.name}`, columns: table.columns.map(c => c.name), rows: table.rows, note: `${table.rows.length} row${table.rows.length === 1 ? ' is' : 's are'} left.` });
     say(`${gone.length} row${gone.length === 1 ? '' : 's'} deleted from ${table.name}. The table is still there.`);
   }
 
@@ -932,7 +1053,7 @@
         addStep({ title: 'The subquery runs first', sql: n.query.text, columns: inner.columns, rows: inner.rows,
           note: n.type === 'exists' ? `It gives ${plural(inner.rows.length, 'row')}, so EXISTS is ${inner.rows.length ? 'true' : 'false'}.` : inner.rows.length === 1 ? 'It gives one value, which the main query uses.' : `It gives ${plural(inner.rows.length, 'value')}, which the main query uses.` });
       });
-      if (sources.length) addStep({ title: 'FROM gets the rows', sql: query.clause.from, columns: wide.columns, rows: rows.map(wide.of), note: `There ${rows.length === 1 ? 'is' : 'are'} ${plural(rows.length, 'row')} to start with.` });
+      if (sources.length) addStep({ title: 'FROM gets the rows', sql: query.clause.from, columns: wide.columns, rows: rows.map(wide.of), note: `There ${rows.length === 1 ? 'is' : 'are'} ${plural(rows.length, 'row')} to start with.${sources.length > 1 && sources.slice(1).every(s => !s.on && !s.merged) ? ' Every row of each table is paired with every row of the others.' : ''}` });
     }
 
     // WHERE
@@ -1186,6 +1307,23 @@
     if (missing) return `${missing.columns.join(', ')} should look up ${missing.table}, so it needs a foreign key.`;
     if (mine.foreign.some(f => !model.foreign.some(o => link(o) === link(f)))) return `${mine.name} has a foreign key it shouldn't have.`;
     if (mine.rows.length !== model.rows.length) return `${mine.name} should have ${model.rows.length} rows, but it has ${mine.rows.length}.`;
+    return rowProblem(mine, model);
+  }
+
+  /** Which row has the wrong values, or ''. */
+  function rowProblem(mine, model) {
+    const places = model.columns.map(c => mine.columns.findIndex(o => same(o.name, c.name)));
+    const rows = mine.rows.map(row => places.map(k => row[k]));
+    if (sameRows(rows, model.rows, false)) return '';
+    const key = model.primary.map(n => model.columns.findIndex(c => c.name === n));
+    if (!key.length) return `Some of the values in ${model.name} aren't right.`;
+    const describe = row => key.map(k => `${model.columns[k].name} ${show(row[k])}`).join(', ');
+    for (const right of model.rows) {
+      const own = rows.find(row => key.every(k => cellsMatch(row[k], right[k])));
+      if (!own) return `${model.name} should have a row with ${describe(right)}.`;
+      const wrong = right.findIndex((v, k) => !cellsMatch(own[k], v));
+      if (wrong >= 0) return `In ${model.name}, the ${model.columns[wrong].name} for ${describe(right)} should be ${show(right[wrong])}, not ${show(own[wrong])}.`;
+    }
     return '';
   }
 
@@ -1193,6 +1331,7 @@
    * Marks SQL by running it, not by comparing it with the model answer, so any way that works is right.
    * It is run on data.rows and data.otherRows, so a typed-in answer doesn't pass. New tables are also
    * tried with the rows in q.probes, to see that their constraints let in the right ones.
+   * q.tables, if given, lists the only tables there are.
    */
   function markCode(q, answer, data) {
     const code = wholeCode(q, answer);
@@ -1200,7 +1339,7 @@
     const offset = q.before ? joined(q.before).split('\n').length : 0;
     let shown;
     for (const rows of [data.rows, data.otherRows]) {
-      const options = { setup: joined(data.setup), rows };
+      const options = { setup: joined(data.setup), rows, tables: q.tables };
       const result = run(code, options);
       shown = shown || result;
       const fail = reason => ({ right: false, reason, result: shown });
@@ -1212,9 +1351,9 @@
       if (right.error) throw new Error(`The model answer doesn't work: ${right.error.message}`);
       const selects = right.outputs.filter(o => o.columns);
       let problem = selects.length ? answerProblem(result.outputs.filter(o => o.columns).pop(), selects[selects.length - 1]) : '';
-      if (problem && rows !== data.rows) problem = 'The answer is right for these rows, but it would be wrong if the rows in the tables changed.';
       problem = problem || serverProblem(result.server, right.server);
-      if (problem) return fail(problem);
+      if (problem && rows !== data.rows) problem = `The ${selects.length ? 'answer' : 'result'} is right for these rows, but it would be wrong if the rows in the tables changed.`;
+      if (problem) return fail([problem, ...new Set(result.tips)].join(' '));
       for (const probe of rows === data.rows ? q.probes || [] : []) {
         const table = findTable(result.server, probe.table);
         const before = table.rows.slice();

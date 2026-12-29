@@ -4,6 +4,21 @@
 .subtitle { font-size: 0.95rem; margin-bottom: 1.5rem; }
 [hidden] { display: none !important; }
 
+/* ── Levels ── */
+.levels { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; }
+.level {
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--purple-border);
+  border-radius: 999px;
+  padding: 0.45rem 1.1rem;
+  cursor: pointer;
+}
+.level:hover { border-color: var(--purple-light); }
+.level[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: var(--on-accent); font-weight: 500; }
+
 /* ── Stages ── */
 .stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1.5rem; }
 .stage {

@@ -84,6 +84,7 @@ n5,dbdd,5,Design,sheet,SQA 2023 past paper: Q14(a),https://www.sqa.org.uk/pastpa
 n5,dbdd,6,Design,slides,Lesson 405 - Query Design,https://docs.google.com/presentation/d/19K6to2y1tAyu9LrSbdYjfLq2K15jJXgTHGAQjoF8enM/present,,,Query design
 n5,dbdd,7,Implementation,slides,Lesson 406 - Creating Databases using MS Access,https://docs.google.com/presentation/d/1Rbi4R1Rs7Q0HqHxm6DaSUkJqK4PO1IblGRi3xa7ZORo/present,,,Creating a database
 n5,dbdd,8,Implementation,slides,Lesson 407 - Referential Integrity,https://docs.google.com/presentation/d/19RaFDG2Vk5m7qxzUwPGI_4hi4_Wzt5O8e238DJahoEc/present,,,Referential integrity
+n5,dbdd,8,Implementation,practice,SQL and databases practice,https://csteachian.github.io/csteach-resources/sql/?level=n5,,,
 n5,dbdd,8,Implementation,sheet,SQA 2018 past paper: Q20(e),https://www.sqa.org.uk/pastpapers/papers/papers/2018/N5_Computing-Science_QP_2018.pdf,extension,,
 n5,dbdd,8,Implementation,sheet,SQA 2023 past paper: Q14(c),https://www.sqa.org.uk/pastpapers/papers/papers/2023/N5_Computing-Science_QP_2023.pdf,extension,,
 n5,dbdd,9,Testing and evaluation,slides,Lesson 408 - Testing,https://docs.google.com/presentation/d/173hoFYAexCF-hIlfJi4qRdEbvz2WVgFMNL5uXfd4gNc/present,,,Database testing
@@ -123,6 +124,7 @@ n5,revision,1,Past papers and practice,sheet,Past papers aligned to course speci
 n5,revision,1,Past papers and practice,link,SQA past papers,https://www.sqa.org.uk/pastpapers/findpastpaper.htm,,,
 n5,revision,1,Past papers and practice,practice,Pseudocode to Python converter,https://csteachian.github.io/csteach-resources/p2pc/?level=n5,,,
 n5,revision,1,Past papers and practice,practice,HTML and CSS practice,https://csteachian.github.io/csteach-resources/htmlcss/?level=n5,,,
+n5,revision,1,Past papers and practice,practice,SQL and databases practice,https://csteachian.github.io/csteach-resources/sql/?level=n5,,,
 n5,revision,2,Useful revision websites,link,Course files on GitHub,https://github.com/csteachian/SQA_N5_ComputingScience,,,
 n5,revision,2,Useful revision websites,link,GitHub files (all N5 projects),https://github.com/stars/csteachian/lists/5-n5-computing-science,,,
 n5,revision,2,Useful revision websites,link,Achieve (Hashtag Learning),https://achieve.hashtag-learning.co.uk/,,,

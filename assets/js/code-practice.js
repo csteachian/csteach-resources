@@ -23,6 +23,8 @@
 //   markChoice(q, value, model)   optional: marks a choice as mark does, for its result, reason and test
 //   testGoal            optional: true to call showGoal again with the test that was marked
 //   onBlank(n)          optional: when the student goes to blank n
+//   firstLevel          optional: the level the page had before it had others. Progress saved then is kept
+//                       there, and a lesson's link with no level still opens it
 //   finish()            optional: when the final screen shows
 //   indent, nextIndent(line)      optional: one level of indentation, and the indentation after a line
 
@@ -73,6 +75,9 @@ function codePractice(data, page) {
   const start = () => ({ stage: 0, done: [], places: {} });
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch (err) { /* start again */ }
+  if (levels && page.firstLevel && saved.places && !saved.levels) {
+    saved = { level: page.firstLevel, levels: { [page.firstLevel]: { stage: saved.stage, done: saved.done, places: saved.places } } };
+  }
   const store = Object.assign(levels ? { level: levels[0].id, levels: {} } : start(), saved);
   const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (err) { /* private mode */ } };
 
@@ -85,7 +90,8 @@ function codePractice(data, page) {
   }
   // A link can open the page at a level: ?level=higher
   const asked = new URLSearchParams(location.search).get('level');
-  if (levels) setLevel(levels.some(l => l.id === asked) ? asked : store.level);
+  const inLesson = window.parent !== window;
+  if (levels) setLevel(levels.some(l => l.id === asked) ? asked : (inLesson && page.firstLevel) || store.level);
 
   if (!stages[progress.stage]) progress.stage = 0;
   const stage = () => stages[progress.stage];

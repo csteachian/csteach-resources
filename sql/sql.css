@@ -20,7 +20,9 @@
 .db-table th, .db-table td { white-space: nowrap; }
 #dbTable .table-scroll { max-height: none; } /* every row shows, so none is missed */
 #dbTable .db-table th, #dbTable .db-table td, #resultBox .db-table td:last-child { white-space: normal; }
-#dbTable .db-table td.date { white-space: nowrap; }
+.afterwards .db-table th, .afterwards .db-table td { white-space: normal; padding-inline: 0.3rem; }
+.afterwards { max-height: none; } /* every column and row fits, so the change can be seen */
+#dbTable .db-table td.date, .afterwards .db-table td.date { white-space: nowrap; }
 #dbTable .db-table th, #dbTable .db-table td, #resultBox .db-table th, #resultBox .db-table td { padding-inline: 0.35rem; }
 .db-table .null { font-style: italic; }
 .db-table tr.kept td { background: rgba(var(--ok-rgb), 0.12); color: var(--heading); }

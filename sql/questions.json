@@ -89,13 +89,15 @@
     "Hotel": [
       ["PT01", "River House", 1, 4, "Full Board", 130],
       ["PT02", "Salmon Leap", 1, 2, "Room Only", 60],
+      ["AV02", "Pine Lodge", 1, 3, "Bed and Breakfast", 72],
+      ["OB02", "Sea Breeze", 2, 2, "Room Only", 90],
       ["DU01", "Discovery Point", 2, 4, "Half Board", 99],
       ["AR01", "Signal Tower", 3, 1, "Room Only", 50],
       ["AR02", "Red Cliffs", 3, 3, "Bed and Breakfast", 175]
     ],
     "Customer": [
       [1, "Rory", "Bain", "Oban"],
-      [2, "Mairi", "Lennox", "Largs"],
+      [2, "Mairi", "Lennox", "Glasgow"],
       [3, "Tom", "Okafor", "Perth"],
       [4, "Zara", "Ali", "Dundee"]
     ],
@@ -103,17 +105,1036 @@
       ["PT01", 2, "2027-01-04", 6, 2],
       ["PT01", 4, "2027-01-15", 1, 6],
       ["AR01", 2, "2027-02-01", 5, 1],
-      ["AR02", 4, "2027-03-20", 8, 4],
+      ["AR02", 4, "2027-03-01", 8, 4],
+      ["OB02", 3, "2027-07-04", 2, 3],
       ["DU01", 1, "2027-06-11", 3, 2]
     ]
   },
 
   "stages": [
+    { "id": "choose", "title": "Choose", "about": "Pick the SQL that does the job." },
+    { "id": "blanks", "title": "Fill in the blanks", "about": "Most of the SQL is there. Type what is missing." },
+    { "id": "write", "title": "Write it yourself", "about": "An empty box. Write the SQL." }
+  ],
+
+  "levels": [
     {
-      "id": "choose",
-      "title": "Choose",
-      "about": "Pick the SQL that does the job.",
-      "questions": [
+      "id": "n5",
+      "label": "National 5",
+      "tables": ["Resort", "Hotel"],
+      "choose": [
+        {
+          "skill": "Choose the columns",
+          "task": "The query should show just the name and star rating of every hotel. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT ____",
+            "FROM Hotel;"
+          ],
+          "options": ["hotelName, starRating", "hotelName AND starRating", "hotelName starRating", "*"],
+          "hints": [
+            "SELECT is followed by a list of columns. How are the items in the list kept apart?",
+            "A * would show every column. You want two columns, with a comma between them."
+          ],
+          "steps": [
+            "SELECT says which columns to show, and FROM says which table they are in.",
+            "The two columns are hotelName and starRating.",
+            "They are a list, so they need a comma between them. AND is for joining conditions."
+          ]
+        },
+        {
+          "skill": "Search for some text",
+          "task": "The query should show the hotels that are Room Only. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName",
+            "FROM Hotel",
+            "WHERE ____;"
+          ],
+          "options": ["mealPlan = 'Room Only'", "mealPlan = Room Only", "'mealPlan' = 'Room Only'", "mealPlan 'Room Only'"],
+          "hints": [
+            "A condition has a column, a sign to compare with, and a value.",
+            "The value is text, so it goes in quotes. The name of a column doesn't."
+          ],
+          "steps": [
+            "The column to check is mealPlan. It is a name, so it has no quotes.",
+            "Room Only is text, so it does need quotes.",
+            "Put = between them: mealPlan = 'Room Only'"
+          ]
+        },
+        {
+          "skill": "Read a query with two conditions",
+          "task": "Look at the Hotel table. What will this query show?",
+          "table": "Hotel",
+          "predict": true,
+          "code": [
+            "SELECT hotelName",
+            "FROM Hotel",
+            "WHERE starRating = 4",
+            "AND pricePersonNight < 120;"
+          ],
+          "options": ["Mountain View", "Rainbow Quay", "Festival House", "Ferry Lights"],
+          "hints": [
+            "AND means that both conditions must be true. Start by finding the 4 star hotels.",
+            "There are three 4 star hotels. Which of them costs less than 120?"
+          ],
+          "steps": [
+            "The 4 star hotels are Mountain View, Festival House and Rainbow Quay.",
+            "Their prices are 110, 165 and 128.",
+            "Only 110 is less than 120, so the query shows Mountain View."
+          ]
+        },
+        {
+          "skill": "Join two conditions",
+          "task": "The query should show every hotel that has 2 stars, and every hotel that costs more than 200. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, starRating, pricePersonNight",
+            "FROM Hotel",
+            "WHERE starRating = 2 ____ pricePersonNight > 200;"
+          ],
+          "options": ["OR", "AND", ",", "WHERE"],
+          "hints": [
+            "Does a hotel have to pass both conditions to be shown, or is one enough?",
+            "No 2 star hotel costs more than 200, so asking for both would show nothing."
+          ],
+          "steps": [
+            "The task uses the word \"and\", but it wants two lots of hotels, not hotels that are both.",
+            "AND only keeps a row if both conditions are true.",
+            "OR keeps a row if at least one of them is true."
+          ]
+        },
+        {
+          "skill": "Sort by two fields",
+          "task": "The query should put the hotels with the most stars first. Hotels with the same number of stars should go from cheapest to most expensive. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, starRating, pricePersonNight",
+            "FROM Hotel",
+            "ORDER BY ____;"
+          ],
+          "options": [
+            "starRating DESC, pricePersonNight ASC",
+            "starRating ASC, pricePersonNight DESC",
+            "pricePersonNight ASC, starRating DESC",
+            "pricePersonNight DESC, starRating ASC"
+          ],
+          "hints": [
+            "The field that matters most is written first. The second only decides the order when the first is the same.",
+            "ASC goes from low to high, and DESC goes from high to low. Which does each field need?"
+          ],
+          "steps": [
+            "Stars matter most, so starRating is written first.",
+            "The most stars should be at the top, which is high to low: DESC.",
+            "Cheapest first is low to high, so the second field is pricePersonNight ASC."
+          ]
+        },
+        {
+          "skill": "Link two tables",
+          "task": "The query should show each hotel with the name of the resort it is in. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, resortName",
+            "FROM Resort, Hotel",
+            "WHERE ____;"
+          ],
+          "options": [
+            "Resort.resortID = Hotel.resortID",
+            "resortID = resortID",
+            "Resort = Hotel",
+            "resortName = hotelName"
+          ],
+          "hints": [
+            "Look at both tables. Which column of Hotel says where the hotel is, and what does it look up in Resort?",
+            "Both tables have a column with that name, so write the name of the table and a dot in front of each one."
+          ],
+          "steps": [
+            "resortID is the primary key of Resort. In Hotel, it is a foreign key.",
+            "A hotel goes with the resort that has the same resortID, so the two must be equal.",
+            "Both columns have the same name, so the table goes in front: Resort.resortID = Hotel.resortID"
+          ]
+        },
+        {
+          "skill": "Add a new record",
+          "task": "Portree is an Island resort, and its resortID is 8. What goes in the gap to add it to the table?",
+          "table": "Resort",
+          "code": [
+            "INSERT INTO Resort",
+            "VALUES ____;"
+          ],
+          "options": [
+            "(8, 'Portree', 'Island')",
+            "(8, Portree, Island)",
+            "('Portree', 'Island', 8)",
+            "8, 'Portree', 'Island'"
+          ],
+          "hints": [
+            "The values go in brackets, in the same order as the columns of the table.",
+            "Look at the order of the columns in Resort. Then check which of the values are text, because text needs quotes."
+          ],
+          "steps": [
+            "The columns are resortID, resortName and resortType, so the values go in that order.",
+            "Portree and Island are text, so they need quotes. 8 is a number, so it doesn't.",
+            "The whole list goes in brackets: (8, 'Portree', 'Island')"
+          ]
+        },
+        {
+          "skill": "Change a record",
+          "task": "The hotel with the hotelRef AV02 now costs 80. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "UPDATE Hotel",
+            "____",
+            "WHERE hotelRef = 'AV02';"
+          ],
+          "options": [
+            "SET pricePersonNight = 80",
+            "SET 80 = pricePersonNight",
+            "VALUES (80)",
+            "pricePersonNight = 80"
+          ],
+          "hints": [
+            "UPDATE says which table to change, and WHERE says which row. What is still missing?",
+            "A word is needed before the column, to say that it is being given a new value. VALUES belongs with INSERT."
+          ],
+          "steps": [
+            "UPDATE Hotel says which table to change.",
+            "SET gives a column its new value: SET pricePersonNight = 80",
+            "WHERE makes sure that only one hotel changes. Without it, every hotel would cost 80."
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "skill": "Write a simple query",
+          "task": "Show the name and price of the hotels that cost less than 80.",
+          "table": "Hotel",
+          "code": [
+            "____ hotelName, pricePersonNight",
+            "____ Hotel",
+            "____ pricePersonNight < 80;"
+          ],
+          "blanks": [
+            { "answers": ["SELECT", "select"], "hint": "This word comes first in every query, before the list of columns to show." },
+            { "answers": ["FROM", "from"], "hint": "This word goes before the name of the table." },
+            { "answers": ["WHERE", "where"], "hint": "This word goes before a condition that chooses which rows to show." }
+          ],
+          "steps": [
+            "SELECT lists the columns to show.",
+            "FROM says which table to look in.",
+            "WHERE says which rows to show: the ones where the condition is true."
+          ]
+        },
+        {
+          "skill": "Use two conditions",
+          "task": "Show the 3 star hotels that cost more than 70.",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, pricePersonNight",
+            "FROM Hotel",
+            "WHERE starRating ____ 3",
+            "____ pricePersonNight ____ 70;"
+          ],
+          "blanks": [
+            { "answers": ["="], "hint": "The star rating should be exactly 3." },
+            { "answers": ["AND", "and"], "hint": "A hotel is only shown if both conditions are true." },
+            { "answers": [">"], "hint": "The price should be more than 70. Which sign means \"more than\"?" }
+          ],
+          "steps": [
+            "The first condition is starRating = 3.",
+            "The second condition is pricePersonNight > 70.",
+            "A hotel must pass both, so they are joined with AND."
+          ]
+        },
+        {
+          "skill": "Search for either of two values",
+          "task": "Show the resorts that are Coastal or Island.",
+          "table": "Resort",
+          "code": [
+            "SELECT resortName, resortType",
+            "FROM Resort",
+            "WHERE resortType = 'Coastal'",
+            "____ ____ = 'Island';"
+          ],
+          "blanks": [
+            { "answers": ["OR", "or"], "hint": "A resort only has one type, so it can't be both. One true condition is enough." },
+            { "answers": ["resortType", "Resort.resortType"], "hint": "Each side needs a whole condition, so the name of the column is written again." }
+          ],
+          "steps": [
+            "The first condition finds the Coastal resorts.",
+            "OR means that a row is kept if either condition is true.",
+            "The second condition must be complete too: resortType = 'Island'"
+          ]
+        },
+        {
+          "skill": "Put the answer in order",
+          "task": "Show every resort, sorted by type from A to Z. Resorts of the same type should go from Z to A by name.",
+          "table": "Resort",
+          "code": [
+            "SELECT resortType, resortName",
+            "FROM Resort",
+            "____ resortType ____, resortName ____;"
+          ],
+          "blanks": [
+            { "answers": ["ORDER BY", "order by"], "hint": "Two words. The second one is BY." },
+            { "answers": ["ASC", "asc"], "hint": "A to Z is ascending order. SQL uses the first three letters." },
+            { "answers": ["DESC", "desc"], "hint": "Z to A is descending order. SQL uses the first four letters." }
+          ],
+          "steps": [
+            "ORDER BY sorts the answer, and it always goes at the end.",
+            "The types go from A to Z, which is ascending: ASC.",
+            "The names go from Z to A, which is descending: DESC."
+          ]
+        },
+        {
+          "skill": "Search in two linked tables",
+          "task": "Show the hotels that are in a City resort, with the name of the resort.",
+          "table": "Resort",
+          "code": [
+            "SELECT hotelName, resortName",
+            "FROM Resort, ____",
+            "WHERE Resort.resortID = ____",
+            "AND resortType = 'City';"
+          ],
+          "blanks": [
+            { "answers": ["Hotel", "hotel"], "hint": "The query shows a hotelName. Which table is that in?" },
+            { "answers": ["Hotel.resortID", "hotel.resortID"], "hint": "The primary key of Resort should equal the foreign key in the other table. Write the table, a dot, then the column." }
+          ],
+          "steps": [
+            "The names of hotels and the types of resort are in different tables, so FROM needs both.",
+            "Resort.resortID = Hotel.resortID links each hotel to its own resort. This is called an equi-join.",
+            "AND adds the search: only City resorts."
+          ]
+        },
+        {
+          "skill": "Add a new hotel",
+          "task": "Add Kerrera House to the table. Its hotelRef is OB03, it is in resort 2, and it has 4 stars. It is Half Board and costs 95.",
+          "table": "Hotel",
+          "code": [
+            "____ Hotel",
+            "____ ('OB03', 'Kerrera House', 2, 4, ____, 95);"
+          ],
+          "blanks": [
+            { "answers": ["INSERT INTO", "insert into"], "hint": "Two words. The new row is being put in to the table." },
+            { "answers": ["VALUES", "values"], "hint": "This word goes before the list in brackets, and says what the list holds. It is plural." },
+            { "answers": ["'Half Board'", "\"Half Board\""], "hint": "The fifth column is mealPlan. It is text, so don't forget the quotes." }
+          ],
+          "steps": [
+            "INSERT INTO Hotel says which table gets the new row.",
+            "VALUES is followed by the values in brackets, in the same order as the columns.",
+            "mealPlan is text, so 'Half Board' goes in quotes."
+          ]
+        },
+        {
+          "skill": "Change one record",
+          "task": "Change the price of the hotel with the hotelRef OB02 to 58.",
+          "table": "Hotel",
+          "code": [
+            "____ Hotel",
+            "____ pricePersonNight = 58",
+            "____ hotelRef = 'OB02';"
+          ],
+          "blanks": [
+            { "answers": ["UPDATE", "update"], "hint": "The statement is named after what it does: it brings a record up to date." },
+            { "answers": ["SET", "set"], "hint": "Three letters. It goes before the column that gets a new value." },
+            { "answers": ["WHERE", "where"], "hint": "Only one hotel should change. Which word chooses rows?" }
+          ],
+          "steps": [
+            "UPDATE says which table to change.",
+            "SET gives a column its new value.",
+            "WHERE chooses the row. hotelRef is the primary key, so only one row can match."
+          ]
+        },
+        {
+          "skill": "Remove a record",
+          "task": "The hotel with the hotelRef LA01 has closed. Remove it from the table.",
+          "table": "Hotel",
+          "code": [
+            "____ Hotel",
+            "WHERE ____ = 'LA01';"
+          ],
+          "blanks": [
+            { "answers": ["DELETE FROM", "delete from"], "hint": "Two words. The second one is the word that goes before a table in a query." },
+            { "answers": ["hotelRef", "Hotel.hotelRef"], "hint": "Look at the Hotel table. Which column has LA01 in it?" }
+          ],
+          "steps": [
+            "DELETE FROM Hotel removes rows from the Hotel table.",
+            "It removes whole rows, so there is no list of columns.",
+            "WHERE hotelRef = 'LA01' chooses the row. Without WHERE, every hotel would go."
+          ]
+        }
+      ],
+      "write": [
+        {
+          "skill": "Search one table",
+          "task": "Show the hotelName and mealPlan of the hotels that have 3 stars.",
+          "table": "Hotel",
+          "solution": [
+            "SELECT hotelName, mealPlan",
+            "FROM Hotel",
+            "WHERE starRating = 3;"
+          ],
+          "hints": [
+            "A query has three parts here: SELECT the columns, FROM the table, WHERE a condition is true.",
+            "Put a comma between the two columns. The condition is starRating = 3, and a number doesn't need quotes."
+          ],
+          "steps": [
+            "SELECT lists the two columns to show.",
+            "FROM says that they are in the Hotel table.",
+            "WHERE keeps the rows with a starRating of 3."
+          ]
+        },
+        {
+          "skill": "Search between two prices",
+          "task": "Show the hotelName and pricePersonNight of the hotels that cost more than 60 and less than 120.",
+          "table": "Hotel",
+          "solution": [
+            "SELECT hotelName, pricePersonNight",
+            "FROM Hotel",
+            "WHERE pricePersonNight > 60",
+            "AND pricePersonNight < 120;"
+          ],
+          "hints": [
+            "There are two conditions, and a hotel must pass both. Which word joins them?",
+            "Each condition must be complete, so write pricePersonNight twice: once with > and once with <."
+          ],
+          "steps": [
+            "The first condition is pricePersonNight > 60.",
+            "The second condition is pricePersonNight < 120. The column has to be written again.",
+            "AND keeps only the rows where both are true."
+          ]
+        },
+        {
+          "skill": "Search for either of two meal plans",
+          "task": "Show the hotelName, mealPlan and starRating of the hotels that are Half Board or Full Board.",
+          "table": "Hotel",
+          "solution": [
+            "SELECT hotelName, mealPlan, starRating",
+            "FROM Hotel",
+            "WHERE mealPlan = 'Half Board'",
+            "OR mealPlan = 'Full Board';"
+          ],
+          "hints": [
+            "There are two conditions about mealPlan. A hotel only has one meal plan, so it can't pass both.",
+            "Join two complete conditions with OR. The meal plans are text, so put them in quotes."
+          ],
+          "steps": [
+            "The first condition is mealPlan = 'Half Board', with the text in quotes.",
+            "The second is mealPlan = 'Full Board'.",
+            "OR keeps a row if either of them is true."
+          ]
+        },
+        {
+          "skill": "Sort by two fields",
+          "task": "Show the hotelName, starRating and pricePersonNight of every hotel. Put the most stars first. Hotels with the same number of stars should have the most expensive first.",
+          "table": "Hotel",
+          "solution": [
+            "SELECT hotelName, starRating, pricePersonNight",
+            "FROM Hotel",
+            "ORDER BY starRating DESC, pricePersonNight DESC;"
+          ],
+          "hints": [
+            "Every hotel is shown, so there is no WHERE. The query ends with ORDER BY and two fields, with a comma between them.",
+            "Both fields go from high to low. DESC only belongs to the field before it, so each field needs its own."
+          ],
+          "steps": [
+            "SELECT and FROM get the three columns of every hotel.",
+            "starRating is the first field in ORDER BY, because it matters most.",
+            "Both go from high to low, so both need DESC."
+          ]
+        },
+        {
+          "skill": "Search two linked tables",
+          "task": "Show the resortName, hotelName and starRating of the hotels with more than 3 stars. Sort them by resortName from A to Z, then by hotelName from A to Z.",
+          "table": "Hotel",
+          "solution": [
+            "SELECT resortName, hotelName, starRating",
+            "FROM Resort, Hotel",
+            "WHERE Resort.resortID = Hotel.resortID",
+            "AND starRating > 3",
+            "ORDER BY resortName ASC, hotelName ASC;"
+          ],
+          "hints": [
+            "The columns come from two tables, so both go in FROM. WHERE then needs a condition that links them.",
+            "The link is Resort.resortID = Hotel.resortID. Add the search with AND, and finish with ORDER BY."
+          ],
+          "steps": [
+            "resortName is in Resort, and the other two columns are in Hotel, so FROM lists both tables.",
+            "Resort.resortID = Hotel.resortID matches each hotel with its own resort.",
+            "AND starRating > 3 chooses the hotels.",
+            "ORDER BY goes last, with the two fields in order of importance."
+          ]
+        },
+        {
+          "skill": "Add a record",
+          "task": "Add a new hotel to the Hotel table. Its hotelRef is AV03 and its name is Red Squirrel. It is in resort 1, has 2 stars, is Room Only, and costs 60.",
+          "table": "Hotel",
+          "solution": [
+            "INSERT INTO Hotel",
+            "VALUES ('AV03', 'Red Squirrel', 1, 2, 'Room Only', 60);"
+          ],
+          "hints": [
+            "Use INSERT INTO with the name of the table, then VALUES with a list in brackets.",
+            "Put the six values in the same order as the columns of the table. Three of them are text, so they need quotes."
+          ],
+          "steps": [
+            "INSERT INTO Hotel says which table to add to.",
+            "The values go in the same order as the columns: hotelRef, hotelName, resortID, starRating, mealPlan, pricePersonNight.",
+            "Text goes in quotes, and numbers don't."
+          ]
+        },
+        {
+          "skill": "Change two values in a record",
+          "task": "The hotel with the hotelRef AV02 is changing. Make it Half Board, with a price of 90.",
+          "table": "Hotel",
+          "solution": [
+            "UPDATE Hotel",
+            "SET mealPlan = 'Half Board', pricePersonNight = 90",
+            "WHERE hotelRef = 'AV02';"
+          ],
+          "hints": [
+            "The three parts are UPDATE the table, SET the new values, WHERE the row is the right one.",
+            "Write SET once, with a comma between the two changes. Don't use AND there."
+          ],
+          "steps": [
+            "UPDATE Hotel says which table to change.",
+            "SET gives both columns their new values, with a comma between them.",
+            "WHERE hotelRef = 'AV02' makes sure that no other hotel changes."
+          ]
+        },
+        {
+          "skill": "Remove records",
+          "task": "Remove every hotel that is Bed and Breakfast and costs less than 80.",
+          "table": "Hotel",
+          "solution": [
+            "DELETE FROM Hotel",
+            "WHERE mealPlan = 'Bed and Breakfast'",
+            "AND pricePersonNight < 80;"
+          ],
+          "hints": [
+            "Use DELETE FROM with the name of the table. The conditions after WHERE work as they do in a query.",
+            "A hotel must pass both conditions before it is removed, so join them with AND."
+          ],
+          "steps": [
+            "DELETE FROM Hotel removes whole rows, so it doesn't list any columns.",
+            "WHERE chooses which rows go. Both conditions must be true, so they are joined with AND.",
+            "You can test a WHERE safely in a SELECT first, to see which rows it chooses."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "higher",
+      "label": "Higher",
+      "choose": [
+        {
+          "skill": "Use a wildcard",
+          "task": "The query should show the hotels with a name that starts with C. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName",
+            "FROM Hotel",
+            "WHERE hotelName ____;"
+          ],
+          "options": ["LIKE 'C%'", "= 'C%'", "LIKE '%C'", "LIKE 'C'"],
+          "hints": [
+            "The wildcard % stands for any number of characters. It goes where you don't know, or don't mind, what the text is.",
+            "The C comes first, then anything. With =, the % would just be an ordinary character."
+          ],
+          "steps": [
+            "The name has to start with C, so C is first in the pattern.",
+            "Anything can come after it, which is the wildcard %. The pattern is 'C%'.",
+            "Wildcards only work with LIKE."
+          ]
+        },
+        {
+          "skill": "Choose an aggregate function",
+          "task": "The query should show the average price of a hotel. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT ____ AS averagePrice",
+            "FROM Hotel;"
+          ],
+          "options": ["AVG(pricePersonNight)", "SUM(pricePersonNight)", "AVERAGE(pricePersonNight)", "COUNT(pricePersonNight)"],
+          "hints": [
+            "The aggregate functions are MIN, MAX, AVG, SUM and COUNT. Which one gives an average?",
+            "SQL shortens the word to three letters."
+          ],
+          "steps": [
+            "An aggregate function works out one value from many rows.",
+            "SUM would add up the prices, and COUNT would say how many there are.",
+            "AVG gives the average. The column goes in brackets."
+          ]
+        },
+        {
+          "skill": "Read an aggregate query",
+          "task": "Look at the Booking table. What will this query show?",
+          "table": "Booking",
+          "predict": true,
+          "code": [
+            "SELECT MAX(numberNights)",
+            "FROM Booking",
+            "WHERE numberInParty = 2;"
+          ],
+          "options": ["4", "7", "5", "2"],
+          "hints": [
+            "WHERE works first. Find the bookings for a party of 2 before you do anything else.",
+            "Look at the numberNights of those bookings only. MAX gives the highest one."
+          ],
+          "steps": [
+            "WHERE keeps the five bookings with a numberInParty of 2.",
+            "Their numberNights are 3, 2, 4, 3 and 2.",
+            "MAX gives the highest of these: 4."
+          ]
+        },
+        {
+          "skill": "Group rows together",
+          "task": "The query should show how many hotels there are for each meal plan. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT mealPlan, COUNT(*) AS noHotels",
+            "FROM Hotel",
+            "____;"
+          ],
+          "options": ["GROUP BY mealPlan", "GROUP BY hotelRef", "ORDER BY mealPlan", "GROUP BY COUNT(*)"],
+          "hints": [
+            "The answer needs one row for each meal plan. What has to be put together before the hotels are counted?",
+            "ORDER BY only sorts. To count each meal plan by itself, put the hotels with the same one into a group."
+          ],
+          "steps": [
+            "\"For each meal plan\" is a clue that the query needs GROUP BY.",
+            "GROUP BY mealPlan puts the hotels with the same meal plan together.",
+            "COUNT(*) then counts the rows in each group."
+          ]
+        },
+        {
+          "skill": "Work out a value",
+          "task": "The query should show the total cost of each booking. Every person in the party pays the price for every night. What goes in the gap?",
+          "table": "Booking",
+          "code": [
+            "SELECT hotelName, startDate, ____ AS totalCost",
+            "FROM Hotel, Booking",
+            "WHERE Hotel.hotelRef = Booking.hotelRef;"
+          ],
+          "options": [
+            "pricePersonNight * numberNights * numberInParty",
+            "pricePersonNight * numberNights",
+            "pricePersonNight + numberNights + numberInParty",
+            "SUM(pricePersonNight)"
+          ],
+          "hints": [
+            "Work one out by hand first: 2 people for 3 nights, at 110 each a night.",
+            "It is a calculation on the columns of one row, so it doesn't need an aggregate function. Three columns are multiplied."
+          ],
+          "steps": [
+            "The price for one person is pricePersonNight * numberNights.",
+            "Everyone in the party pays that, so multiply by numberInParty as well.",
+            "AS totalCost gives the computed column a name. This is an alias."
+          ]
+        },
+        {
+          "skill": "Link three tables",
+          "task": "The query should show who has booked which hotel. What goes in the gap?",
+          "table": "Booking",
+          "code": [
+            "SELECT surname, hotelName, startDate",
+            "FROM Customer, Booking, Hotel",
+            "WHERE ____;"
+          ],
+          "options": [
+            "Customer.customerNo = Booking.customerNo AND Booking.hotelRef = Hotel.hotelRef",
+            "Customer.customerNo = Booking.customerNo",
+            "Customer.customerNo = Hotel.hotelRef",
+            "Customer = Booking AND Booking = Hotel"
+          ],
+          "hints": [
+            "Each table has to be linked to another. How many links do three tables need?",
+            "Booking is in the middle. It has a foreign key for Customer and another for Hotel, so two conditions are needed."
+          ],
+          "steps": [
+            "Booking has two foreign keys: customerNo and hotelRef.",
+            "Customer.customerNo = Booking.customerNo links each booking to its customer.",
+            "Booking.hotelRef = Hotel.hotelRef links it to its hotel. AND is needed because both must be true.",
+            "Three tables always need two links."
+          ]
+        },
+        {
+          "skill": "Change values with a calculation",
+          "task": "The price of every 3 star hotel is going up by 10%. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "UPDATE Hotel",
+            "SET ____",
+            "WHERE starRating = 3;"
+          ],
+          "options": [
+            "pricePersonNight = pricePersonNight * 1.1",
+            "pricePersonNight = pricePersonNight + 10",
+            "pricePersonNight = 1.1",
+            "pricePersonNight * 1.1"
+          ],
+          "hints": [
+            "SET needs a column, then =, then its new value. The new value is worked out from the old one.",
+            "The new price is 110% of the old one. As a decimal, 110% is 1.1."
+          ],
+          "steps": [
+            "SET is followed by the column to change and an = sign.",
+            "Going up by 10% means multiplying by 1.1.",
+            "The old price is used to work out the new one: pricePersonNight = pricePersonNight * 1.1"
+          ]
+        },
+        {
+          "skill": "Delete linked records",
+          "task": "The hotel ED01 has closed, but there is still a booking for it. What must run first, so that the hotel can be deleted?",
+          "table": "Booking",
+          "code": [
+            "____",
+            "DELETE FROM Hotel WHERE hotelRef = 'ED01';"
+          ],
+          "options": [
+            "DELETE FROM Booking WHERE hotelRef = 'ED01';",
+            "DELETE FROM Customer WHERE customerNo = 2;",
+            "DELETE hotelRef FROM Booking;",
+            "UPDATE Booking SET hotelRef = 'none' WHERE hotelRef = 'ED01';"
+          ],
+          "hints": [
+            "Referential integrity means that a booking can't be for a hotel that doesn't exist. Which rows still use ED01?",
+            "The bookings for ED01 have to go before the hotel does. DELETE removes whole rows."
+          ],
+          "steps": [
+            "hotelRef in Booking is a foreign key, so it must match a hotel in the Hotel table.",
+            "While a booking uses ED01, the database won't let that hotel be deleted.",
+            "So the bookings for ED01 go first: DELETE FROM Booking WHERE hotelRef = 'ED01';"
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "skill": "Search for part of some text",
+          "task": "Show the customers with er anywhere in their surname.",
+          "table": "Customer",
+          "code": [
+            "SELECT firstname, surname",
+            "FROM Customer",
+            "WHERE surname ____ ____;"
+          ],
+          "blanks": [
+            { "answers": ["LIKE", "like"], "hint": "An = looks for an exact match. Which word is used with a wildcard?" },
+            { "answers": ["'%er%'", "\"%er%\""], "hint": "There can be other letters both before and after er, so % is needed on both sides. The pattern goes in quotes." }
+          ],
+          "steps": [
+            "LIKE compares text with a pattern.",
+            "% stands for any number of characters, even none.",
+            "er can be anywhere, so there is a % on both sides of it: '%er%'"
+          ]
+        },
+        {
+          "skill": "Count and add up",
+          "task": "Show how many bookings there are, and the total number of nights that have been booked.",
+          "table": "Booking",
+          "code": [
+            "SELECT ____ AS noBookings, ____ AS totalNights",
+            "FROM Booking;"
+          ],
+          "blanks": [
+            { "answers": ["COUNT(*)", "count(*)", "COUNT(hotelRef)"], "hint": "The number of bookings is the number of rows. One function counts rows, with a * in its brackets." },
+            { "answers": ["SUM(numberNights)", "sum(numberNights)"], "hint": "A total means adding up. The column to add up goes in the brackets." }
+          ],
+          "steps": [
+            "COUNT(*) gives the number of rows, which is the number of bookings.",
+            "SUM(numberNights) adds up the values in the numberNights column.",
+            "AS gives each answer a name."
+          ]
+        },
+        {
+          "skill": "Group, then sort by the answer",
+          "task": "Show the average price for each star rating, with the highest average first.",
+          "table": "Hotel",
+          "code": [
+            "SELECT starRating, ____ AS averagePrice",
+            "FROM Hotel",
+            "____ starRating",
+            "ORDER BY ____ DESC;"
+          ],
+          "blanks": [
+            { "answers": ["AVG(pricePersonNight)", "avg(pricePersonNight)"], "hint": "Use the function for an average, with the price column in its brackets." },
+            { "answers": ["GROUP BY", "group by"], "hint": "Two words. The hotels with the same star rating have to be put together." },
+            { "answers": ["averagePrice", "AVG(pricePersonNight)"], "hint": "The answer is sorted by the average, not by the stars. What name has the average been given?" }
+          ],
+          "steps": [
+            "AVG(pricePersonNight) works out an average.",
+            "GROUP BY starRating gives one average for each star rating.",
+            "ORDER BY can use the alias, averagePrice. DESC puts the highest first."
+          ]
+        },
+        {
+          "skill": "Show a computed value",
+          "task": "In a sale, every hotel costs 90% of its normal price. Show the name and sale price of each hotel.",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, pricePersonNight ____ 0.9 ____ salePrice",
+            "FROM Hotel;"
+          ],
+          "blanks": [
+            { "answers": ["*"], "hint": "90% of a number is that number multiplied by 0.9. SQL has the same sign for this as Python." },
+            { "answers": ["AS", "as"], "hint": "Two letters. This word gives a column another name, called an alias." }
+          ],
+          "steps": [
+            "90% as a decimal is 0.9, and \"of\" means multiply: pricePersonNight * 0.9",
+            "The calculation is done for every row.",
+            "AS salePrice gives the new column a sensible heading."
+          ]
+        },
+        {
+          "skill": "Search three linked tables",
+          "task": "Show the resort, hotel and start date of every booking at a Coastal resort.",
+          "table": "Booking",
+          "code": [
+            "SELECT resortName, hotelName, startDate",
+            "FROM Resort, Hotel, ____",
+            "WHERE Resort.resortID = Hotel.resortID",
+            "AND ____ = Booking.hotelRef",
+            "AND resortType = 'Coastal';"
+          ],
+          "blanks": [
+            { "answers": ["Booking", "booking"], "hint": "Look at the columns after SELECT. Which table is startDate in?" },
+            { "answers": ["Hotel.hotelRef", "hotel.hotelRef"], "hint": "This links the booking to its hotel. Write the table, a dot, then the primary key." }
+          ],
+          "steps": [
+            "The three columns come from three tables, so all three go in FROM.",
+            "Three tables need two links. The first joins Resort to Hotel.",
+            "The second joins Hotel to Booking: Hotel.hotelRef = Booking.hotelRef",
+            "The last condition is the search itself."
+          ]
+        },
+        {
+          "skill": "Add a record with some of its columns",
+          "task": "Add Eilidh Grant from Oban to the Customer table. The database fills in customerNo by itself, so it isn't listed.",
+          "table": "Customer",
+          "code": [
+            "INSERT INTO Customer (____)",
+            "____ ('Eilidh', 'Grant', 'Oban');"
+          ],
+          "blanks": [
+            { "answers": ["firstname, surname, town", "firstname,surname,town"], "hint": "List the columns that the three values belong to, in the same order, with commas between them." },
+            { "answers": ["VALUES", "values"], "hint": "This word goes before the brackets that hold the new data." }
+          ],
+          "steps": [
+            "When some columns are left out, INSERT needs a list of the ones that are being filled in.",
+            "The list is in the same order as the values: firstname, surname, town.",
+            "VALUES comes before the new data. The database gives the customer the next number."
+          ]
+        },
+        {
+          "skill": "Change the records that match a pattern",
+          "task": "Every booking that starts in July 2027 is getting an extra night. Update the table.",
+          "table": "Booking",
+          "code": [
+            "UPDATE Booking",
+            "SET numberNights = ____",
+            "WHERE startDate ____ '2027-07%';"
+          ],
+          "blanks": [
+            { "answers": ["numberNights + 1", "numberNights+1", "1 + numberNights"], "hint": "The new value is one more than the old value of the same column." },
+            { "answers": ["LIKE", "like"], "hint": "There is a wildcard in the date, so = won't work." }
+          ],
+          "steps": [
+            "The new number of nights is worked out from the old one: numberNights + 1",
+            "The dates are stored as year-month-day, so '2027-07%' matches every day in July 2027.",
+            "A wildcard only works with LIKE."
+          ]
+        },
+        {
+          "skill": "Remove old records",
+          "task": "Remove the bookings that start before 1 March 2027.",
+          "table": "Booking",
+          "code": [
+            "____ Booking",
+            "WHERE startDate ____ '2027-03-01';"
+          ],
+          "blanks": [
+            { "answers": ["DELETE FROM", "delete from"], "hint": "Two words. Whole rows are being removed, so no columns are listed." },
+            { "answers": ["<"], "hint": "An earlier date counts as less than a later one. Don't include 1 March itself." }
+          ],
+          "steps": [
+            "DELETE FROM Booking removes rows from the Booking table.",
+            "Dates can be compared like numbers, and earlier means less.",
+            "\"Before\" doesn't include 1 March, so the sign is < and not <=."
+          ]
+        }
+      ],
+      "write": [
+        {
+          "skill": "Search with a wildcard",
+          "task": "Show the hotelName and mealPlan of the hotels with a meal plan that ends in Board. Use a wildcard.",
+          "table": "Hotel",
+          "needs": [{ "use": "like", "say": "the task asks you to use a wildcard, so it needs LIKE." }],
+          "solution": [
+            "SELECT hotelName, mealPlan",
+            "FROM Hotel",
+            "WHERE mealPlan LIKE '%Board';"
+          ],
+          "hints": [
+            "Use LIKE in the condition, with % for the part of the text that can be anything.",
+            "Board is at the end, so the % goes in front of it. The whole pattern goes in quotes."
+          ],
+          "steps": [
+            "SELECT and FROM get the two columns from Hotel.",
+            "The text ends in Board, and anything can come before it: '%Board'",
+            "A pattern with a wildcard needs LIKE, not =."
+          ]
+        },
+        {
+          "skill": "Find the lowest and highest values",
+          "task": "Show the lowest and highest pricePersonNight of the 4 star hotels. Call them cheapest and mostExpensive.",
+          "table": "Hotel",
+          "solution": [
+            "SELECT MIN(pricePersonNight) AS cheapest, MAX(pricePersonNight) AS mostExpensive",
+            "FROM Hotel",
+            "WHERE starRating = 4;"
+          ],
+          "hints": [
+            "Use two aggregate functions, MIN and MAX, each with the price column in its brackets.",
+            "Give each one its name with AS, and put a comma between them. WHERE chooses the 4 star hotels."
+          ],
+          "steps": [
+            "MIN gives the lowest value of a column, and MAX gives the highest.",
+            "AS gives each answer the name in the task. This is an alias.",
+            "WHERE is done first, so only the 4 star hotels are used."
+          ]
+        },
+        {
+          "skill": "Count the rows in each group",
+          "task": "Show the resortName of each resort that has hotels, and how many hotels it has. Call the number noHotels. Put the most hotels first, then sort by resortName from A to Z.",
+          "table": "Hotel",
+          "solution": [
+            "SELECT resortName, COUNT(*) AS noHotels",
+            "FROM Resort, Hotel",
+            "WHERE Resort.resortID = Hotel.resortID",
+            "GROUP BY resortName",
+            "ORDER BY noHotels DESC, resortName ASC;"
+          ],
+          "hints": [
+            "Link Resort and Hotel first. Then make a group for each resort, and use COUNT(*) to count its rows.",
+            "The clauses go in this order: SELECT, FROM, WHERE, GROUP BY, ORDER BY. The first field to sort by is noHotels DESC."
+          ],
+          "steps": [
+            "The name is in Resort and the hotels are in Hotel, so the two tables are linked by resortID.",
+            "GROUP BY resortName makes one group for each resort.",
+            "COUNT(*) AS noHotels counts the hotels in each group.",
+            "ORDER BY noHotels DESC puts the most first, and resortName ASC sorts the resorts that are equal."
+          ]
+        },
+        {
+          "skill": "Search four linked tables",
+          "task": "Show the firstname, surname, resortName and startDate of every booking made by a customer from Glasgow. Put the earliest startDate first.",
+          "table": "Customer",
+          "solution": [
+            "SELECT firstname, surname, resortName, startDate",
+            "FROM Customer, Booking, Hotel, Resort",
+            "WHERE Customer.customerNo = Booking.customerNo",
+            "AND Booking.hotelRef = Hotel.hotelRef",
+            "AND Hotel.resortID = Resort.resortID",
+            "AND town = 'Glasgow'",
+            "ORDER BY startDate ASC;"
+          ],
+          "hints": [
+            "No column from Hotel is shown, but it is needed to get from Booking to Resort. So all four tables go in FROM.",
+            "Four tables need three links: Customer to Booking, Booking to Hotel, and Hotel to Resort. Then add the search for the town."
+          ],
+          "steps": [
+            "Follow the keys: a customer has bookings, a booking is for a hotel, and a hotel is in a resort.",
+            "Each step is one link, so there are three, joined with AND.",
+            "town = 'Glasgow' is the search.",
+            "ORDER BY startDate ASC puts the earliest first."
+          ]
+        },
+        {
+          "skill": "Work out a value and sort by it",
+          "task": "For each booking with more than 2 people, show the hotelName, startDate and total cost. The cost is pricePersonNight times numberNights times numberInParty. Call it totalCost, and put the highest first.",
+          "table": "Booking",
+          "solution": [
+            "SELECT hotelName, startDate, pricePersonNight * numberNights * numberInParty AS totalCost",
+            "FROM Hotel, Booking",
+            "WHERE Hotel.hotelRef = Booking.hotelRef",
+            "AND numberInParty > 2",
+            "ORDER BY totalCost DESC;"
+          ],
+          "hints": [
+            "The calculation goes in the SELECT list, like another column, with AS totalCost after it.",
+            "The price is in Hotel and the rest is in Booking, so link them with hotelRef. ORDER BY can use the alias."
+          ],
+          "steps": [
+            "Hotel and Booking are linked by Hotel.hotelRef = Booking.hotelRef.",
+            "AND numberInParty > 2 chooses the bookings.",
+            "The three columns are multiplied for each row, and AS totalCost names the answer.",
+            "ORDER BY totalCost DESC puts the highest first."
+          ]
+        },
+        {
+          "skill": "Add a booking",
+          "task": "Customer 4 has booked the hotel AV02 for 3 nights from 2 August 2027, for 2 people. Add this to the Booking table.",
+          "table": "Booking",
+          "solution": [
+            "INSERT INTO Booking",
+            "VALUES ('AV02', 4, '2027-08-02', 3, 2);"
+          ],
+          "hints": [
+            "The values go in the same order as the columns: hotelRef, customerNo, startDate, numberNights, numberInParty.",
+            "Dates are written as year-month-day, in quotes. The hotelRef is text, so it needs quotes too."
+          ],
+          "steps": [
+            "INSERT INTO Booking says which table to add to.",
+            "The five values go in the same order as the columns.",
+            "The date is written '2027-08-02', in quotes.",
+            "AV02 and customer 4 are already in the Hotel and Customer tables, so referential integrity is kept."
+          ]
+        },
+        {
+          "skill": "Change many records with a calculation",
+          "task": "Every hotel with a pricePersonNight of more than 150 is having its price cut by 20%. Update the table.",
+          "table": "Hotel",
+          "solution": [
+            "UPDATE Hotel",
+            "SET pricePersonNight = pricePersonNight * 0.8",
+            "WHERE pricePersonNight > 150;"
+          ],
+          "hints": [
+            "Cutting a price by 20% leaves 80% of it. Work out the new price from the old one.",
+            "SET needs the column on both sides: pricePersonNight = pricePersonNight * 0.8. Then use WHERE to choose the hotels."
+          ],
+          "steps": [
+            "UPDATE Hotel says which table to change.",
+            "100% take away 20% is 80%, so the new price is the old one multiplied by 0.8.",
+            "WHERE pricePersonNight > 150 chooses the hotels by their old price."
+          ]
+        },
+        {
+          "skill": "Remove a hotel and its bookings",
+          "task": "The hotel OB02 has closed. Remove its bookings and then the hotel itself. You need two statements.",
+          "table": "Booking",
+          "solution": [
+            "DELETE FROM Booking",
+            "WHERE hotelRef = 'OB02';",
+            "DELETE FROM Hotel",
+            "WHERE hotelRef = 'OB02';"
+          ],
+          "hints": [
+            "Write one DELETE for each table, with a semicolon after each. The order matters.",
+            "A booking can't be for a hotel that doesn't exist, so the bookings go first. Both use WHERE hotelRef = 'OB02'."
+          ],
+          "steps": [
+            "hotelRef in Booking is a foreign key that looks up Hotel.",
+            "If the hotel went first, its bookings would be for a hotel that isn't there, so the database stops that.",
+            "Delete the bookings for OB02, then the hotel. Each statement ends with a semicolon."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ah",
+      "label": "Advanced Higher",
+      "choose": [
         {
           "skill": "Choose between groups",
           "task": "The query should show the resorts that have more than one hotel. What goes in the gap?",
@@ -305,13 +1326,8 @@
             "DROP TABLE Booking; removes that one table, with its structure and its rows."
           ]
         }
-      ]
-    },
-    {
-      "id": "blanks",
-      "title": "Fill in the blanks",
-      "about": "Most of the SQL is there. Type what is missing.",
-      "questions": [
+      ],
+      "blanks": [
         {
           "skill": "Search a range",
           "task": "Show the hotels that cost from 75 to 110, including 75 and 110 themselves.",
@@ -487,13 +1503,8 @@
             "REFERENCES says where to look: the resortID column of the Resort table."
           ]
         }
-      ]
-    },
-    {
-      "id": "write",
-      "title": "Write it yourself",
-      "about": "An empty box. Write the SQL.",
-      "questions": [
+      ],
+      "write": [
         {
           "skill": "Search with logical operators",
           "task": "Show the hotelName, mealPlan and pricePersonNight of hotels that are Half Board or Full Board and cost from 100 to 200, including 100 and 200.",

@@ -466,6 +466,11 @@
             },
             {
               "type": "practice",
+              "title": "SQL and databases practice",
+              "url": "sql/?level=higher"
+            },
+            {
+              "type": "practice",
               "title": "SQL Simulator",
               "url": "https://csteachian.github.io/csi-albyn/"
             }
@@ -659,6 +664,11 @@
               "type": "practice",
               "title": "HTML and CSS practice",
               "url": "htmlcss/?level=higher"
+            },
+            {
+              "type": "practice",
+              "title": "SQL and databases practice",
+              "url": "sql/?level=higher"
             },
             {
               "type": "practice",
