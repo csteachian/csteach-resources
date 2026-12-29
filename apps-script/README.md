@@ -174,6 +174,27 @@ Every wrong answer is a row in **Activity**, which is also how they are counted,
 student comes back, and the dashboard and reports show who needed it. Deleting a student's `attempt` rows for a
 question starts it again.
 
+### Show what you know
+
+At the top of a unit, a student who has not finished any of its steps yet can press **Start** on *Show what
+you know*. They are asked about one step at a time, using that step's own questions: its **Checks** questions
+first, then its main quizzes on the site, up to 3 in all.
+
+- Getting every question for a step right unlocks the unit up to and including that step. They can skip
+  those steps, which stay open to look back at, and are asked about the next one.
+- The first step with a wrong answer ends it, and that step is the next one to do. So does *I don't know
+  this yet*. Each student gets one go in each unit.
+- A step with no questions can't be shown on its own. It is unlocked when they get a later step right.
+  A unit with no questions at all doesn't offer it, so add check questions to the units you want it in.
+
+The script marks the answers, and never sends the right ones. Each unlocked step is a row in **Activity** with the
+event `known` (`detail` is the score, or *No questions to ask*), and the step where it ended has the
+event `known-miss`, with what was wrong. To let a student try again, delete their `known-miss` row.
+
+Known steps count towards the unit's progress and its badge. They are kept apart from **Progress**, so the
+dashboard and progress reports say which steps a student already knew, and streak questions only come
+from steps they have worked through.
+
 ### Badges
 
 A unit's badge is for showing understanding, not only for finishing. A student earns it when every step

@@ -337,6 +337,8 @@
         const left = shown.quizzes.filter(q => !q.passed);
         item.appendChild(el('div', 'muted', `Every step done. For the badge: ${left.length ? `${shown.mark}% or more in ${left.map(best).join(', ')}, or in a check test` : `${shown.mark}% or more in a check test`}${shown.test == null ? '' : ` (best so far ${shown.test}%)`}`));
       }
+      if (p.known && p.known.length) item.appendChild(el('div', 'muted', `💡 Already knew step${p.known.length === 1 ? '' : 's'} ${p.known.join(', ')} (show what you know)`));
+      if (p.knownMiss) item.appendChild(el('div', 'muted', `💡 Show what you know ended at step ${p.knownMiss.step}: ${p.knownMiss.detail}`));
       if (p.attempts) item.appendChild(el('div', p.attempts >= 3 ? 'warn' : 'muted', `${p.attempts} wrong check answer${p.attempts === 1 ? '' : 's'}`));
       // Only the low ratings (😟 / 😕), so a long unit stays short; the rest are summed up.
       if (p.confidence && p.confidence.length) {
