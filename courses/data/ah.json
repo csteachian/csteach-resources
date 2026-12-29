@@ -179,6 +179,11 @@
               "type": "slides",
               "title": "AH DD 306 - Logical Operators",
               "slides": "1irjetWqmWMbyVc4UFitss8Ows7U5JCDfcIfCvqSs6wo"
+            },
+            {
+              "type": "practice",
+              "title": "SQL and databases practice",
+              "url": "sql/"
             }
           ]
         },

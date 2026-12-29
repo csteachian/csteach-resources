@@ -1,0 +1,35 @@
+/* SQL and Databases page. Builds on ../php/php.css */
+
+.work { grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); }
+@media (max-width: 1080px) { .work { grid-template-columns: minmax(0, 1fr); } }
+
+.table-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.7rem; }
+.table-tabs button {
+  font: 500 0.82rem 'DM Mono', monospace;
+  padding: 0.35rem 0.7rem;
+  border-radius: 7px;
+  border: 1px solid var(--purple-border);
+  background: var(--surface2);
+  color: var(--text);
+  cursor: pointer;
+}
+.table-tabs button:hover { border-color: var(--purple-light); }
+.table-tabs button[aria-pressed="true"] { background: var(--surface3); border-color: var(--accent-hover); color: var(--heading); }
+
+.table-scroll { max-height: 22rem; overflow: auto; }
+.db-table th, .db-table td { white-space: nowrap; }
+#dbTable .table-scroll { max-height: none; } /* every row shows, so none is missed */
+#dbTable .db-table th, #dbTable .db-table td, #resultBox .db-table td:last-child { white-space: normal; }
+#dbTable .db-table th, #dbTable .db-table td, #resultBox .db-table th, #resultBox .db-table td { padding-inline: 0.35rem; }
+.db-table .null { font-style: italic; }
+.db-table tr.kept td { background: rgba(var(--ok-rgb), 0.12); color: var(--heading); }
+.db-table .verdict { font-weight: 500; }
+.result-note { font-size: 0.85rem; line-height: 1.5; margin: 0.3rem 0; }
+.table-name { font: 500 0.85rem 'DM Mono', monospace; color: var(--amber); margin: 0.7rem 0 0.3rem; }
+
+#dictionary { margin-bottom: 1rem; }
+#dictionary .table-scroll, #stepRows .table-scroll { border: 1px solid var(--purple-border); border-radius: 10px; padding: 0.4rem 0.6rem; background: var(--surface2); }
+#dictionary .db-table td:last-child { white-space: normal; min-width: 9rem; }
+
+.step-sql { font: 0.86rem/1.6 'DM Mono', monospace; color: var(--heading); background: var(--surface2); border-radius: 8px; padding: 0.6rem 0.8rem; overflow-x: auto; }
+#stepNote { margin-bottom: 0.7rem; font-size: 0.88rem; }
