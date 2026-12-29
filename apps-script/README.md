@@ -19,7 +19,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Access** | `email`, `course`, `units`, `groups` | One row per student and course. `units` is a list of unit ids, e.g. `cs, sdd`, or `all`. `groups` is optional, e.g. `Set B, needs support`. |
 | **Lessons** | `course`, `unit`, `step`, `section`, `type`, `title`, `link`, `kind`, `students`, `focus`, `backup_link` | The lessons, in order. Rows with the same `step` number unlock together. `kind` and `students` are for extras (below). `focus` names what the step is about (only the first one in a step is used); the course builder fills it in. `backup_link` is for schools without Edpuzzle (below). |
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
-| **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
+| **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students`, `hint`, `explanation` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
 | **Quizzes** | `course`, `quiz`, `question`, `options`, `answer`, `feedback` | Questions for quizzes done on the site, one row each (below). |
 | **Settings** | `setting`, `value`, `about` | `edpuzzle` is `yes` or `no`: whether this school uses Edpuzzle (below). |
 | **Links** | `course`, `unit`, `step`, `level`, `to_course`, `to_unit`, `to_step`, `title`, `link`, `students` | Optional links from a step to an easier or harder lesson in another course (below). The course builder fills it in, and makes the tab the first time you save a link. |
@@ -121,6 +121,22 @@ The **I've finished this step** button stays greyed out, and the script refuses 
 Answers are checked by the script and never sent to the browser. Case, spaces and a full stop at the
 end are ignored. Google Slides can't report which slides were viewed and Edpuzzle scores can't be read
 from outside Edpuzzle, so for those "opened" is the check.
+
+### Hints and explained answers
+
+When a student gets a check question wrong, the lessons page helps in two stages:
+
+1. After the **first** wrong answer it shows the question's `hint`.
+2. After the **third** it shows the right answer (the first one, if several are accepted) and the `explanation`.
+   The student types the answer in to finish the question, and it then counts as answered.
+
+Write both under the question in the course builder, or in the **Checks** tab. They are optional: with no
+hint, students are asked to have another look, and with no explanation they see the answer alone. Neither
+is sent to the browser before it is due. Check questions in lessons linked from other levels work the same way.
+
+Every wrong answer is a row in **Activity**, which is also how they are counted, so the help is still there when a
+student comes back, and the dashboard and reports show who needed it. Deleting a student's `attempt` rows for a
+question starts it again.
 
 ### Badges
 
