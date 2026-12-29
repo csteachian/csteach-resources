@@ -11,6 +11,7 @@ This is a static HTML/CSS/JavaScript version of the site that used to run at
 | `p2pc/` | Pseudocode → Python converter | N5, Higher, AH | `p2pc/questions.json` |
 | `twos/` | Two's complement | Higher | none: questions are generated |
 | `floatingpoint/` | Floating point | Higher | none: questions are generated |
+| `sql/` | SQL and databases | AH | `sql/questions.json` |
 | `php/` | PHP and databases | AH | `php/questions.json` |
 
 The menu (`index.html`) also links to resources that are already on GitHub Pages
@@ -23,9 +24,10 @@ assets/css/theme.css       shared colours and components
 assets/css/menu.css        menu styles
 assets/js/common.js        shared helpers (loading JSON, shuffling, ...)
 assets/js/bit-practice.js  marking, hints and worked solutions for twos/ and floatingpoint/
+assets/js/code-practice.js stages, hints, worked solutions and progress for sql/ and php/
 assets/js/menu.js          builds the menu from data/resources.json
 assets/images/             background and logo
-p2pc/  twos/  floatingpoint/  php/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/ and php/)
+p2pc/  twos/  floatingpoint/  sql/  php/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/, sql/ and php/)
 ```
 
 ## Running it
@@ -125,6 +127,35 @@ Questions come from `questions.json`. Keep the file valid JSON (check with
 
 Score, attempts and skipped counts are saved in the browser (localStorage) and
 reset with *Start Over*.
+
+### SQL and databases (`sql/questions.json`)
+
+Students use the Advanced Higher SQL (`HAVING`, subqueries, `IN`, `NOT`, `BETWEEN`, `ANY`, `EXISTS`, `CREATE` with
+constraints, and `DROP`) on the Resort, Hotel, Customer and Booking tables from the data dictionary lesson. The three
+stages, hints, worked solutions and scores work as they do in PHP and databases below, from the same code
+(`assets/js/code-practice.js`). **See how it works** goes through a query in order: subquery, `FROM`, `WHERE`,
+`GROUP BY`, `HAVING`, `SELECT`, `ORDER BY`.
+
+There is no server or database. `sql/engine.js` is a small simulator of MySQL 8 that runs in the browser. It also does
+joins, `INSERT` and `DELETE`, but not `UPDATE`, `ALTER`, `UNION`, or a subquery in `FROM`.
+Like MySQL 8, it refuses a column that isn't in `GROUP BY`; XAMPP's MariaDB allows it by default. Table names can be
+in any case, as on Windows. Numbers are shown to at most 4 decimal places.
+
+SQL is marked by running it, so any SQL that works is right. Queries are also run on `otherRows`, which students don't
+see. A new table is compared with the model answer's columns, types and keys, then tried with some rows (`probes`)
+to see that its constraints let in the right ones.
+
+The questions have the same parts as the PHP ones (`skill`, `task`, `before`, `code`, `options`, `predict`, `blanks`,
+`solution`, `hints`, `steps`, `needs`), and these:
+
+| Key | What it does |
+| --- | --- |
+| `setup`, `rows` | At the top of the file: the SQL that makes the tables, and their rows |
+| `table` | In a question: which table to show first |
+| `dictionary` | The new table to show as a data dictionary, with the wording of any checks. The rest is worked out from the answer |
+| `probes` | Rows to try in a new table: `ok` is whether it should let the row in, and `say` describes it to the student. `keep` leaves it there for the next one |
+
+After changing the questions or the simulator, run `node sql/test.js`.
 
 ### PHP and databases (`php/questions.json`)
 

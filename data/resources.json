@@ -31,6 +31,12 @@
       "levels": ["higher"]
     },
     {
+      "title": "SQL and Databases",
+      "emoji": "🏨",
+      "url": "sql/",
+      "levels": ["ah"]
+    },
+    {
       "title": "PHP and Databases",
       "emoji": "🌋",
       "url": "php/",

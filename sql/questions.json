@@ -1,0 +1,690 @@
+{
+  "_help": "See 'SQL and databases' in README.md for how to change or add questions. Run 'node sql/test.js' afterwards.",
+
+  "setup": [
+    "CREATE TABLE Resort (",
+    "  resortID INT NOT NULL PRIMARY KEY,",
+    "  resortName VARCHAR(20) NOT NULL,",
+    "  resortType VARCHAR(20) NOT NULL CHECK (resortType IN ('Coastal', 'City', 'Island', 'Country'))",
+    ");",
+    "CREATE TABLE Hotel (",
+    "  hotelRef VARCHAR(4) NOT NULL PRIMARY KEY,",
+    "  hotelName VARCHAR(20) NOT NULL,",
+    "  resortID INT NOT NULL,",
+    "  starRating INT NOT NULL CHECK (starRating BETWEEN 1 AND 5),",
+    "  mealPlan VARCHAR(17) NOT NULL CHECK (mealPlan IN ('Room Only', 'Bed and Breakfast', 'Half Board', 'Full Board')),",
+    "  pricePersonNight FLOAT NOT NULL CHECK (pricePersonNight BETWEEN 50 AND 250),",
+    "  FOREIGN KEY (resortID) REFERENCES Resort(resortID)",
+    ");",
+    "CREATE TABLE Customer (",
+    "  customerNo INT NOT NULL AUTO_INCREMENT PRIMARY KEY,",
+    "  firstname VARCHAR(20) NOT NULL,",
+    "  surname VARCHAR(20) NOT NULL,",
+    "  town VARCHAR(20) NOT NULL",
+    ");",
+    "CREATE TABLE Booking (",
+    "  hotelRef VARCHAR(4) NOT NULL,",
+    "  customerNo INT NOT NULL,",
+    "  startDate DATE NOT NULL,",
+    "  numberNights INT NOT NULL CHECK (numberNights >= 1),",
+    "  numberInParty INT NOT NULL CHECK (numberInParty >= 1),",
+    "  PRIMARY KEY (hotelRef, customerNo, startDate),",
+    "  FOREIGN KEY (hotelRef) REFERENCES Hotel(hotelRef),",
+    "  FOREIGN KEY (customerNo) REFERENCES Customer(customerNo)",
+    ");"
+  ],
+
+  "rows": {
+    "Resort": [
+      [1, "Aviemore", "Country"],
+      [2, "Oban", "Coastal"],
+      [3, "Edinburgh", "City"],
+      [4, "Tobermory", "Island"],
+      [5, "Nairn", "Coastal"],
+      [6, "Stirling", "City"],
+      [7, "Largs", "Coastal"]
+    ],
+    "Hotel": [
+      ["AV01", "Mountain View", 1, 4, "Half Board", 110],
+      ["AV02", "Pine Lodge", 1, 3, "Bed and Breakfast", 75],
+      ["OB01", "Harbour Inn", 2, 3, "Bed and Breakfast", 82.5],
+      ["OB02", "Sea Breeze", 2, 2, "Room Only", 55],
+      ["ED01", "Castle Court", 3, 5, "Full Board", 240],
+      ["ED02", "Festival House", 3, 4, "Bed and Breakfast", 165],
+      ["ED03", "Capital Rooms", 3, 2, "Room Only", 68],
+      ["TB01", "Rainbow Quay", 4, 4, "Half Board", 128],
+      ["LA01", "Ferry Lights", 7, 3, "Room Only", 62]
+    ],
+    "Customer": [
+      [1, "Isla", "Reid", "Perth"],
+      [2, "Callum", "Fraser", "Dundee"],
+      [3, "Aisha", "Khan", "Glasgow"],
+      [4, "Finlay", "Murray", "Perth"],
+      [5, "Ewan", "Docherty", "Ayr"],
+      [6, "Sofia", "Rossi", "Glasgow"],
+      [7, "Niamh", "Kelly", "Elgin"]
+    ],
+    "Booking": [
+      ["AV01", 1, "2027-02-13", 3, 2],
+      ["ED01", 2, "2027-03-05", 2, 2],
+      ["OB01", 3, "2027-04-10", 7, 4],
+      ["TB01", 1, "2027-05-21", 4, 2],
+      ["ED02", 4, "2027-05-28", 2, 1],
+      ["AV01", 6, "2027-07-03", 7, 5],
+      ["OB02", 3, "2027-07-10", 5, 4],
+      ["ED02", 1, "2027-08-14", 3, 2],
+      ["AV02", 6, "2027-10-09", 4, 3],
+      ["OB01", 2, "2027-10-16", 2, 2]
+    ]
+  },
+
+  "_otherRows": "A second set of rows, never shown. SQL is run on these too, so typing in the answer instead of querying doesn't count.",
+  "otherRows": {
+    "Resort": [
+      [1, "Pitlochry", "Country"],
+      [2, "Dundee", "City"],
+      [3, "Arbroath", "Coastal"],
+      [4, "Stornoway", "Island"]
+    ],
+    "Hotel": [
+      ["PT01", "River House", 1, 4, "Full Board", 130],
+      ["PT02", "Salmon Leap", 1, 2, "Room Only", 60],
+      ["DU01", "Discovery Point", 2, 4, "Half Board", 99],
+      ["AR01", "Signal Tower", 3, 1, "Room Only", 50],
+      ["AR02", "Red Cliffs", 3, 3, "Bed and Breakfast", 175]
+    ],
+    "Customer": [
+      [1, "Rory", "Bain", "Oban"],
+      [2, "Mairi", "Lennox", "Largs"],
+      [3, "Tom", "Okafor", "Perth"],
+      [4, "Zara", "Ali", "Dundee"]
+    ],
+    "Booking": [
+      ["PT01", 2, "2027-01-04", 6, 2],
+      ["PT01", 4, "2027-01-15", 1, 6],
+      ["AR01", 2, "2027-02-01", 5, 1],
+      ["AR02", 4, "2027-03-20", 8, 4],
+      ["DU01", 1, "2027-06-11", 3, 2]
+    ]
+  },
+
+  "stages": [
+    {
+      "id": "choose",
+      "title": "Choose",
+      "about": "Pick the SQL that does the job.",
+      "questions": [
+        {
+          "skill": "Choose between groups",
+          "task": "The query should show the resorts that have more than one hotel. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT resortID, COUNT(*) AS noHotels",
+            "FROM Hotel",
+            "GROUP BY resortID",
+            "____;"
+          ],
+          "options": [
+            "HAVING COUNT(*) > 1",
+            "WHERE COUNT(*) > 1",
+            "HAVING resortID > 1",
+            "ORDER BY COUNT(*) > 1"
+          ],
+          "hints": [
+            "The condition is about how many hotels are in each group, not about one hotel. Which clause works on groups?",
+            "WHERE checks single rows before they are grouped. HAVING checks each group afterwards, so it can use COUNT(*)."
+          ],
+          "steps": [
+            "GROUP BY makes one group of hotels for each resortID.",
+            "COUNT(*) is the number of hotels in a group.",
+            "HAVING keeps only the groups where its condition is true: HAVING COUNT(*) > 1."
+          ]
+        },
+        {
+          "skill": "Follow a subquery",
+          "task": "Look at the Hotel table. What will this query show?",
+          "table": "Hotel",
+          "predict": true,
+          "code": [
+            "SELECT hotelName",
+            "FROM Hotel",
+            "WHERE pricePersonNight =",
+            "  (SELECT MIN(pricePersonNight) FROM Hotel);"
+          ],
+          "options": ["Sea Breeze", "55", "Castle Court", "Capital Rooms"],
+          "hints": [
+            "Start with the part in brackets, because the subquery runs first. Which single value does it give?",
+            "The subquery gives the lowest price. The main query then shows a hotelName, not a price."
+          ],
+          "steps": [
+            "The subquery runs first. The lowest pricePersonNight in the table is 55.",
+            "The main query becomes WHERE pricePersonNight = 55.",
+            "One row matches, and its hotelName is Sea Breeze."
+          ]
+        },
+        {
+          "skill": "Use a subquery that gives several values",
+          "task": "The query should show the hotels in coastal resorts. What goes in the gap?",
+          "table": "Resort",
+          "code": [
+            "SELECT hotelName",
+            "FROM Hotel",
+            "WHERE resortID ____",
+            "  (SELECT resortID FROM Resort",
+            "   WHERE resortType = 'Coastal');"
+          ],
+          "options": ["IN", "=", "EXISTS", "NOT IN"],
+          "hints": [
+            "Count the coastal resorts in the Resort table. How many values will the subquery give?",
+            "The subquery gives a list of resortIDs. An = can only compare with one value. Which operator checks a whole list?"
+          ],
+          "steps": [
+            "The subquery gives the resortID of every coastal resort: 2, 5 and 7.",
+            "That is more than one value, so = would stop with an error.",
+            "IN is true if resortID is any of the values in the list."
+          ]
+        },
+        {
+          "skill": "Turn a condition round with NOT",
+          "task": "The query should show every hotel that isn't Room Only. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, mealPlan",
+            "FROM Hotel",
+            "WHERE ____;"
+          ],
+          "options": [
+            "NOT mealPlan = 'Room Only'",
+            "mealPlan NOT 'Room Only'",
+            "mealPlan = NOT 'Room Only'",
+            "NOT mealPlan"
+          ],
+          "hints": [
+            "NOT needs a whole condition after it, one that could be true or false on its own.",
+            "First write the condition that finds the Room Only hotels. Then put NOT in front of all of it."
+          ],
+          "steps": [
+            "mealPlan = 'Room Only' is a complete condition. It is true for the hotels we don't want.",
+            "NOT goes in front of the whole condition: WHERE NOT condition.",
+            "So it is WHERE NOT mealPlan = 'Room Only'."
+          ]
+        },
+        {
+          "skill": "Compare with ANY value",
+          "task": "The query should show hotels that cost more than at least one of the 4 star hotels. What goes in the gap?",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, pricePersonNight",
+            "FROM Hotel",
+            "WHERE pricePersonNight ____",
+            "  (SELECT pricePersonNight FROM Hotel",
+            "   WHERE starRating = 4);"
+          ],
+          "options": ["> ANY", ">", "= ANY", "IN"],
+          "hints": [
+            "There are three 4 star hotels, so the subquery gives three prices. A plain comparison only works with one.",
+            "ANY goes after a comparison operator, and is true if the comparison works for at least one value. Which comparison means \"more than\"?"
+          ],
+          "steps": [
+            "The subquery gives three prices: 110, 165 and 128.",
+            "\"More than\" needs >, and \"at least one of them\" needs ANY.",
+            "> ANY is true if the price is more than at least one of the three."
+          ]
+        },
+        {
+          "skill": "Check whether matching rows exist",
+          "task": "The query should show the customers who have made a booking. What goes in the gap?",
+          "table": "Booking",
+          "code": [
+            "SELECT firstname, surname",
+            "FROM Customer",
+            "WHERE ____",
+            "  (SELECT * FROM Booking",
+            "   WHERE Booking.customerNo = Customer.customerNo);"
+          ],
+          "options": ["EXISTS", "NOT EXISTS", "customerNo IN", "customerNo ="],
+          "hints": [
+            "The subquery uses SELECT *, so it doesn't give a single column to compare with. All that matters is whether it finds any rows.",
+            "You want the customers for whom the subquery finds at least one booking."
+          ],
+          "steps": [
+            "For each customer, the subquery looks for bookings with the same customerNo.",
+            "EXISTS is true if the subquery gives any rows at all.",
+            "So a customer is shown if they have at least one booking."
+          ]
+        },
+        {
+          "skill": "Turn validation into a constraint",
+          "task": "A new Review table is being made. In the data dictionary, score is an integer, it is required, and its range is >=1 and <=5. Which line is right?",
+          "code": [
+            "CREATE TABLE Review (",
+            "  reviewID INT NOT NULL PRIMARY KEY,",
+            "  ____",
+            ");"
+          ],
+          "options": [
+            "score INT NOT NULL CHECK (score >= 1 AND score <= 5)",
+            "score INT CHECK (score >= 1 AND score <= 5)",
+            "score INT NOT NULL CHECK (score > 1 AND score < 5)",
+            "score INT(1, 5) NOT NULL"
+          ],
+          "probes": [
+            { "table": "Review", "row": { "reviewID": 1, "score": 1 }, "ok": true, "say": "a score of 1" },
+            { "table": "Review", "row": { "reviewID": 2, "score": 5 }, "ok": true, "say": "a score of 5" },
+            { "table": "Review", "row": { "reviewID": 3, "score": 0 }, "ok": false, "say": "a score of 0" },
+            { "table": "Review", "row": { "reviewID": 4, "score": 6 }, "ok": false, "say": "a score of 6" }
+          ],
+          "hints": [
+            "Take the three parts one at a time: the data type, whether it is required, and the range.",
+            "Required is NOT NULL. The range goes in a CHECK, and both 1 and 5 must be allowed."
+          ],
+          "steps": [
+            "The type is integer, so score INT.",
+            "Required means it can't be left empty: NOT NULL.",
+            "A range is a CHECK with a condition. Using >= and <= lets in 1 and 5 themselves."
+          ]
+        },
+        {
+          "skill": "Remove a table",
+          "task": "The Booking table isn't needed any more. Which statement removes the table and everything in it, but leaves the other tables?",
+          "table": "Booking",
+          "code": ["____"],
+          "options": [
+            "DROP TABLE Booking;",
+            "DELETE FROM Booking;",
+            "DROP DATABASE travel;",
+            "DROP Booking;"
+          ],
+          "hints": [
+            "There is a difference between emptying a table and removing the table itself.",
+            "DROP removes the structure as well as the data, but it has to be told what kind of thing it is dropping."
+          ],
+          "steps": [
+            "DELETE FROM removes the rows, but an empty Booking table is left behind.",
+            "DROP DATABASE would remove every table.",
+            "DROP TABLE Booking; removes that one table, with its structure and its rows."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blanks",
+      "title": "Fill in the blanks",
+      "about": "Most of the SQL is there. Type what is missing.",
+      "questions": [
+        {
+          "skill": "Search a range",
+          "task": "Show the hotels that cost from 75 to 110, including 75 and 110 themselves.",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, pricePersonNight",
+            "FROM Hotel",
+            "WHERE pricePersonNight ____ 75 ____ 110",
+            "ORDER BY pricePersonNight ASC;"
+          ],
+          "blanks": [
+            { "answers": ["BETWEEN", "between"], "hint": "One operator checks whether a value is inside a range, including both ends." },
+            { "answers": ["AND", "and"], "hint": "The lowest and highest values are joined with the word you would say between them: from 75 ... 110." }
+          ],
+          "steps": [
+            "BETWEEN checks that a value is inside a range.",
+            "It is written BETWEEN lowest AND highest.",
+            "Both ends are included, so hotels at exactly 75 and 110 are shown."
+          ]
+        },
+        {
+          "skill": "Group, then choose between groups",
+          "task": "Show the total number of nights booked at each hotel, but only for hotels with more than 5 nights in total.",
+          "table": "Booking",
+          "code": [
+            "SELECT hotelRef, SUM(numberNights) AS totalNights",
+            "FROM Booking",
+            "____ hotelRef",
+            "____ totalNights > 5;"
+          ],
+          "blanks": [
+            { "answers": ["GROUP BY", "group by"], "hint": "Two words. The bookings for each hotel have to be put together before they can be added up." },
+            { "answers": ["HAVING", "having"], "hint": "totalNights is worked out from a whole group, so WHERE can't be used here." }
+          ],
+          "steps": [
+            "GROUP BY hotelRef makes one group of bookings for each hotel.",
+            "SUM(numberNights) adds up the nights in each group.",
+            "HAVING then keeps only the groups where the total is more than 5."
+          ]
+        },
+        {
+          "skill": "Compare with an average",
+          "task": "Show the hotels that cost more than the average price of all the hotels.",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, pricePersonNight",
+            "FROM Hotel",
+            "WHERE pricePersonNight >",
+            "  (____ ____(pricePersonNight) FROM Hotel);"
+          ],
+          "blanks": [
+            { "answers": ["SELECT", "select"], "hint": "A subquery is a whole query in brackets, so it starts the way every query does." },
+            { "answers": ["AVG", "avg"], "hint": "The function for an average is three letters long." }
+          ],
+          "steps": [
+            "WHERE can't use AVG itself, because it looks at one row at a time.",
+            "So a subquery works out the average first: SELECT AVG(pricePersonNight) FROM Hotel.",
+            "The main query then compares each hotel's price with that one value."
+          ]
+        },
+        {
+          "skill": "Find what is missing from a list",
+          "task": "Show the names of the resorts that don't have any hotels.",
+          "table": "Resort",
+          "code": [
+            "SELECT resortName",
+            "FROM Resort",
+            "WHERE resortID ____",
+            "  (SELECT ____ FROM Hotel);"
+          ],
+          "blanks": [
+            { "answers": ["NOT IN", "not in"], "hint": "Two words. The resort's ID should be missing from the list the subquery gives." },
+            { "answers": ["resortID", "Hotel.resortID"], "hint": "The list has to hold the same kind of value as the one it is compared with. Which column of Hotel says where it is?" }
+          ],
+          "steps": [
+            "The subquery lists the resortID of every hotel, so these are the resorts that have one.",
+            "NOT IN is true when a value isn't in the list.",
+            "Resorts 5 and 6 aren't in it, so Nairn and Stirling are shown."
+          ]
+        },
+        {
+          "skill": "Match any value from a subquery",
+          "task": "Show the hotels with the same star rating as any of the hotels in resort 1.",
+          "table": "Hotel",
+          "code": [
+            "SELECT hotelName, starRating",
+            "FROM Hotel",
+            "WHERE starRating = ____",
+            "  (SELECT ____ FROM Hotel WHERE resortID = 1);"
+          ],
+          "blanks": [
+            { "answers": ["ANY", "any", "SOME"], "hint": "Resort 1 has two hotels, so there are two values. Which word lets = match either of them?" },
+            { "answers": ["starRating", "Hotel.starRating"], "hint": "The subquery should give the same kind of value as the one before the =." }
+          ],
+          "steps": [
+            "The subquery gives the star ratings of the hotels in resort 1: 4 and 3.",
+            "= on its own needs one value, so it would stop with an error.",
+            "= ANY is true if starRating matches at least one of them."
+          ]
+        },
+        {
+          "skill": "Link a subquery to the main query",
+          "task": "Show the hotels that have had a booking for 4 or more people.",
+          "table": "Booking",
+          "code": [
+            "SELECT hotelName",
+            "FROM Hotel",
+            "WHERE ____",
+            "  (SELECT * FROM Booking",
+            "   WHERE Booking.hotelRef = ____",
+            "   AND numberInParty >= 4);"
+          ],
+          "blanks": [
+            { "answers": ["EXISTS", "exists"], "hint": "All that matters is whether the subquery finds any rows. Which operator checks that?" },
+            { "answers": ["Hotel.hotelRef", "hotel.hotelRef"], "hint": "The booking must be for the hotel the main query is looking at. Both tables have a hotelRef, so write the table name, a dot, then the column." }
+          ],
+          "steps": [
+            "The subquery looks for big bookings at one hotel: the one the main query is looking at.",
+            "Booking.hotelRef = Hotel.hotelRef links the two. Without Hotel. in front, it would compare the booking with itself.",
+            "EXISTS is true if the subquery gives any rows, so the hotel is shown."
+          ]
+        },
+        {
+          "skill": "Create a table from a data dictionary",
+          "task": "Complete the SQL that makes the Guide table.",
+          "dictionary": { "Guide": { "phone": "Length <=11", "dayRate": "Range: >=80" } },
+          "code": [
+            "CREATE TABLE Guide (",
+            "  guideID INT NOT NULL ____ PRIMARY KEY,",
+            "  guideName ____ NOT NULL,",
+            "  phone VARCHAR(11),",
+            "  dayRate FLOAT ____ CHECK (dayRate >= 80)",
+            ");"
+          ],
+          "blanks": [
+            { "answers": ["AUTO_INCREMENT", "auto_increment"], "hint": "The database should number each new guide itself. It is two words joined by an underscore." },
+            { "answers": ["VARCHAR(20)", "varchar(20)"], "hint": "It is text. Its size is in the data dictionary, and goes in brackets after the type, as it does for phone." },
+            { "answers": ["NOT NULL", "not null"], "hint": "The data dictionary says dayRate is required, so it can't be left empty." }
+          ],
+          "probes": [
+            { "table": "Guide", "row": { "guideName": "Morag", "dayRate": 80 }, "ok": true, "say": "a guide with no ID, so that it is numbered" },
+            { "table": "Guide", "row": { "guideName": "Lewis", "dayRate": 79 }, "ok": false, "say": "a day rate of 79" }
+          ],
+          "steps": [
+            "AUTO_INCREMENT makes the database give each new row the next number.",
+            "VARCHAR is text, and 20 is the most characters it can hold.",
+            "Required becomes NOT NULL. phone isn't required, so it doesn't have it."
+          ]
+        },
+        {
+          "skill": "Add a foreign key",
+          "task": "Complete the SQL that makes the Excursion table. Each excursion leaves from one resort.",
+          "table": "Resort",
+          "dictionary": { "Excursion": {} },
+          "code": [
+            "CREATE TABLE Excursion (",
+            "  excursionID INT NOT NULL PRIMARY KEY,",
+            "  excursionDate ____ NOT NULL,",
+            "  startTime ____ NOT NULL,",
+            "  resortID INT NOT NULL,",
+            "  FOREIGN KEY (____) ____ Resort(resortID)",
+            ");"
+          ],
+          "blanks": [
+            { "answers": ["DATE", "date"], "hint": "This type holds a day, in the form YYYY-MM-DD." },
+            { "answers": ["TIME", "time"], "hint": "This type holds a time of day, in the form hh:mm:ss." },
+            { "answers": ["resortID", "resortid"], "hint": "Which column of this new table looks up a resort?" },
+            { "answers": ["REFERENCES", "references"], "hint": "This word means \"looks up a value in\". It is plural." }
+          ],
+          "steps": [
+            "DATE and TIME are the types for a day and a time.",
+            "FOREIGN KEY ( ) names the column in this table that looks something up: resortID.",
+            "REFERENCES says where to look: the resortID column of the Resort table."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "title": "Write it yourself",
+      "about": "An empty box. Write the SQL.",
+      "questions": [
+        {
+          "skill": "Search with logical operators",
+          "task": "Show the hotelName, mealPlan and pricePersonNight of hotels that are Half Board or Full Board and cost from 100 to 200, including 100 and 200.",
+          "table": "Hotel",
+          "solution": [
+            "SELECT hotelName, mealPlan, pricePersonNight",
+            "FROM Hotel",
+            "WHERE mealPlan IN ('Half Board', 'Full Board')",
+            "AND pricePersonNight BETWEEN 100 AND 200;"
+          ],
+          "hints": [
+            "There are two conditions, and both must be true. IN can check a list of meal plans, and BETWEEN can check a range of prices.",
+            "Join the two conditions with AND. The meal plans are text, so each one goes in quotes: IN ('Half Board', 'Full Board')."
+          ],
+          "steps": [
+            "SELECT lists the three columns, and FROM names the table.",
+            "IN is true if mealPlan is either of the two values in the brackets.",
+            "BETWEEN 100 AND 200 includes both ends. AND means a hotel must pass both conditions."
+          ]
+        },
+        {
+          "skill": "Total each group and filter the totals",
+          "task": "For each customer in the Booking table, show their customerNo and the total number of nights they have booked. Call the total totalNights. Only show customers with more than 8 nights, with the highest total first.",
+          "table": "Booking",
+          "solution": [
+            "SELECT customerNo, SUM(numberNights) AS totalNights",
+            "FROM Booking",
+            "GROUP BY customerNo",
+            "HAVING totalNights > 8",
+            "ORDER BY totalNights DESC;"
+          ],
+          "hints": [
+            "Use SUM(numberNights) AS totalNights, and group the bookings by customer. Which clause filters groups?",
+            "The clauses go in this order: SELECT, FROM, GROUP BY, HAVING, ORDER BY. DESC puts the highest first."
+          ],
+          "steps": [
+            "GROUP BY customerNo makes one group of bookings for each customer.",
+            "SUM(numberNights) adds up each group, and AS totalNights names the answer.",
+            "HAVING filters the groups, and ORDER BY totalNights DESC puts the highest first."
+          ]
+        },
+        {
+          "skill": "Find the highest value",
+          "task": "Show the hotelName and pricePersonNight of the most expensive hotel. Use a subquery to find the highest price.",
+          "table": "Hotel",
+          "needs": [{ "use": "subquery", "say": "the task asks you to use a subquery." }],
+          "solution": [
+            "SELECT hotelName, pricePersonNight",
+            "FROM Hotel",
+            "WHERE pricePersonNight =",
+            "  (SELECT MAX(pricePersonNight) FROM Hotel);"
+          ],
+          "hints": [
+            "Write the subquery first, and run it on its own: it should give the highest price. Then use it in the WHERE of another query.",
+            "The main query needs WHERE pricePersonNight = followed by the subquery in brackets."
+          ],
+          "steps": [
+            "SELECT MAX(pricePersonNight) FROM Hotel gives the highest price.",
+            "In brackets, it can be used as a value in the main query.",
+            "The main query shows the hotel whose price is equal to it."
+          ]
+        },
+        {
+          "skill": "Search using another table",
+          "task": "Show the firstname and surname of every customer who has booked a stay of 5 nights or more. Each customer should only be shown once.",
+          "table": "Booking",
+          "solution": [
+            "SELECT firstname, surname",
+            "FROM Customer",
+            "WHERE customerNo IN",
+            "  (SELECT customerNo FROM Booking",
+            "   WHERE numberNights >= 5);"
+          ],
+          "hints": [
+            "Start with a query on Booking that lists the customerNo for each long stay. That becomes the subquery.",
+            "The subquery can give several values, so use WHERE customerNo IN ( ) with the subquery in the brackets."
+          ],
+          "steps": [
+            "The subquery lists the customerNo of every booking of 5 nights or more.",
+            "One customer is in that list twice, but IN only asks whether a value is there.",
+            "So each customer whose number is in the list is shown once."
+          ]
+        },
+        {
+          "skill": "Find rows with no match",
+          "task": "Show the firstname and surname of the customers who have never made a booking. Use EXISTS.",
+          "table": "Customer",
+          "needs": [{ "use": "exists", "say": "the task asks you to use EXISTS." }],
+          "solution": [
+            "SELECT firstname, surname",
+            "FROM Customer",
+            "WHERE NOT EXISTS",
+            "  (SELECT * FROM Booking",
+            "   WHERE Booking.customerNo = Customer.customerNo);"
+          ],
+          "hints": [
+            "EXISTS is true when a subquery finds rows. You want the customers for whom it finds none.",
+            "The subquery looks in Booking for the customer the main query is looking at: WHERE Booking.customerNo = Customer.customerNo."
+          ],
+          "steps": [
+            "For each customer, the subquery looks for bookings with the same customerNo.",
+            "EXISTS would be true if there were any, so NOT EXISTS is true if there are none.",
+            "The two table names are needed, because both tables have a customerNo."
+          ]
+        },
+        {
+          "skill": "Create a table from a data dictionary",
+          "task": "Write the SQL to make the Review table in this data dictionary.",
+          "table": "Hotel",
+          "dictionary": { "Review": { "score": "Range: >=1 and <=5" } },
+          "solution": [
+            "CREATE TABLE Review (",
+            "  reviewID INT NOT NULL AUTO_INCREMENT PRIMARY KEY,",
+            "  hotelRef VARCHAR(4) NOT NULL,",
+            "  reviewDate DATE NOT NULL,",
+            "  score INT NOT NULL CHECK (score >= 1 AND score <= 5),",
+            "  comment VARCHAR(100),",
+            "  FOREIGN KEY (hotelRef) REFERENCES Hotel(hotelRef)",
+            ");"
+          ],
+          "probes": [
+            { "table": "Review", "row": { "hotelRef": "AV01", "reviewDate": "2027-02-20", "score": 1 }, "ok": true, "say": "a score of 1 with no comment" },
+            { "table": "Review", "row": { "hotelRef": "ED01", "reviewDate": "2027-03-09", "score": 5, "comment": "Lovely" }, "ok": true, "say": "a score of 5" },
+            { "table": "Review", "row": { "hotelRef": "AV01", "reviewDate": "2027-02-21", "score": 0 }, "ok": false, "say": "a score of 0" },
+            { "table": "Review", "row": { "hotelRef": "AV01", "reviewDate": "2027-02-21", "score": 6 }, "ok": false, "say": "a score of 6" },
+            { "table": "Review", "row": { "hotelRef": "ZZ99", "reviewDate": "2027-02-21", "score": 3 }, "ok": false, "say": "a hotelRef that isn't in Hotel" }
+          ],
+          "hints": [
+            "Start with CREATE TABLE Review ( and write one line for each attribute: its name, its type, then NOT NULL if it is required. Put a comma after each line except the last.",
+            "reviewID needs AUTO_INCREMENT PRIMARY KEY, and score needs a CHECK. The foreign key goes on a line of its own at the end: FOREIGN KEY (hotelRef) REFERENCES Hotel(hotelRef)."
+          ],
+          "steps": [
+            "Each attribute becomes a line: name, type and size, then its constraints.",
+            "Required becomes NOT NULL, auto increment becomes AUTO_INCREMENT, and a range becomes CHECK ( ).",
+            "comment isn't required, so it has no NOT NULL.",
+            "The lookup from Hotel becomes a FOREIGN KEY line that REFERENCES Hotel(hotelRef)."
+          ]
+        },
+        {
+          "skill": "Create a table with a compound key",
+          "task": "Write the SQL to make the Transfer table in this data dictionary. A customer can have one transfer a day, so the primary key is made of two attributes.",
+          "table": "Customer",
+          "dictionary": { "Transfer": { "vehicle": "Restricted choice: Taxi, Minibus, Coach", "cost": "Range: >=10" } },
+          "solution": [
+            "CREATE TABLE Transfer (",
+            "  customerNo INT NOT NULL,",
+            "  transferDate DATE NOT NULL,",
+            "  pickUpTime TIME NOT NULL,",
+            "  vehicle VARCHAR(7) NOT NULL CHECK (vehicle IN ('Taxi', 'Minibus', 'Coach')),",
+            "  cost FLOAT NOT NULL CHECK (cost >= 10),",
+            "  PRIMARY KEY (customerNo, transferDate),",
+            "  FOREIGN KEY (customerNo) REFERENCES Customer(customerNo)",
+            ");"
+          ],
+          "probes": [
+            { "table": "Transfer", "row": { "customerNo": 1, "transferDate": "2027-02-13", "pickUpTime": "09:30:00", "vehicle": "Taxi", "cost": 10 }, "ok": true, "say": "a taxi that costs 10", "keep": true },
+            { "table": "Transfer", "row": { "customerNo": 1, "transferDate": "2027-02-14", "pickUpTime": "09:30:00", "vehicle": "Minibus", "cost": 25 }, "ok": true, "say": "the same customer on another day" },
+            { "table": "Transfer", "row": { "customerNo": 2, "transferDate": "2027-02-13", "pickUpTime": "09:30:00", "vehicle": "Coach", "cost": 12.5 }, "ok": true, "say": "a coach" },
+            { "table": "Transfer", "row": { "customerNo": 2, "transferDate": "2027-02-13", "pickUpTime": "09:30:00", "vehicle": "Bus", "cost": 12.5 }, "ok": false, "say": "a vehicle that isn't one of the choices" },
+            { "table": "Transfer", "row": { "customerNo": 2, "transferDate": "2027-02-13", "pickUpTime": "09:30:00", "vehicle": "Taxi", "cost": 9.5 }, "ok": false, "say": "a cost of 9.5" }
+          ],
+          "hints": [
+            "Write one line for each attribute first. The restricted choice is a CHECK that uses IN with the three values in quotes.",
+            "A key made of two attributes can't go beside one of them. Put it on its own line after the attributes: PRIMARY KEY (customerNo, transferDate)."
+          ],
+          "steps": [
+            "Each attribute gets a line with its type, and NOT NULL because they are all required.",
+            "The restricted choice is CHECK (vehicle IN ( )) with the three values, and the range is CHECK (cost >= 10).",
+            "Both parts of the primary key go in one line: PRIMARY KEY (customerNo, transferDate).",
+            "customerNo is also a foreign key, so it REFERENCES Customer(customerNo)."
+          ]
+        },
+        {
+          "skill": "Remove linked tables",
+          "task": "The company has stopped selling hotels. Remove the Hotel and Booking tables, but keep Resort and Customer.",
+          "table": "Booking",
+          "solution": [
+            "DROP TABLE Booking;",
+            "DROP TABLE Hotel;"
+          ],
+          "hints": [
+            "Each table needs a DROP TABLE statement, and the order matters. Which of the two has a foreign key that looks up the other?",
+            "Booking looks up hotelRef in Hotel, so Hotel can't be dropped while Booking is still there."
+          ],
+          "steps": [
+            "Booking has a foreign key that references Hotel.",
+            "The database won't drop a table that another table still references.",
+            "So Booking goes first, then Hotel."
+          ]
+        }
+      ]
+    }
+  ]
+}
