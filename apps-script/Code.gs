@@ -28,7 +28,8 @@
  *   Streaks   email | streak | best | last_day | state | challenge | updated   written by the script
  *   Activity  email | course | unit | step | item | event | detail | time
  *             written by the script: opened, watched (90% of a video), quiz (with the score), answered, attempt (wrong answer),
- *             and link-opened, link-answered, link-attempt, link-score for lessons linked from a step
+ *             and link-opened, link-answered, link-attempt, link-score for lessons linked from a step,
+ *             and known, known-miss for "show what you know" at the start of a unit
  *   Scores    email | course | unit | step | item | resource | score | max | percent | detail | time
  *             written by the script: one row for each finished attempt at a practice page
  *             (two's complement, floating point, pseudocode → Python) opened from the lessons page, or a quiz
@@ -45,7 +46,7 @@
  * A step can only be finished once its main items have been opened, its YouTube videos
  * watched to 90%, and its check questions answered correctly.
  * Steps in a unit unlock in order: step 1 is always open, and step N opens once
- * step N-1 has a row in Progress. Links for locked steps are never sent to the browser.
+ * step N-1 has a row in Progress, or a "known" row in Activity ("show what you know"). Links for locked steps are never sent to the browser.
  *
  * Paste this file as Code.gs and courses/vle-rules.js as Rules.gs.
  * Deploy as a web app (Execute as: Me, Who has access: Anyone) and put its URL and
@@ -349,6 +350,7 @@ function doGet(e) {
  *   { action: 'link-event' | 'link-answer' | 'link-score', token, course, unit, step, link, … }   a lesson linked from a step
  *   { action: 'practice-score', token, resource, score, max, detail }   a practice page opened on its own
  *   { action: 'complete', token, course, unit, step }
+ *   { action: 'show',     token, course, unit, step, answers }   "show what you know" for one step (or stop: true)
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
  *   { action: 'registered', token }       whether this account may use the site (sign-in.html)
  *   { action: 'report',   token, email, course, from, to }   admins: one student's work between two dates
@@ -533,7 +535,7 @@ function doPost(e) {
         });
       });
       if (changed) saveStudent(mine);
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)), correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, course, data) });
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)), correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, course, data) });
     } finally {
       lock.releaseLock();
     }
@@ -1184,10 +1186,10 @@ function unpackStudent(email, gen, pack) {
 
 const WRONG_ANSWERS = ['attempt', 'link-attempt']; // only the dashboard needs these, so they aren't in the saved copies
 
-/** One Activity row for a student's saved copy. Only ratings, reviews, quizzes and linked lessons need their detail. */
+/** One Activity row for a student's saved copy. Only ratings, reviews, known steps, quizzes and linked lessons need their detail. */
 function packActivity(row) {
   const packed = [row.course, row.unit, row.step, row.item, row.event];
-  if (['confidence', 'review', 'review-request'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
+  if (['confidence', 'review', 'review-request', 'known', 'known-miss'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
   if (['link-opened', 'link-answered', 'quiz'].includes(norm(row.event))) packed.push(String(row.detail));
   return packed;
 }

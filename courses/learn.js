@@ -76,6 +76,7 @@
   const DEMO_CHECKS = [
     { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits (not two\'s complement)?', answer: '255' },
     { course: 'higher', unit: 'cs', step: 2, question: 'Write −5 as an 8-bit two\'s complement number.', answer: '11111011' },
+    { course: 'higher', unit: 'cs', step: 5, question: 'How many bits does standard (not extended) ASCII use for each character?', answer: '7|seven|7 bits' },
     { course: 'ah', unit: 'dbdd', step: 3, question: 'In a data dictionary, what type of key refers to the primary key of another table?', answer: 'foreign key|foreign|a foreign key' }
   ];
 
@@ -108,7 +109,7 @@
     data.activity.push(...result.add.Activity);
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
     localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, scores }));
-    const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, courseId, data) };
+    const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, courseId, data) };
     reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher']));
     keepSession(reply);
     if (body.action === 'course') reply.streak = await Streak.demo(email, data.progress, body, '');
@@ -312,7 +313,7 @@
     const row = el('div', 'badge-row');
     units.forEach(u => {
       const b = badgeFor(u);
-      const done = u.steps.filter(st => st.state === 'done').length;
+      const done = u.steps.filter(isPassed).length;
       const tile = el('button', 'badge-tile' + (u.badge ? ' earned' : ''));
       tile.type = 'button';
       tile.style.setProperty('--badge', b.colour);
@@ -343,7 +344,7 @@
     shownBadge = badgeFor(u);
     document.getElementById('badgeHeading').textContent = celebrate ? 'Unit complete! 🎉' : `${shownBadge.title} badge`;
     document.getElementById('badgeText').textContent = celebrate
-      ? `You have finished every step in ${shownBadge.title} and earned its badge.`
+      ? `You have finished ${u.steps.some(st => st.state === 'known') ? 'or shown you know ' : ''}every step in ${shownBadge.title} and earned its badge.`
       : `Earned ${new Date(shownBadge.date || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
     const img = document.getElementById('badgeImg');
     img.src = badgeDataUrl(shownBadge);
@@ -371,7 +372,8 @@
       await downloadCertificate(Object.assign({}, shownBadge, {
         name: studentName(),
         email: demo ? 'demo.student@example.org' : studentEmail,
-        steps: shownUnit.steps.length,
+        steps: shownUnit.steps.filter(st => st.state === 'done').length,
+        known: shownUnit.steps.filter(st => st.state === 'known').length,
         checks: shownUnit.steps.reduce((n, st) => n + (st.checks || []).filter(ch => ch.answered).length, 0)
       }));
     } finally {
@@ -390,7 +392,8 @@
       if (mark && u && !u.steps.some(st => st.review && st.review.open)) mark.remove();
     });
     const info = unitInfo(current.unit);
-    const done = current.steps.filter(s => s.state === 'done').length;
+    const done = current.steps.filter(isPassed).length;
+    const known = current.steps.filter(s => s.state === 'known').length;
 
     content.innerHTML = '';
     const head = el('div', 'unit-head');
@@ -399,9 +402,10 @@
     const fill = el('div', 'progress-fill');
     fill.style.width = `${current.steps.length ? (100 * done / current.steps.length) : 0}%`;
     bar.appendChild(fill);
-    head.append(bar, el('p', 'progress-label', `${done} of ${current.steps.length} steps done`));
+    head.append(bar, el('p', 'progress-label', `${done} of ${current.steps.length} steps done${known ? ` (${known} you already knew)` : ''}`));
     content.appendChild(head);
     content.appendChild(reviewsNotice(current));
+    if (current.show) content.appendChild(showBox(current.show, () => startShow(current.unit, info.title)));
 
     let lastSection = '';
     current.steps.forEach(step => {
@@ -410,9 +414,10 @@
         lastSection = step.section;
       }
       const card = el('section', `step step-${step.state}`);
-      const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'locked' ? '🔒' : String(step.step));
+      const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'known' ? '💡' : step.state === 'locked' ? '🔒' : String(step.step));
       const body = el('div', 'step-body');
-      body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.focus ? ` · ${step.focus}` : '') + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : '')));
+      body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.focus ? ` · ${step.focus}` : '') + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : step.state === 'known' ? ' · you know this' : '')));
+      if (step.state === 'known') body.appendChild(el('p', 'step-known-note', 'You unlocked this step with “Show what you know”, so you can skip it. Everything is still here if you want to look back.'));
       const tileFor = row => step.state === 'locked' ? lockedTile(row) : trackedTile(row, current.unit, step);
       [
         ['core', null],
@@ -435,8 +440,30 @@
       else if (step.state !== 'locked') body.appendChild(confidenceBox(current.unit, step));
       if (step.review) card.id = `review-${current.unit}-${step.step}`;
       if (step.state === 'open') body.appendChild(finishBox(current.unit, step));
+      card.dataset.step = step.step;
       card.append(marker, body);
       content.appendChild(card);
+    });
+  }
+
+  /* ── Show what you know (show.js) ── */
+
+  function startShow(unit, title) {
+    const current = () => units.find(u => u.unit === unit);
+    openShow(title, current().show, async body => {
+      const result = await send(Object.assign({ action: 'show', unit }, body));
+      if (!result) return { error: lastSendError };
+      const now = current();
+      const start = now.steps.find(st => st.state === 'open') || null;
+      return {
+        show: result.show, next: now.show, start,
+        known: now.steps.filter(st => st.state === 'known').length,
+        onDone: () => {
+          if (result.badge) { show(result); showBadge(now, true); return; }
+          const card = start && content.querySelector(`.step[data-step="${start.step}"]`);
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
     });
   }
 
@@ -506,6 +533,7 @@
     complete: 'Saving your progress and unlocking the next step…',
     score: 'Saving your score…',
     quiz: 'Marking your quiz…',
+    show: 'Checking your answers…',
     'link-event': 'Saving…',
     'link-answer': 'Checking your answer…',
     'link-score': 'Saving your score…',
@@ -516,7 +544,7 @@
   let lastSendError = '';
   async function send(body) {
     lastSendError = '';
-    const dim = !['event', 'score', 'quiz', 'link-event', 'link-score', 'confidence'].includes(body.action);
+    const dim = !['event', 'score', 'quiz', 'show', 'link-event', 'link-score', 'confidence'].includes(body.action);
     setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
       const result = await api(body);

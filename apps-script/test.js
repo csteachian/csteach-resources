@@ -764,4 +764,66 @@ assert.deepStrictEqual(cs.slice(0, 4).map(r => [r.step, r.type]), [[1, 'slides']
 assert.strictEqual(cs[3].link, 'https://example.org/site/twos/');
 assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a link, title and step');
 
+// Show what you know: unlocks a unit up to and including the last step they get right.
+{
+  const make = () => ({
+    access: [{ email: 'k@s.org', course: 'c', units: 'all' }],
+    lessons: [1, 2, 3, 4, 5].map(step => ({ course: 'c', unit: 'u', step, type: step === 3 ? 'quiz' : 'slides', title: 'S' + step, link: step === 3 ? '' : 'https://' + step })),
+    checks: [{ course: 'c', unit: 'u', step: 1, question: 'q1', answer: 'a|b' }, { course: 'c', unit: 'u', step: 1, question: 'q1b', answer: 'z' },
+      { course: 'c', unit: 'u', step: 3, question: 'q3', answer: 'c' }, { course: 'c', unit: 'u', step: 5, question: 'q5', answer: 'e' },
+      { course: 'c', unit: 'u', step: 1, question: 'for someone else', answer: 'x', students: 'other@s.org' }],
+    quizzes: ['m', 'n', 'o'].map(q => ({ course: 'c', quiz: 'S3', question: q, options: 'yes\nno', answer: 'yes', feedback: 'a hint' })),
+    progress: [], activity: []
+  });
+  const view = d => courseView('k@s.org', 'c', d)[0];
+  const states = d => view(d).steps.map(s => s.state).join(' ');
+  const go = (d, step, answers, more) => {
+    const show = view(d).show;
+    const res = handleRequest('k@s.org', 'c', Object.assign({ action: 'show', unit: 'u', step, answers: answers && show && show.questions.map((q, i) => ({ question: q.question, answer: answers[i] })) }, more), d);
+    d.activity.push(...res.add.Activity.map(a => ({ ...a, time: '2026-12-05T10:00:00Z' })));
+    d.progress.push(...res.add.Progress);
+    return res;
+  };
+  let d = make();
+  assert.deepStrictEqual(view(d).show, { step: 1, focus: '', started: false, questions: [{ question: 'q1', options: [], many: false }, { question: 'q1b', options: [], many: false }] }, 'questions but no answers');
+  assert.strictEqual(go(d, 3, ['c', 'yes', 'yes']).ok, false, 'steps are asked in order');
+  assert.strictEqual(go(d, 1, ['B', 'z']).show.passed, true);
+  assert.strictEqual(states(d), 'known open locked locked locked');
+  assert.strictEqual(view(d).steps[0].items[0].link, 'https://1', 'a known step can still be opened');
+  assert.deepStrictEqual([view(d).show.step, view(d).show.questions.length], [3, 3], 'skips a step with no questions, and asks at most 3');
+  assert.strictEqual(go(d, 3, ['c', 'yes', 'yes']).show.passed, true);
+  assert.strictEqual(states(d), 'known known known open locked', 'the step with no questions is unlocked too');
+  assert.strictEqual(d.activity.find(a => a.step === 2).detail, 'No questions to ask');
+  assert.strictEqual(canComplete('k@s.org', 'c', 'u', 1, d).already, true);
+  assert.deepStrictEqual([myCourses('k@s.org', d)[0].done, d.progress.length], [3, 0], 'counted, but not in Progress');
+  assert.strictEqual(challengePool('k@s.org', d).length, 0, 'streak questions only from finished steps');
+  const p = adminView(d)[0].students[0].units.u;
+  assert.deepStrictEqual([p.done, p.known, p.knownMiss], [3, [1, 2, 3], null]);
+  const rep = studentReport({ email: 'k@s.org', course: 'c', from: '2026-12-01', to: '2026-12-10' }, d).report;
+  assert.deepStrictEqual([rep.progress.done, rep.todo[0].left, rep.units[0].steps.map(s => s.step)], [3, ['S4', 'S5'], [1, 3]], 'a report lists the steps they answered questions on');
+  // Getting the last step right finishes the unit.
+  const last = go(d, 5, ['e']);
+  assert.deepStrictEqual([last.badge, last.add.Badges.length, states(d)], ['u', 1, 'known known known known known']);
+  assert.strictEqual(view(d).badge.earned, '2026-12-05T10:00:00.000Z');
+  assert.strictEqual(view(d).show, null);
+
+  // One wrong answer ends it, for good.
+  d = make();
+  const wrong = go(d, 1, ['a', 'nope']);
+  assert.deepStrictEqual(wrong.show, { step: 1, passed: false, stopped: false, results: [{ correct: true }, { correct: false }] }, 'no hints or answers');
+  assert.deepStrictEqual([states(d), view(d).show, wrong.add.Activity.length], ['open locked locked locked locked', null, 1]);
+  assert.strictEqual(go(d, 1, ['a', 'z']).ok, false, 'only one go');
+  assert.strictEqual(adminView(d)[0].students[0].units.u.attempts, 0, 'not counted as a wrong check answer in the step');
+  d.activity = [];
+  assert.strictEqual(view(d).show.step, 1, 'deleting the known-miss row lets them try again');
+  assert.strictEqual(go(d, 1, null, { stop: true }).show.stopped, true);
+  assert.strictEqual(view(d).show, null);
+
+  // Only before a step is finished the usual way, and only where there are questions.
+  d = make(); d.progress.push({ email: 'k@s.org', course: 'c', unit: 'u', step: 1 });
+  assert.strictEqual(view(d).show, null);
+  d = make(); d.checks = []; d.quizzes = [];
+  assert.strictEqual(view(d).show, null);
+}
+
 console.log('All access rule tests passed.');

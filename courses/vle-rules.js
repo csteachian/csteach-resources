@@ -54,9 +54,10 @@ function completedSteps(email, course, unit, progress) {
   return done;
 }
 
-/** When the student finished their most recent step in a unit (ISO date), or ''. */
-function badgeDate(email, course, unit, progress) {
+/** When the student finished (or showed they knew) their most recent step in a unit (ISO date), or ''. */
+function badgeDate(email, course, unit, progress, knew) {
   let latest = 0;
+  (knew || new Map()).forEach(time => { latest = Math.max(latest, new Date(time).getTime() || 0); });
   progress.forEach(row => {
     if (norm(row.email) !== norm(email) || norm(row.course) !== norm(course) || norm(row.unit) !== norm(unit)) return;
     const time = new Date(row.completed).getTime();
@@ -67,7 +68,9 @@ function badgeDate(email, course, unit, progress) {
 
 /**
  * What one student sees in one course: for each unit they can open, its steps in order,
- * each marked done, open (the next one to do) or locked. Locked steps have no links.
+ * each marked done, known (they showed they know it, so it can be skipped), open (the next one
+ * to do) or locked. Locked steps have no links. show is the unit's next "show what you know"
+ * questions, or null (see showNext).
  * Each item has a kind: core, support or extension. Support and extension rows appear
  * in the step with the same number, only for the students they are given to, and
  * never stop a student finishing the step.
@@ -95,12 +98,13 @@ function courseView(email, course, data) {
   });
 
   // Exit-ticket questions from the Checks sheet, by unit and step. Answers stay on the server.
-  const checksFor = new Map();
+  const checksFor = new Map(), checkRowsFor = new Map();
   (data.checks || []).forEach(row => {
     if (norm(row.course) !== norm(course) || !String(row.question || '').trim()) return;
     if (!isForStudent(row, email, groups)) return;
     const key = norm(row.unit) + '|' + (Number(row.step) || 1);
-    if (!checksFor.has(key)) checksFor.set(key, []);
+    if (!checksFor.has(key)) { checksFor.set(key, []); checkRowsFor.set(key, []); }
+    checkRowsFor.get(key).push(row);
     checksFor.get(key).push(String(row.question).trim());
   });
   const linksFor = levelLinksFor(email, course, groups, data);
@@ -112,10 +116,12 @@ function courseView(email, course, data) {
     const rated = confidenceFor(email, course, unit, data.activity || []);
     const tries = quizTries(email, course, unit, data.activity || []);
     const reviews = reviewsFor(email, course, unit, data.activity || []);
+    const shown = shownFor(email, course, unit, data.activity || []);
     let open = true; // the first step not yet done is open; everything after it is locked
     const steps = Array.from(stepMap.values()).sort((a, b) => a.step - b.step).map(s => {
       let state;
       if (done.has(s.step)) state = 'done';
+      else if (shown.knew.has(s.step)) state = 'known';
       else if (open) { state = 'open'; open = false; }
       else state = 'locked';
 
@@ -149,10 +155,83 @@ function courseView(email, course, data) {
         confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
         review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
     });
-    // A unit's badge is earned once every step in it is done. Its date is when the last step was finished.
-    const complete = steps.length > 0 && steps.every(st => st.state === 'done');
-    return { unit: unit, steps: steps, badge: complete ? { earned: badgeDate(email, course, unit, data.progress) } : null };
+    // A unit's badge is earned once every step in it is done or known. Its date is when the last one was.
+    const complete = steps.length > 0 && steps.every(isPassed);
+    const next = shown.missed ? null : showNext(steps, step => showQuestions(step, checkRowsFor.get(unit + '|' + step.step), quizzes));
+    return { unit: unit, steps: steps, badge: complete ? { earned: badgeDate(email, course, unit, data.progress, shown.knew) } : null,
+      show: next && { step: next.step, focus: next.focus, started: shown.knew.size > 0, questions: next.questions.map(askedAs) } };
   });
+}
+
+/* ── Show what you know ──
+ * At the start of a unit, a student who knows some of it already can answer questions one step at a
+ * time. Getting every question for a step right unlocks the unit up to and including that step, so
+ * they can skip it, and asks about the next one. The first step with a wrong answer ends it, and they
+ * carry on from the first step they haven't shown. It can be done once in each unit, and only before
+ * they have finished a step there the usual way.
+ *
+ * The questions are the step's own: its check questions, then its site quizzes. A step with none is
+ * unlocked when they get a later step right. Everything is kept in Activity (item SHOW_ITEM), apart
+ * from Progress, so finished steps and known steps can be told apart:
+ *   known        a step they can skip; detail is the score, or SHOW_NONE if it had no questions
+ *   known-miss   the step where it ended; detail says what was wrong. Delete this row to let them try again.
+ */
+const SHOW_ITEM = 'Show what you know', SHOW_NONE = 'No questions to ask', SHOW_STOPPED = 'Chose to start here';
+const SHOW_EVENTS = ['known', 'known-miss'];
+const SHOW_QUESTIONS = 3; // the most to ask about one step
+
+/** Whether a step is behind the student: finished, or shown to be known. */
+const isPassed = step => step.state === 'done' || step.state === 'known';
+
+/** What a student has shown in one unit: { knew: Map of step → when (ISO text), missed (the step it ended at, or 0) }. */
+function shownFor(email, course, unit, activity) {
+  const shown = { knew: new Map(), missed: 0 };
+  activity.forEach(row => {
+    const event = norm(row.event);
+    if (!SHOW_EVENTS.includes(event) || norm(row.email) !== norm(email) || norm(row.course) !== norm(course) || norm(row.unit) !== norm(unit)) return;
+    if (event === 'known') shown.knew.set(Number(row.step), isoTime(row.time));
+    else shown.missed = Number(row.step);
+  });
+  return shown;
+}
+
+/** Up to SHOW_QUESTIONS questions on a step, with their answers. rows are its Checks rows for this student. */
+function showQuestions(step, rows, quizzes) {
+  const found = (rows || []).map(row => ({ question: String(row.question).trim(), options: [], answers: String(row.answer == null ? '' : row.answer).split('|').map(a => a.trim()).filter(Boolean), feedback: '' }));
+  step.items.filter(i => i.kind === 'core' && i.type === 'quiz').forEach(i => found.push(...(quizzes.get(norm(i.title)) || [])));
+  return found.filter((q, i) => q.answers.length && found.findIndex(x => x.question === q.question) === i).slice(0, SHOW_QUESTIONS);
+}
+
+/** The step to ask about next: { step, focus, questions }, or null if there is nothing to ask. */
+function showNext(steps, questionsFor) {
+  if (steps.some(s => s.state === 'done')) return null;
+  const last = steps.reduce((at, s, i) => (s.state === 'known' ? i : at), -1);
+  for (const s of steps.slice(last + 1)) {
+    const questions = questionsFor(s);
+    if (questions.length) return { step: s.step, focus: s.focus, questions: questions };
+  }
+  return null;
+}
+
+/** Marks the questions for one step. Returns { ok, error?, rows, show: { step, passed, stopped, results } }. */
+function showAnswer(email, course, unit, request, data) {
+  const view = courseView(email, course, data).find(u => u.unit === unit);
+  if (!view) return { ok: false, error: 'You do not have access to this unit.' };
+  const step = Number(request.step);
+  if (!view.show || view.show.step !== step) return { ok: false, error: 'These questions have already been answered or have changed. Reload the page to carry on.' };
+  const row = (at, event, detail) => ({ email: email, course: course, unit: unit, step: at, item: SHOW_ITEM, event: event, detail: detail });
+  if (request.stop === true) return { ok: true, rows: [row(step, 'known-miss', SHOW_STOPPED)], show: { step: step, passed: false, stopped: true, results: [] } };
+
+  const groups = studentGroups(email, course, data.access);
+  const checks = (data.checks || []).filter(r => norm(r.course) === norm(course) && norm(r.unit) === unit && (Number(r.step) || 1) === step && String(r.question || '').trim() && isForStudent(r, email, groups));
+  const questions = showQuestions(view.steps.find(s => s.step === step), checks, quizzesFor(course, data.quizzes));
+  const marked = markQuiz(questions, request.answers);
+  if (!marked.ok) return marked;
+  const quiz = marked.quiz, passed = quiz.score === quiz.max;
+  const rows = !passed ? [row(step, 'known-miss', `${quiz.score}/${quiz.max} · ${marked.wrong}`)]
+    : view.steps.filter(s => s.step < step && !isPassed(s)).map(s => row(s.step, 'known', SHOW_NONE)).concat(row(step, 'known', `${quiz.score}/${quiz.max}`));
+  // Only right or wrong: a hint would give away the answers they meet again in the step.
+  return { ok: true, rows: rows, show: { step: step, passed: passed, stopped: false, results: quiz.results.map(x => ({ correct: x.correct })) } };
 }
 
 /* ── Links to other levels (Links tab) ──
@@ -411,7 +490,12 @@ function quizzesFor(course, rows) {
 function withQuiz(item, quizzes) {
   const questions = item.type === 'quiz' && quizzes.get(norm(item.title));
   if (!questions) return item;
-  return Object.assign({}, item, { link: '', quiz: questions.map(q => ({ question: q.question, options: q.options, many: q.options.length > 0 && q.answers.length > 1 })) });
+  return Object.assign({}, item, { link: '', quiz: questions.map(askedAs) });
+}
+
+/** A question as the browser gets it: never its answers. */
+function askedAs(q) {
+  return { question: q.question, options: q.options, many: q.options.length > 0 && q.answers.length > 1 };
 }
 
 /** Map of "step|quiz title" → { count, best, latest, max } for one student and unit. */
@@ -638,7 +722,7 @@ function canComplete(email, course, unit, step, data) {
   const found = findStep(email, course, unit, step, data);
   if (found.error) return { ok: false, error: found.error };
   const target = found.step;
-  if (target.state === 'done') return { ok: true, already: true };
+  if (isPassed(target)) return { ok: true, already: true };
   if (!target.ready) {
     const parts = [];
     if (target.todo.open) parts.push(`open ${target.todo.open} more item${target.todo.open === 1 ? '' : 's'}`);
@@ -657,6 +741,8 @@ function canComplete(email, course, unit, step, data) {
  *   { action: 'event', unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer', unit, step, question, answer }
  *   { action: 'complete', unit, step }
+ *   { action: 'show', unit, step, answers: [{ question, answer }] }   "show what you know" for one step, or
+ *     { action: 'show', unit, step, stop: true } to start at that step. The reply has show: { step, passed, stopped, results }
  *   { action: 'confidence', unit, step, rating }   1 (not confident) to 4 (very confident)
  *   { action: 'score', unit, step, item, resource, score, max, detail }   from the lessons pop-up
  *   { action: 'quiz', unit, step, item, answers: [{ question, answer }], link? }   one of the site's own quizzes, every
@@ -688,6 +774,19 @@ function handleRequest(email, course, request, data) {
     if (event === 'watched' && item.type !== 'video') return { ok: false, error: 'Only videos can be watched.', add: add };
     if (!item[event]) add.Activity.push(activityRow(item.title, event));
     return { ok: true, add: add };
+  }
+
+  // "Show what you know" at the start of a unit: unlocks it up to and including this step.
+  if (request.action === 'show') {
+    const marked = showAnswer(email, course, unit, request, data);
+    if (!marked.ok) return { ok: false, error: marked.error, add: add };
+    add.Activity.push(...marked.rows);
+    const steps = courseView(email, course, data).find(u => u.unit === unit).steps;
+    if (marked.show.passed && steps.every(st => isPassed(st) || st.step <= step)) {
+      add.Badges.push({ email: email, course: course, unit: unit, earned: new Date().toISOString() });
+      return { ok: true, show: marked.show, badge: unit, add: add };
+    }
+    return { ok: true, show: marked.show, add: add };
   }
 
   // Work in a lesson linked from another level. Kept for the teacher; it never changes progress.
@@ -839,7 +938,7 @@ function handleRequest(email, course, request, data) {
     add.Progress.push({ email: email, course: course, unit: unit, step: step, completed: now });
     // Was this the last step of the unit? Then the student has earned the unit's badge.
     const view = courseView(email, course, data).find(u => u.unit === unit);
-    const left = view.steps.filter(st => st.state !== 'done' && st.step !== step).length;
+    const left = view.steps.filter(st => !isPassed(st) && st.step !== step).length;
     if (left === 0) {
       add.Badges.push({ email: email, course: course, unit: unit, earned: now });
       return { ok: true, badge: unit, add: add };
@@ -864,7 +963,7 @@ function myCourses(email, data) {
     let done = 0, total = 0, badges = 0, reviews = 0;
     view.forEach(u => {
       reviews += u.steps.filter(st => st.review && st.review.open).length;
-      done += u.steps.filter(st => st.state === 'done').length;
+      done += u.steps.filter(isPassed).length;
       total += u.steps.length;
       if (u.badge) badges++;
     });
@@ -1712,6 +1811,7 @@ function recordedAnswer(value, accepted, right) {
  *   { course, email, groups, from, to, progress, todo, units: [{ unit, steps }], marks, scores, undated }
  * A step is included if it was finished between the dates, or has anything else from then. Each has:
  *   completed (when it was first finished, or ''), inRange (finished between the dates),
+ *   knew (when they showed they already knew it, if between the dates, or ''),
  *   checks: [{ question, tries: [{ answer, right, time }], solved, correct, from }]   correct is '' until the
  *     student has got it right, as they still have to answer it; from is the linked lesson it came from, or null
  *   marks (for this step), scores (quizzes and practice pages), ratings: [{ rating, time }],
@@ -1736,17 +1836,17 @@ function studentReport(request, data) {
   const stepOf = (unit, step) => {
     if (!units.has(unit)) units.set(unit, new Map());
     const steps = units.get(unit);
-    if (!steps.has(step)) steps.set(step, { step: step, name: '', section: '', completed: '', inRange: false, checks: [], marks: [], scores: [], ratings: [], reviews: [] });
+    if (!steps.has(step)) steps.set(step, { step: step, name: '', section: '', completed: '', inRange: false, knew: '', checks: [], marks: [], scores: [], ratings: [], reviews: [] });
     return steps.get(step);
   };
   const standing = { done: 0, total: 0 }, todo = [];
-  courseView(email, course, { access: data.access, lessons: data.lessons, checks: [], progress: progress, activity: [] }).forEach(u => {
+  courseView(email, course, { access: data.access, lessons: data.lessons, checks: [], progress: progress, activity: activity.filter(r => SHOW_EVENTS.includes(norm(r.event))) }).forEach(u => {
     const left = [];
     u.steps.forEach(s => {
       const main = s.items.find(i => i.kind === 'core') || s.items[0];
       Object.assign(stepOf(u.unit, s.step), { name: s.focus || main.title, section: s.section });
       standing.total++;
-      if (s.state === 'done') standing.done++; else left.push(s.focus || main.title);
+      if (isPassed(s)) standing.done++; else left.push(s.focus || main.title);
     });
     if (left.length) todo.push({ unit: u.unit, left: left });
   });
@@ -1755,6 +1855,10 @@ function studentReport(request, data) {
     const step = stepOf(norm(r.unit), Number(r.step));
     const time = isoTime(r.completed);
     if (time && (!step.completed || time < step.completed)) step.completed = time;
+  });
+
+  activity.forEach(r => {
+    if (norm(r.event) === 'known' && String(r.detail) !== SHOW_NONE && within(ukDay(r.time))) stepOf(norm(r.unit), Number(r.step)).knew = isoTime(r.time);
   });
 
   // Check questions, in the student's own steps and in lessons linked from them.
@@ -1830,7 +1934,7 @@ function studentReport(request, data) {
   const out = [];
   units.forEach((steps, unit) => {
     const list = Array.from(steps.values()).sort((a, b) => a.step - b.step)
-      .filter(s => s.inRange || s.checks.length || s.marks.length || s.scores.length || s.ratings.length || s.reviews.length);
+      .filter(s => s.inRange || s.knew || s.checks.length || s.marks.length || s.scores.length || s.ratings.length || s.reviews.length);
     if (list.length) out.push({ unit: unit, steps: list });
   });
   return { ok: true, report: { course: course, email: email, groups: studentGroupNames(email, course, data.access), from: from, to: to, progress: standing, todo: todo, units: out, marks: otherMarks, scores: otherScores, undated: undated } };
@@ -1944,7 +2048,7 @@ function adminView(data) {
       let done = 0, total = 0, badges = 0, rated = 0, ratingSum = 0, low = 0, reviewsOpen = 0;
       const perUnit = {};
       view.forEach(u => {
-        const stepsDone = u.steps.filter(st => st.state === 'done').length;
+        const stepsDone = u.steps.filter(isPassed).length; // finished, or shown to be known
         const open = u.steps.find(st => st.state === 'open');
         const attempts = activity.filter(a => norm(a.unit) === u.unit && norm(a.event) === 'attempt').length;
         const ratings = u.steps.filter(st => st.confidence).map(st => ({ step: st.step, section: st.section, focus: st.focus || '', rating: st.confidence, time: st.ratedAt || '' }));
@@ -1970,7 +2074,9 @@ function adminView(data) {
           total: u.steps.length,
           badge: u.badge ? u.badge.earned || true : null,
           current: open ? { step: open.step, section: open.section, focus: open.focus || '', todo: open.todo } : null,
-          attempts: attempts
+          attempts: attempts,
+          known: u.steps.filter(st => st.state === 'known').map(st => st.step), // "show what you know"
+          knownMiss: activity.filter(a => norm(a.unit) === u.unit && norm(a.event) === 'known-miss').map(a => ({ step: Number(a.step), detail: String(a.detail || '') })).pop() || null
         };
         done += stepsDone;
         total += u.steps.length;

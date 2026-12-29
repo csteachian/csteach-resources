@@ -94,7 +94,7 @@ function centreText(ctx, text, x, y, size, maxWidth, font) {
 
 /**
  * Draws an A4 landscape certificate on a canvas.
- * c: { emoji, title, course, colour, date, name, email, steps, checks }
+ * c: { emoji, title, course, colour, date, name, email, steps, known, checks }
  */
 async function drawCertificate(c) {
   const W = 1754, H = 1240; // A4 landscape at 150 dpi
@@ -139,7 +139,7 @@ async function drawCertificate(c) {
     centreText(ctx, c.email, x, 455, 28, maxW, 'SIZE Arial, sans-serif');
   }
   ctx.fillStyle = '#4b4870';
-  centreText(ctx, 'has completed every step of the unit', x, 540, 30, maxW, 'SIZE Arial, sans-serif');
+  centreText(ctx, c.known ? 'has completed, or shown they know, every step of the unit' : 'has completed every step of the unit', x, 540, 30, maxW, 'SIZE Arial, sans-serif');
   ctx.fillStyle = accent;
   centreText(ctx, c.title, x, 625, 64, maxW, 'bold SIZE Georgia, serif');
   ctx.fillStyle = '#13103d';
@@ -149,6 +149,7 @@ async function drawCertificate(c) {
   const facts = [`Completed on ${day} at ${time}`];
   const parts = [];
   if (c.steps) parts.push(`${c.steps} step${c.steps === 1 ? '' : 's'} completed`);
+  if (c.known) parts.push(`${c.known} already known`);
   if (c.checks) parts.push(`${c.checks} check question${c.checks === 1 ? '' : 's'} answered correctly`);
   if (parts.length) facts.push(parts.join(' · '));
   facts.forEach((line, i) => centreText(ctx, line, x, 790 + i * 50, 28, maxW, 'SIZE Arial, sans-serif'));

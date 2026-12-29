@@ -26,6 +26,9 @@ function demoClass(course) {
       if (rand() < 0.3) for (let a = 0; a < 1 + Math.floor(rand() * 4); a++) activity.push({ email, course: 'higher', unit, step: done + 1, item: 'An example check question', event: 'attempt', detail: 'an example wrong answer', time: new Date(Date.now() - daysAgo * day).toISOString() });
     });
   });
+  // One student has done "show what you know" at the start of a unit.
+  [[1, 'known', '3/3'], [2, 'known', '2/2'], [3, 'known-miss', '1/2 · Wrong: Q2: an example wrong answer']].forEach(([step, event, detail]) =>
+    activity.push({ email: 'lewis.m@demo-school.org', course: 'higher', unit: 'sdd', step, item: SHOW_ITEM, event, detail, time: new Date(Date.now() - 2 * day).toISOString() }));
   // Two made-up rounds of reviews: one last week (in the archive), one this week.
   const at = days => new Date(Date.now() - days * day).toISOString();
   const row = (who, event, detail, days) => activity.push({ email: who + '@demo-school.org', course: 'higher', unit: 'cs', step: 1, item: event === 'confidence' ? 'Confidence' : 'Review', event, detail, time: at(days) });

@@ -734,3 +734,18 @@
 .reflect-met { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; cursor: pointer; }
 .reflect-due .btn { justify-self: start; }
 .my-reflection { scroll-margin-top: 80px; }
+
+/* Show what you know, at the start of a unit */
+.show-box { display: flex; align-items: center; gap: 1rem 1.5rem; flex-wrap: wrap; margin: 0 0 1.25rem; padding: 1rem 1.2rem; border: 1px solid rgba(var(--teal-rgb),0.5); border-radius: 14px; background: rgba(var(--teal-rgb),0.08); }
+.show-box-text { flex: 1; min-width: 240px; }
+.show-box h3 { color: var(--heading); font-size: 1rem; margin: 0 0 0.3rem; }
+.show-box p { font-size: 0.88rem; margin: 0; }
+.show-box .show-box-note { font-size: 0.78rem; color: var(--muted); margin-top: 0.3rem; }
+.show-step { color: var(--heading); font-size: 1.1rem; margin: 0 0 0.9rem; }
+.show-praise { color: var(--green); font-size: 0.9rem; margin: 0 0 0.6rem; }
+.show-end { margin: 0 0 1.2rem; }
+.show-end h3 { color: var(--heading); font-size: 1.15rem; margin: 0 0 0.35rem; }
+.show-step:focus, .show-end:focus { outline: none; }
+.step-known .step-marker { color: var(--teal); border-color: rgba(var(--teal-rgb),0.5); background: rgba(var(--teal-rgb),0.1); }
+.step-known .step-body { border-color: rgba(var(--teal-rgb),0.3); }
+.step-known-note { font-size: 0.8rem; color: var(--muted); margin: 0 0 0.7rem; }
