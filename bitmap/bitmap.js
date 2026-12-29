@@ -339,21 +339,15 @@
   new ResizeObserver(drawImage).observe(canvas);
 
   /* ── Downloads ── */
-  function download(from, name) {
-    from.toBlob(blob => {
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `${name}-${image.size}x${image.size}-${image.depth}bit.png`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    }, 'image/png');
-  }
+  const fileName = (name, type) => `${name}-${image.size}x${image.size}-${image.depth}bit.${type}`;
 
-  function sheet(width, height) {
+  /** A white page to draw on. A scale of 2 gives it twice as many pixels, so it prints clearly. */
+  function sheet(width, height, scale = 1) {
     const page = document.createElement('canvas');
-    page.width = width;
-    page.height = height;
+    page.width = width * scale;
+    page.height = height * scale;
     const context = page.getContext('2d');
+    context.scale(scale, scale);
     context.fillStyle = '#fff';
     context.fillRect(0, 0, width, height);
     return [page, context];
@@ -362,13 +356,13 @@
   $('btnImage').addEventListener('click', () => {
     const [page, context] = sheet(640, 640); // every resolution divides into 640
     drawPixels(context, image, 0, 0, 640);
-    download(page, 'bitmap');
+    page.toBlob(blob => saveBlob(blob, fileName('bitmap', 'png')), 'image/png');
   });
 
-  /** The image with the student's name, the date, the working, and the last change they made. */
+  /** A PDF of the image with the student's name, the date, the working, and the last change they made. */
   $('btnEvidence').addEventListener('click', async () => {
     await document.fonts.ready;
-    const [page, context] = sheet(1180, change ? 1180 : 800);
+    const [page, context] = sheet(1180, 1670, 2); // the shape of A4
     const write = (text, x, y, font, ink = '#1a1a1a') => {
       context.font = font;
       context.fillStyle = ink;
@@ -424,7 +418,7 @@
       const next = wrap(words.size, 620, 880, 520, `600 20px ${sans}`);
       wrap(words.effect, 620, next + 10, 520, `400 20px ${sans}`);
     }
-    download(page, 'bitmap-working');
+    await saveCanvasAsPdf(page, 'Bitmap graphics', fileName('bitmap-working', 'pdf'));
   });
 
   /* ── Keeping the drawing when the page is refreshed ── */

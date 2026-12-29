@@ -27,6 +27,7 @@ assets/css/menu.css        menu styles
 assets/js/common.js        shared helpers (loading JSON, shuffling, ...)
 assets/js/bit-practice.js  marking, hints and worked solutions for twos/ and floatingpoint/
 assets/js/code-practice.js stages, hints, worked solutions and progress for p2pc/, htmlcss/, sql/ and php/
+assets/js/pdf.js           saves a drawn page as a PDF, for certificates and the bitmap tool
 assets/js/menu.js          builds the menu from data/resources.json
 assets/images/             background and logo
 p2pc/  htmlcss/  bitmap/  twos/  floatingpoint/  sql/  php/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/, htmlcss/, sql/ and php/)
@@ -80,7 +81,7 @@ the file size as in the National 5 *Storing Graphics* lesson: resolution × colo
 - `bitmap/image.js`: `SIZES` and `DEPTHS` are the choices offered, and `NAMED` the first 16 colours. Going down a colour depth
   changes each pixel to the closest colour left. Going down a resolution averages each block of pixels. Going back up
   doesn't bring anything back, but **Undo** does.
-- `bitmap/bitmap.js`: the page. The drawing is kept in the browser tab until it is closed. **Download with working** makes a PNG with
+- `bitmap/bitmap.js`: the page. The drawing is kept in the browser tab until it is closed. **Download with working** makes a one-page PDF with
   the student's name, the date, the sums, and the image before and after their last change. The name isn't sent anywhere.
 
 After changing `image.js`, run `node bitmap/test.js`.
