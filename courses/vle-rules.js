@@ -1030,10 +1030,19 @@ function cleanCourse(course, lessons, checks, quizzes) {
   return { ok: true, lessons: outLessons, checks: outChecks };
 }
 
-/* ── Daily streaks ── */
+/* ── Weekly streaks ──
+ * A streak counts weeks (Monday to Sunday, UK time) in which a student finished a step (Progress)
+ * or did some practice or a quiz (Scores). It is worked out from those rows each time, so opening a
+ * page doesn't count and nothing has to be running every week. Weeks that are mostly school holiday
+ * (the Holidays tab) are frozen: working still counts, but not working doesn't end the streak.
+ * After one missed week, a student can save the streak by answering questions on finished steps.
+ */
 
-const STREAK_NEED = 3;      // right answers needed to revive a streak after one missed day
+const STREAK_NEED = 3;      // right answers needed to save a streak after one missed week
 const STREAK_MAX_WRONG = 3; // wrong answers allowed before the streak is lost
+const FREEZE_DAYS = 3;      // a week is frozen when this many of its days from Monday to Friday are holiday
+const ACTIVITY_WEEKS = 26;  // the most weeks the activity map shows
+const ACTIVITY_MIN = 12;    // and the fewest, for a student who has just started
 
 /** Whole days from one 'YYYY-MM-DD' day to another. */
 function daysBetween(from, to) {
@@ -1041,18 +1050,89 @@ function daysBetween(from, to) {
   return Math.round((ms(to) - ms(from)) / 86400000);
 }
 
-/**
- * The streak day for a moment in time: days start at 8am UK time (Europe/London), so a
- * student who logs in at 7.30am still counts for the day before. Uses Intl, which browsers
- * and Apps Script both have.
- */
-function streakDay(date, startHour, timeZone) {
-  const shifted = new Date(new Date(date).getTime() - (startHour == null ? 8 : startHour) * 3600000);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(shifted);
+function addDays(day, n) {
+  const [y, m, d] = String(day).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** The Monday of the week a 'YYYY-MM-DD' day is in. */
+function weekOf(day) {
+  return addDays(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7));
+}
+
+// Made once, because making one is slow and every row's date goes through it.
+const UK_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** The UK date ('YYYY-MM-DD') of a moment in time. Uses Intl, which browsers and Apps Script both have. */
+function streakDay(date) {
+  return UK_DAY.format(new Date(date));
+}
+
+/** A date typed in the sheet, as 2026-12-23 or 23/12/2026, as 'YYYY-MM-DD'. '' if it isn't a date. */
+function sheetDay(value) {
+  const text = String(value == null ? '' : value).trim();
+  const uk = text.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  const day = uk ? `${uk[3]}-${uk[2].padStart(2, '0')}-${uk[1].padStart(2, '0')}` : text.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return '';
+  const real = new Date(day + 'T12:00:00Z');
+  return !isNaN(real.getTime()) && real.toISOString().slice(0, 10) === day ? day : '';
+}
+
+/** The Holidays tab as [{ start, end, name }]. A blank end is a holiday of one day; rows that make no sense are left out. */
+function cleanHolidays(rows) {
+  return (rows || []).map(r => {
+    const start = sheetDay(r.start);
+    const end = String(r.end == null ? '' : r.end).trim() ? sheetDay(r.end) : start;
+    return { start: start, end: end, name: String(r.name || '').trim() || 'School holidays' };
+  }).filter(h => h.start && h.end && h.end >= h.start);
+}
+
+/** The holiday that freezes the week starting on this Monday, or ''. */
+function frozenWeek(week, holidays) {
+  const days = [0, 1, 2, 3, 4].map(n => addDays(week, n)).map(day => holidays.find(h => h.start <= day && day <= h.end)).filter(Boolean);
+  return days.length >= FREEZE_DAYS ? days[0].name : '';
+}
+
+/** How many steps and practice attempts one student finished on each UK day: { 'YYYY-MM-DD': number }. Give it only their rows. */
+function workDays(progress, scores) {
+  const days = {};
+  const count = time => { const day = ukDay(time); if (day) days[day] = (days[day] || 0) + 1; };
+  (progress || []).forEach(r => count(r.completed));
+  (scores || []).forEach(r => count(r.time));
+  return days;
+}
+
+/** Weeks put back in saved_weeks (by answering questions, or by the teacher), as a list of Mondays. */
+function savedWeeks(row) {
+  return String((row && row.saved_weeks) || '').split(/[\s,;]+/).map(sheetDay).filter(Boolean).map(weekOf);
 }
 
 /**
- * Questions a student can be asked to revive their streak: only from steps they have finished.
+ * Goes through every week from the student's first piece of work to this one. Returns
+ * { count, best, doneThisWeek, lapse }, where lapse is { week, run } if they have missed just one
+ * school week since a streak of run weeks, so it can still be saved, or null.
+ */
+function streakWalk(work, saved, today, holidays) {
+  const now = weekOf(today);
+  const active = new Set(Object.keys(work).filter(day => day <= today).map(weekOf));
+  let count = 0, best = 0, lapse = null;
+  const first = [...active].sort()[0];
+  for (let week = first; week && week <= now; week = addDays(week, 7)) {
+    const frozen = frozenWeek(week, holidays);
+    if (active.has(week)) {
+      count++;
+      best = Math.max(best, count);
+      if (week < now && !frozen) lapse = null; // a whole school week has gone by since the one they missed
+    } else if (week < now && !frozen && !saved.includes(week)) {
+      lapse = count && !lapse ? { week: week, run: count } : null;
+      count = 0;
+    }
+  }
+  return { count: count, best: best, doneThisWeek: active.has(now), lapse: lapse };
+}
+
+/**
+ * Questions a student can be asked to save their streak: only from steps they have finished.
  * They come from the Checks tab (exit tickets) and the optional Challenges tab, which has the
  * same columns as Checks. Each has a key so the answer can stay on the server.
  */
@@ -1088,37 +1168,52 @@ function pickQuestions(pool, count, avoid, random) {
   return picked;
 }
 
-/**
- * Called when a student opens their lessons or My courses. row is their Streaks row
- * ({ streak, best, last_day, state, challenge }) or null; today is a streakDay().
- * Returns { row, changed, event } where event is
- *   'new' (first day), 'same' (already counted today), 'up' (one more day),
- *   'revive' (missed one day: answer questions), 'forgiven' (missed one day, nothing to ask yet),
- *   'reset' (missed two or more days: back to 0, and today is day 1; lost says how long it was).
- */
-function streakCheckin(row, today, pool, random) {
-  const r = Object.assign({ streak: 0, best: 0, last_day: '', state: '', challenge: '' }, row || {});
-  r.streak = Number(r.streak) || 0;
-  r.best = Number(r.best) || 0;
-  r.last_day = r.last_day ? String(r.last_day).slice(0, 10) : '';
-  const challenge = parseChallenge(r.challenge);
-  const counted = n => { r.streak = n; r.best = Math.max(r.best, n); r.last_day = today; r.state = ''; r.challenge = ''; };
+/** A Streaks row with every column the rules use. */
+function streakRowOf(row) {
+  return Object.assign({ streak: 0, best: 0, state: '', challenge: '', saved_weeks: '' }, row || {});
+}
 
-  if (!r.last_day) { counted(1); return { row: r, changed: true, event: 'new' }; }
-  const gap = daysBetween(r.last_day, today);
-  if (gap <= 0) return { row: r, changed: false, event: 'same' };
-  if (gap === 1) { counted(r.streak + 1); return { row: r, changed: true, event: 'up' }; }
-  if (gap === 2) {
-    if (r.state === 'revive' && challenge && challenge.day === today) return { row: r, changed: false, event: 'revive' };
+/** The row with its streak and best brought up to date. While a streak can still be saved, its weeks still show. */
+function streakTotals(row, walk) {
+  row.streak = walk.count + (row.state === 'revive' && walk.lapse ? walk.lapse.run : 0);
+  row.best = Math.max(walk.best, row.streak);
+  return row;
+}
+
+function saveWeek(row, week) {
+  row.saved_weeks = savedWeeks(row).concat(week).filter((w, i, all) => all.indexOf(w) === i).sort().join(', ');
+  row.state = '';
+  row.challenge = '';
+}
+
+/**
+ * Works out a student's streak when they open a page or finish something. row is their Streaks row
+ * ({ streak, best, state, challenge, saved_weeks }) or null; today is a streakDay(); work is from
+ * workDays(); holidays from cleanHolidays(). Returns { row, changed, event } where event is
+ *   'revive' (missed one week: answer questions), 'forgiven' (missed one week, nothing to ask yet) or 'same'.
+ */
+function streakCheckin(row, today, work, holidays, pool, random) {
+  const r = streakRowOf(row);
+  const before = JSON.stringify([Number(r.streak) || 0, Number(r.best) || 0, r.state, r.challenge, r.saved_weeks]);
+  let event = 'same';
+  let walk = streakWalk(work, savedWeeks(r), today, holidays);
+  const challenge = parseChallenge(r.challenge);
+  const known = walk.lapse && challenge && challenge.week === walk.lapse.week;
+  if (!walk.lapse) { r.state = ''; r.challenge = ''; }
+  else if (!known) {
     const keys = pickQuestions(pool || [], STREAK_NEED, [], random);
-    if (!keys.length) { counted(r.streak + 1); return { row: r, changed: true, event: 'forgiven' }; }
-    r.state = 'revive';
-    r.challenge = JSON.stringify({ day: today, keys: keys, at: 0, right: 0, wrong: 0, need: keys.length, asked: keys.slice() });
-    return { row: r, changed: true, event: 'revive' };
+    if (keys.length) {
+      r.state = 'revive';
+      r.challenge = JSON.stringify({ week: walk.lapse.week, keys: keys, at: 0, right: 0, wrong: 0, need: keys.length, asked: keys.slice() });
+    } else {
+      saveWeek(r, walk.lapse.week);
+      walk = streakWalk(work, savedWeeks(r), today, holidays);
+      event = 'forgiven';
+    }
   }
-  const lost = r.streak;
-  counted(1);
-  return { row: r, changed: true, event: 'reset', lost: lost };
+  if (r.state === 'revive') event = 'revive';
+  streakTotals(r, walk);
+  return { row: r, changed: before !== JSON.stringify([r.streak, r.best, r.state, r.challenge, r.saved_weeks]), event: event };
 }
 
 function parseChallenge(value) {
@@ -1127,15 +1222,16 @@ function parseChallenge(value) {
 }
 
 /**
- * The student answers the current revive question. A right answer moves on; a wrong one
- * shows the answer and swaps in a different question. STREAK_NEED right answers revive the
- * streak (today counts too); STREAK_MAX_WRONG wrong answers lose it (today is day 1).
- * Returns { ok, error?, row, correct, accepted (when wrong), event: 'next' | 'revived' | 'lost' }.
+ * The student answers the current question. A right answer moves on; a wrong one shows the answer
+ * and swaps in a different question. STREAK_NEED right answers save the streak (the missed week is
+ * skipped, not counted); STREAK_MAX_WRONG wrong answers end it.
+ * Returns { ok, error?, row, correct, accepted (when wrong), event: 'next' | 'revived' | 'lost', lost? }.
  */
-function streakAnswer(row, today, pool, answer, random) {
-  const r = Object.assign({}, row);
+function streakAnswer(row, today, work, holidays, pool, answer, random) {
+  const r = streakRowOf(row);
   const c = parseChallenge(r.challenge);
-  if (r.state !== 'revive' || !c || c.day !== today) return { ok: false, error: 'There is no streak challenge to answer today.' };
+  const walk = streakWalk(work, savedWeeks(r), today, holidays);
+  if (r.state !== 'revive' || !c || !walk.lapse || c.week !== walk.lapse.week) return { ok: false, error: 'There is no streak to save just now. Reload the page.' };
   const q = pool.find(p => p.key === c.keys[c.at]);
   // A question removed from the sheet since it was picked counts as right.
   const accepted = q ? String(q.answer).split('|').map(normAnswer).filter(Boolean) : [];
@@ -1146,21 +1242,45 @@ function streakAnswer(row, today, pool, answer, random) {
     const swap = pickQuestions(pool, 1, c.asked || c.keys, random)[0];
     if (swap) { c.keys[c.at] = swap; (c.asked = c.asked || []).push(swap); }
   }
-  r.streak = Number(r.streak) || 0;
-  r.best = Number(r.best) || 0;
-  const finish = n => { r.streak = n; r.best = Math.max(r.best, n); r.last_day = today; r.state = ''; r.challenge = ''; };
-  const shown = q ? String(q.answer).split('|')[0].trim() : '';
-  if (c.right >= c.need) { finish(r.streak + 1); return { ok: true, row: r, correct: correct, accepted: correct ? '' : shown, event: 'revived' }; }
-  if (c.wrong >= STREAK_MAX_WRONG) { const lost = r.streak; finish(1); return { ok: true, row: r, correct: false, accepted: shown, event: 'lost', lost: lost }; }
-  r.challenge = JSON.stringify(c);
-  return { ok: true, row: r, correct: correct, accepted: correct ? '' : shown, event: 'next' };
+  const result = { ok: true, row: r, correct: correct, accepted: correct ? '' : String(q.answer).split('|')[0].trim(), event: 'next' };
+  if (c.right >= c.need) {
+    saveWeek(r, c.week);
+    streakTotals(r, streakWalk(work, savedWeeks(r), today, holidays));
+    result.event = 'revived';
+  } else if (c.wrong >= STREAK_MAX_WRONG) {
+    r.state = 'lost';
+    r.challenge = JSON.stringify({ week: c.week }); // so they aren't asked again about the same week
+    streakTotals(r, walk);
+    result.event = 'lost';
+    result.lost = walk.lapse.run;
+  } else r.challenge = JSON.stringify(c);
+  return result;
 }
 
-/** What the page is told about a streak. Never includes answers. */
-function streakView(row, today, pool, event, extra) {
-  const r = row || {};
+/**
+ * What the page is told about a streak. Never includes answers. week marks it as a weekly streak;
+ * holiday is the name of the holiday freezing this week, and resumes the Monday the streak counts again.
+ * activity is for the map: { from (a Monday), days: { day: number }, frozen: { Monday: holiday name } }.
+ */
+function streakView(row, today, work, holidays, pool, event, extra) {
+  const r = streakRowOf(row);
   const c = r.state === 'revive' ? parseChallenge(r.challenge) : null;
-  const view = { count: Number(r.streak) || 0, best: Number(r.best) || 0, today: today, event: event || 'same', status: c ? 'revive' : 'ok' };
+  const now = weekOf(today);
+  const holiday = frozenWeek(now, holidays);
+  let resumes = now;
+  while (holiday && frozenWeek(resumes, holidays) && resumes < addDays(now, 364)) resumes = addDays(resumes, 7);
+
+  const first = Object.keys(work).sort()[0];
+  const weeks = Math.min(ACTIVITY_WEEKS, Math.max(ACTIVITY_MIN, first ? daysBetween(weekOf(first), now) / 7 + 1 : 0));
+  const activity = { from: addDays(now, -7 * (weeks - 1)), days: {}, frozen: {} };
+  Object.keys(work).forEach(day => { if (day >= activity.from && day <= today) activity.days[day] = work[day]; });
+  for (let week = activity.from; week <= now; week = addDays(week, 7)) {
+    const name = frozenWeek(week, holidays);
+    if (name) activity.frozen[week] = name;
+  }
+
+  const view = { count: Number(r.streak) || 0, best: Number(r.best) || 0, today: today, week: now, doneThisWeek: Object.keys(work).some(day => day >= now && day <= today),
+    holiday: holiday, resumes: holiday ? resumes : '', event: event || 'same', status: c ? 'revive' : 'ok', activity: activity };
   if (c) {
     const q = (pool || []).find(p => p.key === c.keys[c.at]);
     view.challenge = { question: q ? q.question : '', unit: q ? q.unit : '', course: q ? q.course : '', right: c.right, need: c.need, wrong: c.wrong, maxWrong: STREAK_MAX_WRONG };
@@ -1407,7 +1527,7 @@ function actionReview(answers, action) {
 /** The actions in a finished reflection whose date has come and that haven't been reviewed. today is 'YYYY-MM-DD', and is the date in the UK if left out. */
 function dueActions(reflection, today) {
   if (!reflection || !reflection.done) return [];
-  const day = today || streakDay(new Date(), 0);
+  const day = today || streakDay(new Date());
   return reflection.answers.plan.filter(p => p.what && p.when && p.when <= day && !actionReview(reflection.answers, p));
 }
 
@@ -1693,7 +1813,7 @@ function practiceSummary(scores) {
 /** The UK date ('YYYY-MM-DD') of a sheet time, or ''. */
 function ukDay(value) {
   const time = isoTime(value);
-  return time ? streakDay(time, 0) : '';
+  return time ? streakDay(time) : '';
 }
 
 /**
@@ -2061,4 +2181,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, addDays, weekOf, streakDay, cleanHolidays, frozenWeek, workDays, challengePool, streakCheckin, streakAnswer, streakView };

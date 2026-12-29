@@ -239,7 +239,8 @@ function demoSaved(courseId) {
   const stored = JSON.parse(localStorage.getItem(`csteach-demo-progress-${courseId}`) || '{}');
   return {
     progress: Array.isArray(stored.progress) ? stored.progress : [],
-    activity: Array.isArray(stored.activity) ? stored.activity : (courseId === 'higher' ? demoReviewSeed() : [])
+    activity: Array.isArray(stored.activity) ? stored.activity : (courseId === 'higher' ? demoReviewSeed() : []),
+    scores: Array.isArray(stored.scores) ? stored.scores : []
   };
 }
 

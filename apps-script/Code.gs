@@ -23,9 +23,11 @@
  *             course codes students type on courses/my.html to add a course to their Access.
  *             A code with an email works only for that student; each code works once.
  *   Challenges course | unit | step | question | answer | students
- *             extra questions for reviving a streak (Checks questions are used too). A student is
+ *             extra questions for saving a streak (Checks questions are used too). A student is
  *             only asked about steps they have finished.
- *   Streaks   email | streak | best | last_day | state | challenge | updated   written by the script
+ *   Streaks   email | streak | best | state | challenge | updated | saved_weeks   written by the script. Streaks are
+ *             worked out from Progress and Scores; saved_weeks has missed weeks that don't end the streak.
+ *   Holidays  start | end | name   school holidays, which freeze streaks. Change these to your school's dates.
  *   Activity  email | course | unit | step | item | event | detail | time
  *             written by the script: opened, watched (90% of a video), quiz (with the score), answered, attempt (wrong answer),
  *             and link-opened, link-answered, link-attempt, link-score for lessons linked from a step
@@ -65,7 +67,8 @@ const SHEETS = {
   Admins:   ['email', 'name'],
   Codes:    ['code', 'course', 'units', 'groups', 'email', 'used_by', 'used_at', 'note'],
   Challenges: ['course', 'unit', 'step', 'question', 'answer', 'students'],
-  Streaks:  ['email', 'streak', 'best', 'last_day', 'state', 'challenge', 'updated'],
+  Streaks:  ['email', 'streak', 'best', 'state', 'challenge', 'updated', 'saved_weeks'],
+  Holidays: ['start', 'end', 'name'],
   Courses:  ['course', 'title', 'emoji'],
   Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time'],
   Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released', 'hidden'],
@@ -81,8 +84,15 @@ const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests'];
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
 const TEXT_COLUMNS = { Activity: ['detail'], Scores: ['detail'], Checks: ['question', 'answer'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
 
-// A streak day starts at 8am UK time, so students can catch their streak before school.
-const DAY_START_HOUR = 8;
+// Put in the Holidays tab by Set up sheets when it is empty, as a start. These are South Lanarkshire's dates
+// for 2026-27; other councils differ by a few days, so check them and add the next year's when they are out.
+const EXAMPLE_HOLIDAYS = [
+  ['2026-10-12', '2026-10-16', 'October break'],
+  ['2026-12-23', '2027-01-05', 'Christmas holidays'],
+  ['2027-02-15', '2027-02-17', 'February break'],
+  ['2027-04-05', '2027-04-16', 'Easter holidays'],
+  ['2027-06-26', '2027-08-15', 'Summer holidays']
+];
 
 // Google's sign-in only lasts an hour, so after checking it once the script gives the
 // browser its own signed session token, which keeps a student signed in for this many days.
@@ -129,6 +139,8 @@ function setupSheets() {
   });
   const settings = book.getSheetByName('Settings');
   if (!readTab('Settings').some(r => norm(r.setting) === 'edpuzzle')) settings.appendRow(['edpuzzle', 'yes', EDPUZZLE_ABOUT]);
+  const holidays = book.getSheetByName('Holidays');
+  if (holidays.getLastRow() === 1) EXAMPLE_HOLIDAYS.forEach(row => holidays.appendRow(row));
   // The person setting up the sheet becomes the first administrator.
   const admins = book.getSheetByName('Admins');
   const me = Session.getEffectiveUser().getEmail();
@@ -142,9 +154,9 @@ function setupSheets() {
  */
 function onEdit(e) {
   const name = e && e.range ? e.range.getSheet().getName() : '';
-  if (!name || ['Access', 'Lessons', 'Checks', 'Quizzes', 'Settings', 'Links', 'Challenges', 'Courses', 'Admins'].includes(name)) forget('static');
+  if (!name || ['Access', 'Lessons', 'Checks', 'Quizzes', 'Settings', 'Links', 'Challenges', 'Courses', 'Admins', 'Holidays'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
-  if (!name || ['Progress', 'Activity'].includes(name)) forget('students');
+  if (!name || ['Progress', 'Activity', 'Scores'].includes(name)) forget('students');
   if (!name || ['Marks', 'Reflections', 'CheckTests'].includes(name)) forget('marks');
 }
 
@@ -354,7 +366,7 @@ function doGet(e) {
  *   { action: 'report',   token, email, course, from, to }   admins: one student's work between two dates
  *   { action: 'mycourses', token }        the student's courses and progress (courses/my.html)
  *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
- *   { action: 'streak-answer', token, answer }   answers a question to revive a streak
+ *   { action: 'streak-answer', token, answer }   answers a question to save a streak
  *   { action: 'builder-load', token, course }                  admins: one course's Lessons and Checks rows
  *   { action: 'builder-save', token, course, stamp, lessons, checks, links, quizzes, edpuzzle, title, emoji }   admins: replaces those rows
  *                                                            and sets the course's name in the Courses tab
@@ -530,10 +542,13 @@ function doPost(e) {
           book.getSheetByName(name).appendRow(columns.map(col => asCell(name, col, row[col])));
           if (name === 'Progress') { mine.progress.push(row); changed = true; }
           if (name === 'Activity') { mine.activity.push(row); changed = true; }
+          if (name === 'Scores') { const day = ukDay(now); mine.scoreDays[day] = (mine.scoreDays[day] || 0) + 1; changed = true; }
         });
       });
       if (changed) saveStudent(mine);
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)), correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, course, data) });
+      const reply = { ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)), correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, course, data) };
+      if (result.add.Progress.length || result.add.Scores.length) reply.streak = streakFor(email, shared, mine, true); // this may have counted for the week
+      return json(reply);
     } finally {
       lock.releaseLock();
     }
@@ -887,6 +902,13 @@ function readCourses() {
   return SpreadsheetApp.getActive().getSheetByName('Courses') ? readTab('Courses') : [];
 }
 
+/** The Holidays tab, with real dates in it as text like 2026-12-23. */
+function readHolidays() {
+  const zone = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+  const day = v => (v instanceof Date ? Utilities.formatDate(v, zone, 'yyyy-MM-dd') : v);
+  return cleanHolidays(readOptional('Holidays').map(r => ({ start: day(r.start), end: day(r.end), name: r.name })));
+}
+
 /** A tab that may not have been made yet: its rows, or none. */
 function readOptional(name) {
   return SpreadsheetApp.getActive().getSheetByName(name) ? readTab(name) : [];
@@ -1120,16 +1142,16 @@ function getBig(key) {
   return JSON.parse(keys.map(k => found[k]).join(''));
 }
 
-/** Access, Lessons (with the links this school uses), Checks, Quizzes, Links, Challenges, Courses and Admins: from the cache, or read from the sheet and saved there. */
+/** Access, Lessons (with the links this school uses), Checks, Quizzes, Links, Challenges, Courses, Admins and Holidays: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared6:' + generation('static');
+  const key = 'shared7:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
   const quizzes = readOptional('Quizzes');
   const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), quizzes), checks: readTab('Checks'), quizzes: quizzes, links: readLinks(),
     challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [], courses: readCourses(),
-    admins: readTab('Admins') };
+    admins: readTab('Admins'), holidays: readHolidays() };
   const entries = {};
   addBig(entries, key, data);
   putAll(entries, SHARED_SECONDS);
@@ -1137,17 +1159,17 @@ function sharedData() {
 }
 
 /**
- * One student's Progress and Activity rows. On a cache miss the whole of both tabs is read
- * once and every student in Access gets a saved copy, so the next students are quick too.
+ * One student's Progress and Activity rows, and how many scores they have for each day. On a cache
+ * miss the whole of those tabs is read once and every student in Access gets a saved copy, so the next students are quick too.
  * That rebuild holds the lock, so a save can't land between reading the sheet and saving the copies.
  */
 function studentData(email, shared, haveLock) {
   const gen = generation('students');
-  const key = 'stu2:' + gen + ':' + email;
+  const key = 'stu3:' + gen + ':' + email;
   const saved = getBig(key);
   if (saved) return unpackStudent(email, gen, saved);
   // Someone who isn't in Access has no lessons, so there is nothing to read.
-  if (!shared.access.some(row => norm(row.email) === email)) return { email: email, gen: gen, progress: [], activity: [] };
+  if (!shared.access.some(row => norm(row.email) === email)) return { email: email, gen: gen, progress: [], activity: [], scoreDays: {} };
 
   const lock = haveLock ? null : LockService.getScriptLock();
   if (lock) lock.waitLock(30000);
@@ -1155,7 +1177,7 @@ function studentData(email, shared, haveLock) {
     const again = getBig(key); // another request may have just rebuilt the copies
     if (again) return unpackStudent(email, gen, again);
     const packs = {};
-    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { p: [], a: [] }; });
+    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { p: [], a: [], s: {} }; });
     readTab('Progress').forEach(row => {
       const who = norm(row.email);
       if (packs[who]) packs[who].p.push([row.course, row.unit, row.step, row.completed]);
@@ -1164,8 +1186,12 @@ function studentData(email, shared, haveLock) {
       const who = norm(row.email);
       if (packs[who] && !WRONG_ANSWERS.includes(norm(row.event))) packs[who].a.push(packActivity(row));
     });
+    readOptional('Scores').forEach(row => {
+      const who = norm(row.email), day = packs[who] ? ukDay(row.time) : '';
+      if (day) packs[who].s[day] = (packs[who].s[day] || 0) + 1;
+    });
     const entries = {};
-    Object.keys(packs).forEach(who => addBig(entries, 'stu2:' + gen + ':' + who, packs[who]));
+    Object.keys(packs).forEach(who => addBig(entries, 'stu3:' + gen + ':' + who, packs[who]));
     putAll(entries, STUDENT_SECONDS);
     return unpackStudent(email, gen, packs[email]);
   } finally {
@@ -1177,6 +1203,7 @@ function unpackStudent(email, gen, pack) {
   return {
     email: email,
     gen: gen,
+    scoreDays: pack.s,
     progress: pack.p.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], completed: r[3] })),
     activity: pack.a.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], item: r[3], event: r[4], detail: r[5] == null ? '' : r[5], time: r[6] || '' }))
   };
@@ -1196,63 +1223,71 @@ function packActivity(row) {
 function saveStudent(mine) {
   const pack = {
     p: mine.progress.map(r => [r.course, r.unit, r.step, r.completed]),
-    a: mine.activity.filter(r => !WRONG_ANSWERS.includes(norm(r.event))).map(packActivity)
+    a: mine.activity.filter(r => !WRONG_ANSWERS.includes(norm(r.event))).map(packActivity),
+    s: mine.scoreDays
   };
   const entries = {};
-  addBig(entries, 'stu2:' + mine.gen + ':' + mine.email, pack);
+  addBig(entries, 'stu3:' + mine.gen + ':' + mine.email, pack);
   putAll(entries, STUDENT_SECONDS);
 }
 
-/* ── Daily streaks (rules in Rules.gs: streakCheckin, streakAnswer) ── */
-
-function streakToday() {
-  return Utilities.formatDate(new Date(Date.now() - DAY_START_HOUR * 3600000), TIME_ZONE, 'yyyy-MM-dd');
-}
+/* ── Weekly streaks (rules in Rules.gs: streakCheckin, streakAnswer) ── */
 
 function streakPool(email, shared, mine) {
   return challengePool(email, { access: shared.access, checks: shared.checks, challenges: shared.challenges || [], progress: mine.progress });
 }
 
-/** The student's streak, counting today. Never stops the lessons loading if something goes wrong. */
-function streakFor(email, shared, mine) {
+/** How much the student finished on each day: steps from Progress, and practice and quizzes from Scores. */
+function studentWork(mine) {
+  const days = workDays(mine.progress);
+  Object.keys(mine.scoreDays).forEach(day => { days[day] = (days[day] || 0) + mine.scoreDays[day]; });
+  return days;
+}
+
+/** The student's streak. The Streaks tab is only read and written when something has changed. Never stops the lessons loading if something goes wrong. */
+function streakFor(email, shared, mine, haveLock) {
   try {
-    const today = streakToday();
-    const cacheKey = 'streak:' + generation('streaks') + ':' + email;
+    const today = streakDay(new Date());
+    const work = studentWork(mine), holidays = shared.holidays || [];
+    const pool = streakPool(email, shared, mine);
+    const view = result => streakView(result.row, today, work, holidays, pool, result.event);
+    const cacheKey = 'streak2:' + generation('streaks') + ':' + email;
     const cache = CacheService.getScriptCache();
     const cached = cache.get(cacheKey);
     if (cached) {
-      const row = JSON.parse(cached);
-      if (String(row.last_day).slice(0, 10) === today && row.state !== 'revive') return streakView(row, today, [], 'same');
+      const same = streakCheckin(JSON.parse(cached), today, work, holidays, pool);
+      if (!same.changed) return view(same);
     }
-    const lock = LockService.getScriptLock();
-    lock.waitLock(30000);
+    const lock = haveLock ? null : LockService.getScriptLock();
+    if (lock) lock.waitLock(30000);
     try {
       const found = streakRow(email);
-      const pool = streakPool(email, shared, mine);
-      const result = streakCheckin(found.row, today, pool);
+      const result = streakCheckin(found.row, today, work, holidays, pool);
       if (result.changed) saveStreak(found, result.row, email);
       cache.put(cacheKey, JSON.stringify(result.row), 21600);
-      return streakView(result.row, today, pool, result.event, result.lost ? { lost: result.lost } : null);
+      return view(result);
     } finally {
-      lock.releaseLock();
+      if (lock) lock.releaseLock();
     }
   } catch (err) {
+    console.error(err);
     return null;
   }
 }
 
 function answerStreak(email, shared, mine, answer) {
-  const today = streakToday();
+  const today = streakDay(new Date());
+  const work = studentWork(mine), holidays = shared.holidays || [];
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const found = streakRow(email);
     const pool = streakPool(email, shared, mine);
-    const result = streakAnswer(found.row || {}, today, pool, answer);
+    const result = streakAnswer(found.row, today, work, holidays, pool, answer);
     if (!result.ok) return { ok: false, error: result.error };
     saveStreak(found, result.row, email);
-    CacheService.getScriptCache().put('streak:' + generation('streaks') + ':' + email, JSON.stringify(result.row), 21600);
-    return { correct: result.correct, accepted: result.accepted, event: result.event, streak: streakView(result.row, today, pool, result.event, result.lost ? { lost: result.lost } : null) };
+    CacheService.getScriptCache().put('streak2:' + generation('streaks') + ':' + email, JSON.stringify(result.row), 21600);
+    return { correct: result.correct, accepted: result.accepted, event: result.event, streak: streakView(result.row, today, work, holidays, pool, result.event, result.lost ? { lost: result.lost } : null) };
   } finally {
     lock.releaseLock();
   }
@@ -1261,8 +1296,8 @@ function answerStreak(email, shared, mine, answer) {
 /** The student's row in Streaks (or null), with where it is. Makes the tab if it is missing. */
 function streakRow(email) {
   const book = SpreadsheetApp.getActive();
-  let sheet = book.getSheetByName('Streaks');
-  if (!sheet) { sheet = book.insertSheet('Streaks'); sheet.appendRow(SHEETS.Streaks); sheet.setFrozenRows(1); }
+  const sheet = book.getSheetByName('Streaks') || makeTab('Streaks');
+  addMissingColumns('Streaks'); // sheets from when streaks were daily have no saved_weeks
   const values = sheet.getDataRange().getValues();
   const head = values[0].map(h => String(h).trim().toLowerCase());
   const at = head.indexOf('email');
@@ -1276,8 +1311,8 @@ function streakRow(email) {
 }
 
 function saveStreak(found, row, email) {
-  // last_day is saved as text ('2026-12-21') so Sheets doesn't turn it into a date in another time zone.
-  const out = Object.assign({}, row, { email: email, updated: new Date(), last_day: "'" + row.last_day });
+  // saved_weeks is saved as text ('2026-12-21') so Sheets doesn't turn it into a date in another time zone.
+  const out = Object.assign({}, row, { email: email, updated: new Date(), saved_weeks: row.saved_weeks ? "'" + row.saved_weeks : '' });
   const values = found.head.map(h => (h in out ? out[h] : ''));
   if (found.index) found.sheet.getRange(found.index, 1, 1, found.head.length).setValues([values]);
   else found.sheet.appendRow(values);
