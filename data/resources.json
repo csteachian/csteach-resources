@@ -25,6 +25,12 @@
       "levels": ["n5", "higher", "ah"]
     },
     {
+      "title": "Bitmap Graphics",
+      "emoji": "🎨",
+      "url": "bitmap/",
+      "levels": ["bge", "n5", "higher"]
+    },
+    {
       "title": "Two's Complement",
       "emoji": "🔢",
       "url": "twos/",
