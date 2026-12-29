@@ -21,6 +21,7 @@
     mine: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
     practice: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m9 9 2 2-2 2M13 13h2"/>',
     display: '<path d="M4 20 9.5 5h1L16 20"/><path d="M6.2 14h7.6"/><path d="M17 20v-6.5a2.5 2.5 0 0 1 5 0V20M17 16.5h5"/>',
+    study: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',
     dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     builder: '<path d="m14.5 5.5 4 4L8 20H4v-4z"/><path d="m12.5 7.5 4 4"/>',
@@ -185,6 +186,42 @@
   window.addEventListener('csteach-notifications-change', showBellCount);
   const bellShown = Boolean(user || demo || pageName === 'notifications');
   if (bellShown) nav.appendChild(bell);
+
+  // Study: the timer going on now, if there is one, and a message when it runs out on another page.
+  const study = link('Study', 'study', at('study.html' + demo), { active: pageName === 'study' });
+  const studyTime = make('span', 'sb-time');
+  study.appendChild(studyTime);
+  if (user || demo || pageName === 'study') nav.appendChild(study);
+  const barStudy = make('a', 'sb-time sb-bar-time');
+  barStudy.href = study.href;
+  const alertBox = make('div', 'sb-alert');
+  alertBox.setAttribute('role', 'status');
+  const HUSH_KEY = 'csteach-study-hushed'; // the alert this person has closed
+  function showStudy() {
+    const who = demo ? 'demo.student@example.org' : user && user.email;
+    const s = typeof readStudy === 'function' ? readStudy(who) : null;
+    const clock = s && studyClock(s, Date.now());
+    const paused = s && s.phase === 'work' && !s.since;
+    const up = s && (s.timeUp || (s.phase !== 'review' && clock.up));
+    const text = !s ? '' : s.phase === 'break' ? (up ? 'Break over' : `Break ${clock.text}`) : up ? "Time's up" : s.phase === 'review' ? 'Not saved' : (paused ? '❚❚ ' : '') + clock.text;
+    [studyTime, barStudy].forEach(node => { if (node.textContent !== text) node.textContent = text; node.hidden = !text; });
+    study.title = text ? `Study: ${text}` : 'Study';
+    barStudy.setAttribute('aria-label', study.title);
+    const id = up ? `${s.phase === 'break' ? 'break' : 'work'} ${s.started} ${s.planned}` : '';
+    const show = Boolean(id) && pageName !== 'study' && sessionStorage.getItem(HUSH_KEY) !== id;
+    if (!show) { if (alertBox.firstChild) alertBox.innerHTML = ''; }
+    else if (alertBox.dataset.about !== id || !alertBox.firstChild) {
+      alertBox.innerHTML = '';
+      const go = make('a', 'btn btn-primary', s.phase === 'break' ? 'Study again' : 'Fill in my journal');
+      go.href = study.href;
+      const later = make('button', 'btn btn-secondary', 'Later');
+      later.type = 'button';
+      later.addEventListener('click', () => { sessionStorage.setItem(HUSH_KEY, id); showStudy(); });
+      alertBox.append(make('p', null, s.phase === 'break' ? '⏰ Your break is over.' : "⏰ Time's up. How did your study session go?"), go, later);
+    }
+    alertBox.dataset.about = id;
+  }
+
   nav.appendChild(link('Practice resources', 'practice', at('../'), { active: pageName === 'practice' }));
 
   let teacherLinks = [];
@@ -262,7 +299,7 @@
   syncMenuCount();
   window.addEventListener('csteach-notifications-change', syncMenuCount);
   const barBrand = brand.cloneNode(true);
-  bar.append(menu, barBrand);
+  bar.append(menu, barBrand, barStudy);
   const shade = make('div', 'sb-shade');
 
   /* ── Folding (wide screens) and the drawer (phones) ── */
@@ -292,7 +329,10 @@
   shade.addEventListener('click', closeDrawer);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 
-  document.body.prepend(bar, side, shade);
+  document.body.prepend(bar, side, shade, alertBox);
+  showStudy();
+  setInterval(showStudy, 1000);
+  window.addEventListener('csteach-study-change', showStudy);
   root.classList.add('has-sidebar');
   setFolded(localStorage.getItem(FOLD_KEY) === 'folded');
 })();

@@ -387,6 +387,7 @@
     document.getElementById('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${result.email}`;
     document.getElementById('resetDemo').hidden = !demo;
     document.getElementById('demoBanner').hidden = !demo;
+    document.getElementById('studyLink').href = demo ? 'study.html?demo' : 'study.html';
     list.innerHTML = '';
     if (!result.courses.length) {
       list.appendChild(el('p', 'no-items', "You haven't been given any courses yet. Ask your teacher, or add one with a code below."));

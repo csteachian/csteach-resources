@@ -172,6 +172,7 @@ from `n5cs.csteach.uk`; the other courses link to their current sites.
 
 ```
 courses/my.html             My courses: the students' dashboard, where they start after signing in
+courses/study.html          Study: a study timer and the student's learning journal
 courses/index.html          course hub, built from courses/data/courses.json (not in the menu, as www.csteach.uk does this)
 courses/course.html?c=higher a course: unit tabs, "I can" objectives, resources
 courses/notes.html          shows one notes page from courses/notes/<course>/<name>.html

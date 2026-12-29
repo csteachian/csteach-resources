@@ -248,6 +248,34 @@ function demoSaved(courseId) {
   };
 }
 
+/* ── The study timer ──
+ * The session going on now (study.js) is kept in this browser with the times it started and paused, so it
+ * carries on while the student is on other pages or the page is closed. The menu shows it on every page.
+ *   { email, phase: 'work' | 'review' | 'break', goal, course, planned, started, ran, since, limit, timeUp, breakEnd, … }
+ * ran is the milliseconds studied before the last pause, and since is when it was last set going (null when paused).
+ * limit is STUDY_LIMIT from vle-rules.js, which isn't on every page.
+ */
+const STUDY_KEY = 'csteach-study';
+
+/** This person's session, or null. */
+function readStudy(email) {
+  try {
+    const s = JSON.parse(localStorage.getItem(STUDY_KEY));
+    if (!s || !s.phase || !email || s.email !== String(email).toLowerCase()) return null;
+    return s.phase === 'break' && Date.now() - s.breakEnd > 30 * 60000 ? null : s; // a break that ended a while ago is forgotten
+  } catch (err) { return null; }
+}
+
+/** What the clock says: { ms, up, text }. ms is the time left, or the time studied if there is no timer; up is true once it has run out. */
+function studyClock(s, now) {
+  const clock = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  if (s.phase === 'break') { const left = Math.max(0, s.breakEnd - now); return { ms: left, up: !left, text: clock(left) }; }
+  const limit = (s.planned || s.limit) * 60000;
+  const ran = Math.min(limit, s.ran + (s.since ? Math.max(0, now - s.since) : 0));
+  const ms = s.planned ? limit - ran : ran;
+  return { ms, ran, up: ran >= limit, text: s.planned ? clock(ms) : clock(Math.floor(ran / 1000) * 1000) };
+}
+
 /* ── Demo marks (dashboard, markbook and My courses) ──
  * The made-up class on the teacher pages, and its Marks tab. Marks changed in the markbook demo
  * are kept in this browser, so the dashboard demo shows them too.

@@ -47,6 +47,8 @@
  *             written by the script: each student's reflection on a check test, one row per student per
  *             test. answers is the whole sheet, in a hidden column as students are told only
  *             their action plan and message are read; the other columns are for reading here.
+ *   Journal   email | course | goal | minutes | planned | met | learned | next | started | time
+ *             written by the script: a student's learning journal, one row per study session (courses/study.html)
  *   CheckTests course | unit | source | task | topics | questions | revision
  *             what is in each check test, written by the markbook, to fill in the reflection sheet
  *
@@ -79,7 +81,8 @@ const SHEETS = {
   Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time'],
   Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released', 'hidden'],
   Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'action_plan', 'for_teacher', 'chat', 'questions', 'time', 'answers'],
-  CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision']
+  CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision'],
+  Journal:  ['email', 'course', 'goal', 'minutes', 'planned', 'met', 'learned', 'next', 'started', 'time']
 };
 
 // Tabs the script writes to on its own. If one is missing it is made on the spot, so a
@@ -170,6 +173,7 @@ function onEdit(e) {
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity', 'Scores'].includes(name)) forget('students');
   if (!name || ['Marks', 'Reflections', 'CheckTests'].includes(name)) forget('marks');
+  if (!name || name === 'Journal') forget('journal');
 }
 
 /** CSTeach → Refresh site data now: use after importing a CSV or editing a tab another way. */
@@ -178,6 +182,7 @@ function refreshSiteData() {
   forget('students');
   forget('streaks');
   forget('marks');
+  forget('journal');
   SpreadsheetApp.getActive().toast('Students will see the latest sheet on their next click.', 'CSTeach');
 }
 
@@ -408,6 +413,8 @@ function doGet(e) {
  *   { action: 'notifications', token }   the student's review requests and check tests to reflect on, on every course
  *   { action: 'reflect', token, course, key, answers, finish }   a student's reflection on a check test,
  *                                                            or with tick, review or answer instead of answers, one of its actions
+ *   { action: 'journal',  token }        the student's learning journal (courses/study.html)
+ *   { action: 'journal-add', token, course, goal, minutes, planned, met, learned, next, started }   saves a study session in it
  *   { action: 'hide-mark', token, course, id, hidden }   a student hides one of their marks on My courses, or shows it again
  *   { action: 'reflect-reply', token, course, email, key, what, when, note, from }   admins: replies to a student's
  *                                                            further question; from 'marks' gets marks-load's answer
@@ -546,6 +553,14 @@ function doPost(e) {
       if (!saved.ok) return json({ ok: false, error: saved.error });
       const data = withStudent(saved.shared, studentData(email, saved.shared, false));
       return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks), marks: saved.marks });
+    }
+
+    // Study sessions and the learning journal (courses/study.html).
+    if (request.action === 'journal' || request.action === 'journal-add') {
+      const shared = sharedData();
+      const saved = request.action === 'journal-add' ? saveJournal(email, course, request, shared) : { ok: true, rows: studentJournal(email, shared) };
+      if (!saved.ok) return json({ ok: false, error: saved.error });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), courses: studyCourses(email, shared.access), journal: journalView(email, saved.rows, Date.now()) });
     }
 
     if (request.action === 'streak-answer') {
@@ -762,6 +777,52 @@ function saveReflection(email, course, request) {
     SpreadsheetApp.flush();
     mine.reflections = mine.reflections.filter(r => !same(r)).concat(pick(row, SHEETS.Reflections));
     return keepMarkRows(email, shared, gen, mine);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+const journalCopyKey = (gen, email) => 'journal1:' + gen + ':' + email;
+
+/** One student's rows in Journal, from their saved copy if there is one. Reading the tab holds the lock, so a session can't be saved in between. */
+function studentJournal(email, shared, haveLock) {
+  const gen = generation('journal');
+  const saved = getBig(journalCopyKey(gen, email));
+  if (saved) return saved;
+  if (!studyCourses(email, shared.access).length) return [];
+  const lock = haveLock ? null : LockService.getScriptLock();
+  if (lock) lock.waitLock(30000);
+  try {
+    const rows = readOptional('Journal').filter(r => norm(r.email) === email).map(r => pick(r, SHEETS.Journal));
+    keepJournal(email, gen, rows);
+    return rows;
+  } finally {
+    if (lock) lock.releaseLock();
+  }
+}
+
+function keepJournal(email, gen, rows) {
+  const entries = {};
+  addBig(entries, journalCopyKey(gen, email), rows);
+  putAll(entries, STUDENT_SECONDS);
+}
+
+/** Adds a study session to the student's journal, unless it is there already. Returns their rows with it in. */
+function saveJournal(email, course, request, shared) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const gen = generation('journal');
+    const rows = studentJournal(email, shared, true);
+    const made = journalRow(email, course, request, shared.access, rows);
+    if (!made.ok) return made;
+    if (made.already) return { ok: true, rows: rows };
+    const row = Object.assign({ time: new Date() }, made.row);
+    putRow('Journal', -1, row);
+    SpreadsheetApp.flush();
+    const all = rows.concat(pick(row, SHEETS.Journal));
+    keepJournal(email, gen, all);
+    return { ok: true, rows: all };
   } finally {
     lock.releaseLock();
   }
