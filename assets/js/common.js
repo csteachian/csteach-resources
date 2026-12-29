@@ -78,6 +78,7 @@ const SITE_ROOT = new URL('../../', document.currentScript ? document.currentScr
 async function savePracticeScore(result) {
   const token = currentToken();
   if (!token) {
+    if (document.getElementById('signInBanner')) return; // the banner at the top already says so
     scoreNote('Sign in on My courses to save your practice scores.', SITE_ROOT + 'courses/my.html', 'Sign in');
     return;
   }
@@ -267,7 +268,7 @@ async function recheckRegistration() {
   try {
     const result = await checkRegistration(await loadJSON(SITE_ROOT + 'courses/data/vle-config.json'));
     if (result.registered) gate.remember(result.email);
-    else { gate.forget(); gate.leave(); }
+    else { gate.forget(); if (!gate.openPage) gate.leave(); }
   } catch (err) { /* try again on the next page */ }
 }
 

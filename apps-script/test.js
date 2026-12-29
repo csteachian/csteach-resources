@@ -872,6 +872,8 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
     .filter(f => f.endsWith('.html') && !/^(\.git|node_modules)|courses.notes./.test(f));
   assert.ok(pages.length > 10);
   pages.forEach(f => assert.match(fs.readFileSync(path.join(root, f), 'utf8'), /<script src="[./]*assets\/js\/gate\.js"><\/script>[\s\S]*<\/head>/, f + ' needs gate.js in its <head>'));
+  const open = pages.filter(f => /<html[^>]*\sdata-open-page[\s>]/.test(fs.readFileSync(path.join(root, f), 'utf8'))).map(f => f.replace(/\\/g, '/')).sort();
+  assert.deepStrictEqual(open, ['bitmap', 'floatingpoint', 'htmlcss', '', 'p2pc', 'php', 'sql', 'twos'].map(d => path.posix.join(d, 'index.html')), 'only the practice resources are open to everyone');
 }
 
 // Progress report for one student between two dates
