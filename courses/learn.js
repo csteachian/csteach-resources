@@ -74,9 +74,12 @@
 
   // Example exit-ticket questions, as they would be in the Checks sheet.
   const DEMO_CHECKS = [
-    { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits (not two\'s complement)?', answer: '255' },
-    { course: 'higher', unit: 'cs', step: 2, question: 'Write −5 as an 8-bit two\'s complement number.', answer: '11111011' },
-    { course: 'ah', unit: 'dbdd', step: 3, question: 'In a data dictionary, what type of key refers to the primary key of another table?', answer: 'foreign key|foreign|a foreign key' }
+    { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits (not two\'s complement)?', answer: '255',
+      hint: 'With 8 bits there are 2⁸ = 256 different patterns, and the first one stands for 0.', explanation: '8 bits make 2⁸ = 256 patterns. They count from 0, so the largest number is 256 − 1 = 255.' },
+    { course: 'higher', unit: 'cs', step: 2, question: 'Write −5 as an 8-bit two\'s complement number.', answer: '11111011',
+      hint: 'Write +5 in 8 bits first, then flip every bit and add 1.', explanation: '+5 is 00000101. Flip every bit to get 11111010, then add 1 to get 11111011.' },
+    { course: 'ah', unit: 'dbdd', step: 3, question: 'In a data dictionary, what type of key refers to the primary key of another table?', answer: 'foreign key|foreign|a foreign key',
+      hint: 'It is the key that links two tables together.', explanation: 'A foreign key holds the primary key of another table, which is how the two tables are linked.' }
   ];
 
   let jumpedToReview = false;
@@ -809,6 +812,8 @@
       const feedback = el('span', 'check-feedback');
       line.append(input, button, feedback);
       row.appendChild(line);
+      const help = checkHelpBox(check);
+      if (help) row.appendChild(help);
       row.addEventListener('submit', async e => {
         e.preventDefault();
         if (!input.value.trim()) return;
@@ -819,13 +824,29 @@
           const again = Array.from(content.querySelectorAll('.check-q')).find(q => q.textContent === check.question && q.closest('.checks').dataset.where === where);
           if (again) {
             const fb = again.parentElement.querySelector('.check-feedback');
-            fb.textContent = '✗ Not quite. Have another look and try again.';
+            // The help comes with the reply, on the new copy of the question.
+            const now = again.parentElement.querySelector('.check-help');
+            fb.textContent = '✗ Not quite. ' + (!now ? 'Have another look and try again.' : now.classList.contains('explained') ? 'Read the answer below.' : 'Read the hint below and try again.');
             fb.classList.add('bad');
+            again.parentElement.querySelector('.check-input').focus();
           }
         }
       });
       box.appendChild(row);
     });
+    return box;
+  }
+
+  // The hint after a wrong answer, or the answer explained after the third (checkHelp in vle-rules.js).
+  function checkHelpBox(check) {
+    if (!check.answer && (!check.hint || check.answered)) return null;
+    const box = el('div', 'check-help' + (check.answer ? ' explained' : ''));
+    box.setAttribute('role', 'note');
+    const part = (label, text) => { const p = el('p'); p.append(el('strong', null, label + ' '), text); box.appendChild(p); };
+    if (!check.answer) { part('💡 Hint:', check.hint); return box; }
+    part('Answer:', check.answer);
+    if (check.explanation) part('Why:', check.explanation);
+    if (!check.answered) box.appendChild(el('p', 'check-help-next', 'Now type the answer in the box yourself to finish this question.'));
     return box;
   }
 

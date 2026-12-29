@@ -9,8 +9,8 @@ This is a static HTML/CSS/JavaScript version of the site that used to run at
 | Folder | Resource | Level | Questions file |
 | --- | --- | --- | --- |
 | `p2pc/` | Pseudocode → Python converter | N5, Higher, AH | `p2pc/questions.json` |
-| `twos/` | Two's complement | Higher | `twos/questions.json` |
-| `floatingpoint/` | Floating point | Higher | `floatingpoint/questions.json` |
+| `twos/` | Two's complement | Higher | none: questions are generated |
+| `floatingpoint/` | Floating point | Higher | none: questions are generated |
 
 The menu (`index.html`) also links to resources that are already on GitHub Pages
 (SQL Simulator, Human Binary Calculator, Encryption Challenges, Signal Room, Program Design).
@@ -21,9 +21,10 @@ data/resources.json        the list of resources shown on the menu
 assets/css/theme.css       shared colours and components
 assets/css/menu.css        menu styles
 assets/js/common.js        shared helpers (loading JSON, shuffling, ...)
+assets/js/bit-practice.js  marking, hints and worked solutions for twos/ and floatingpoint/
 assets/js/menu.js          builds the menu from data/resources.json
 assets/images/             background and logo
-p2pc/  twos/  floatingpoint/   one folder per resource: index.html, CSS, JS and questions.json
+p2pc/  twos/  floatingpoint/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/)
 ```
 
 ## Running it
@@ -63,33 +64,25 @@ Add an entry to `resources` in `data/resources.json`:
 `levels` uses the ids from the `levels` list at the top of the file (`bge`, `n5`, `higher`, `ah`).
 Set `"external": true` for links to other sites, so they open in a new tab.
 
-## Adding questions
+## Questions
 
-Each resource reads its own `questions.json`. Keep the file valid JSON (check with
-<https://jsonlint.com> if unsure). Keys starting with `_` are notes and are ignored.
+### Two's complement and floating point
 
-### Two's complement (`twos/questions.json`)
+Both pages make up 8 new questions for every round, so there is no questions file. Students must get
+each question right to move on. The first wrong answer shows a hint, and the third shows a worked
+solution, which they then enter themselves. The page says which row or section is wrong, not which
+bits. The score is the rows or sections right **first time**.
 
-```json
-{ "decimal": -45, "positive": "00101101", "flipped": "11010010", "answer": "11010011" }
-```
-
-Only `decimal` is required (−1 to −128 for 8 bits). If you leave out `positive`,
-`flipped` or `answer` they are worked out automatically. Set `"shuffle": true`
-to ask the questions in a random order.
-
-### Floating point (`floatingpoint/questions.json`)
-
-```json
-{ "binary": "-0.00011011001", "sign": "1", "mantissa": "110110010000000", "exponent": "11111101", "video": "aoXV9HE3gAM" }
-```
-
-Only `binary` is required; write it as a string in quotes. `sign`, `mantissa`
-(15 bits) and `exponent` (8 bits, two's complement) are worked out if left out.
-`video` is the YouTube video id of a worked solution and is optional; the
-*Video solution* button only appears when there is one.
+- `twos/twos.js`: `BITS` and `QUESTIONS` set the size of the numbers and the length of a round.
+  Numbers run from −1 to −127, half of them even so that adding 1 carries.
+- `floatingpoint/floatingpoint.js`: `ROUND` has one entry per question, the range of places the point
+  moves. `VIDEOS` lists the worked example videos; the closest one is offered with the worked solution.
+- `assets/js/bit-practice.js`: `WORKED_AFTER` is the number of wrong answers before the worked solution.
 
 ### Pseudocode → Python (`p2pc/questions.json`)
+
+Questions come from `questions.json`. Keep the file valid JSON (check with
+<https://jsonlint.com> if unsure). Keys starting with `_` are notes and are ignored.
 
 ```json
 {
@@ -123,6 +116,9 @@ Only `binary` is required; write it as a string in quotes. `sign`, `mantissa`
   double quote inside a line.
 - Answers are checked line by line. Spaces at the start and end of each line, and
   blank lines, are ignored; everything else must match the solution exactly.
+- The code box indents as students type: Enter keeps the indentation, adds a level after a
+  line ending in `:` and drops one after `return`, `break`, `continue` or `pass`. Tab adds a
+  level and Backspace removes one. This only helps with typing; indentation isn't marked.
 - `hints` is optional. Hint 1 is shown for line 1, hint 2 for line 2 and so on;
   lines without a hint show "This line is missing from your solution".
 
@@ -132,19 +128,36 @@ reset with *Start Over*.
 ## Display options (accessibility)
 
 Pages with the menu have a **Display options** button at the bottom of it; other pages have an **Aa Display** button (bottom left). Students can choose a colour theme,
-text size, an easier-to-read font and less movement. Their choice is saved in their browser
-and used on every page, including pages in the lessons pop-up.
+text size, a plain font with wider spacing and less movement. Their choice is saved in their browser
+and used across the site, including pages in the lessons pop-up. The Pseudocode → Python page has its
+own colours and doesn't use them.
 
-| Theme | For |
+| Theme | What it looks like |
 | --- | --- |
-| High contrast (dark) | Low vision: white and yellow on black, solid borders, underlined links |
-| High contrast (light) | Low vision, bright rooms and projectors: black on white |
-| Cream | Dyslexia: soft cream background and dark grey text to cut glare |
-| Soft blue | Visual stress (Meares-Irlen): a blue tint, like a coloured overlay |
-| Calm | Autism, ADHD and sensory needs: muted colours, no background pattern, no animation |
+| High contrast (dark) | White and yellow on black, solid borders, underlined links |
+| High contrast (light) | Black on white, solid borders, underlined links |
+| Cream | Dark grey text on a warm, pale background |
+| Soft blue | Dark text on a pale blue background |
+| Calm | Muted colours, no background pattern, no animation |
 | Colour-blind safe | Blue for right and orange for wrong, instead of green and red |
 
-Every theme's text meets the WCAG AA contrast ratio (4.5:1). The themes live in
+The options are personal preferences. The wording students see (in `assets/js/a11y.js`) describes what an
+option looks like, and only says who it helps where there is evidence:
+
+| Option | Evidence | So the wording |
+| --- | --- | --- |
+| High contrast (dark) | [Some people with low vision](https://www.nngroup.com/articles/dark-mode/), such as those with cataracts, read faster with light text on dark | Says it can help some people with low vision |
+| High contrast (light) | People with normal vision [mostly read better](https://www.nngroup.com/articles/dark-mode/) with dark text on light | Says so |
+| Colour-blind safe | Its blue and orange are from a [palette chosen for red-green colour blindness](https://nature.berkeley.edu/garbelottoat/wp-content/uploads/nmeth.1618.pdf-WT.pdf) | Says who it is for |
+| Less movement | Movement can cause [distraction or nausea](https://w3c.github.io/wcag21/understanding/animation-from-interactions.html) | Says so |
+| Cream | In [one study](https://www.changedyslexia.org/publications/pdfs/2017-ASSETS-Good%20Background%20Colors.pdf), warm backgrounds were read faster by people with and without dyslexia alike. Cream wasn't tested | Makes no dyslexia claim |
+| Soft blue | A [review of 51 studies](https://pubmed.ncbi.nlm.nih.gov/27580753/) couldn't endorse coloured overlays or lenses for reading difficulties | Makes no visual stress claim |
+| Calm | No good evidence found that muted colours help autistic people or people with ADHD | Makes no autism or ADHD claim |
+| Plain font, wider spacing | [Mixed](https://pmc.ncbi.nlm.nih.gov/articles/PMC7188700): in a study of 128 children, neither spacing nor letter shape gave a general gain in reading speed | Doesn't say it is easier to read |
+
+Each theme's main text, headings and grey text meet the WCAG AA contrast ratio (4.5:1). The accent purple
+(`--purple-light`) used for a few small labels doesn't on some panels in Standard, Calm and Colour-blind safe
+(3.7 to 4.2). The themes live in
 `assets/css/a11y.css` and only change the colour variables in `assets/css/theme.css`, so new
 pages follow them as long as they use those variables (for example `var(--text)` or
 `rgba(var(--accent-rgb), 0.3)`) instead of fixed colours. The button is `assets/js/a11y.js`:
