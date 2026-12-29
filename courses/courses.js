@@ -249,31 +249,79 @@ function demoSaved(courseId) {
 }
 
 /* ── The study timer ──
- * The session going on now (study.js) is kept in this browser with the times it started and paused, so it
- * carries on while the student is on other pages or the page is closed. The menu shows it on every page.
- *   { email, phase: 'work' | 'review' | 'break', goal, course, planned, started, ran, since, limit, timeUp, breakEnd, … }
+ * The session going on now is kept in this browser with the time it was set going, so it carries on while the
+ * student is on other pages. The menu (sidebar.js) shows it on every page, and adds it to their activity at the end.
+ *   { email, phase: 'work' | 'save' | 'saved' | 'break', item, course, planned, started, ran, since, … }
  * ran is the milliseconds studied before the last pause, and since is when it was last set going (null when paused).
- * limit is STUDY_LIMIT from vle-rules.js, which isn't on every page.
+ * minutes and ended are added when it stops, and breakEnd is for a break.
  */
 const STUDY_KEY = 'csteach-study';
+const DEMO_STUDY_KEY = 'csteach-demo-study'; // the demo student's finished sessions, as Activity rows
 
-/** This person's session, or null. */
+/** This person's session, or null. A break or a saved session is forgotten after half an hour. */
 function readStudy(email) {
   try {
     const s = JSON.parse(localStorage.getItem(STUDY_KEY));
     if (!s || !s.phase || !email || s.email !== String(email).toLowerCase()) return null;
-    return s.phase === 'break' && Date.now() - s.breakEnd > 30 * 60000 ? null : s; // a break that ended a while ago is forgotten
+    const over = s.phase === 'break' ? s.breakEnd : s.phase === 'saved' ? s.ended : 0;
+    return over && Date.now() - over > 30 * 60000 ? null : s;
   } catch (err) { return null; }
 }
 
-/** What the clock says: { ms, up, text }. ms is the time left, or the time studied if there is no timer; up is true once it has run out. */
-function studyClock(s, now) {
-  const clock = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-  if (s.phase === 'break') { const left = Math.max(0, s.breakEnd - now); return { ms: left, up: !left, text: clock(left) }; }
-  const limit = (s.planned || s.limit) * 60000;
-  const ran = Math.min(limit, s.ran + (s.since ? Math.max(0, now - s.since) : 0));
-  const ms = s.planned ? limit - ran : ran;
-  return { ms, ran, up: ran >= limit, text: s.planned ? clock(ms) : clock(Math.floor(ran / 1000) * 1000) };
+function writeStudy(s) {
+  if (s) localStorage.setItem(STUDY_KEY, JSON.stringify(s));
+  else localStorage.removeItem(STUDY_KEY);
+  window.dispatchEvent(new Event('csteach-study-change'));
+}
+
+/** The time left: { ms, ran, up, text }. up is true once it has run out. */
+function studyClock(s) {
+  const now = Date.now(), length = (s.planned || 0) * 60000;
+  const ran = s.phase === 'break' ? length - (s.breakEnd - now) : Math.min(length, s.ran + (s.since ? Math.max(0, now - s.since) : 0));
+  const ms = Math.max(0, length - ran), t = Math.ceil(ms / 1000);
+  return { ms, ran, up: !ms, text: `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` };
+}
+
+/** Stops the clock, ready to be saved. Less than half a minute isn't kept. */
+function stopStudy(s) {
+  const { ran, up } = studyClock(s);
+  writeStudy(ran < 30000 ? null : Object.assign(s, { phase: 'save', ran, since: null, timeUp: up, minutes: Math.max(1, Math.round(ran / 60000)), ended: Date.now() }));
+}
+
+/**
+ * Adds a stopped session to the student's activity. If that fails it is tried again a minute later, on any page.
+ * tried is kept with the session so two tabs don't both send it (the sheet ignores a second copy anyway).
+ */
+async function saveStudy(email, demo, base) {
+  const s = readStudy(email);
+  if (!s || s.phase !== 'save' || Date.now() - (s.tried || 0) < 60000) return;
+  if (demo && typeof studyRow !== 'function') return; // a page without the rules
+  writeStudy(Object.assign(s, { tried: Date.now(), error: '' }));
+  const change = more => { const now = readStudy(email); if (now && now.phase === 'save' && now.started === s.started) writeStudy(Object.assign(now, more)); };
+  const request = { action: 'study', course: s.course, item: s.item, minutes: s.minutes, started: s.started };
+  try {
+    let result = {};
+    if (demo) {
+      const rows = demoStudy();
+      const made = studyRow(DEMO_STUDENT, s.course, request, { access: [{ email: DEMO_STUDENT, course: s.course }], activity: rows });
+      if (!made.ok) throw new Error(made.error);
+      if (made.row) localStorage.setItem(DEMO_STUDY_KEY, JSON.stringify(rows.concat(Object.assign(made.row, { time: new Date().toISOString() }))));
+    } else result = await askSheet(await loadJSON(base + 'data/vle-config.json'), request);
+    change({ phase: 'saved' });
+    window.dispatchEvent(new CustomEvent('csteach-study-saved', { detail: result.streak }));
+  } catch (err) {
+    change({ error: /unknown action/i.test(err.message) ? "Study sessions haven't been switched on yet. Your teacher needs to update the course sheet's script." : err.message });
+  }
+}
+
+/** The demo student's study sessions: two made-up ones, and any done in this browser. */
+function demoStudy() {
+  const saved = JSON.parse(localStorage.getItem(DEMO_STUDY_KEY) || 'null');
+  if (saved) return saved;
+  return [[1, 25, 'Floating point'], [6, 40, "Two's complement"]].map(([days, minutes, item]) => {
+    const time = new Date(Date.now() - days * 86400000).toISOString();
+    return { email: DEMO_STUDENT, course: 'higher', unit: '', step: '', item, event: 'study', detail: `${minutes} | ${time}`, time };
+  });
 }
 
 /* ── Demo marks (dashboard, markbook and My courses) ──

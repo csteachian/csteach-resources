@@ -991,6 +991,7 @@ function canComplete(email, course, unit, step, data) {
  *   { action: 'link-score', unit, step, link, item, resource, score, max, detail }   its practice was finished
  *     (unit and step are the student's own step; link is the key courseView gave the link)
  *   { action: 'practice-score', resource, score, max, detail }            from a practice page on its own
+ *   { action: 'study', item, minutes, started }                           a finished study session
  * Returns { ok, error?, correct?, badge?, add: { Progress: [rows], Activity: [rows], Badges: [rows] } }.
  * badge is the unit id when this step or quiz earned the unit's badge.
  * Rows are objects keyed by column name; the caller adds the time.
@@ -1009,6 +1010,14 @@ function handleRequest(email, course, request, data) {
     if (!marked.ok) return { ok: false, error: marked.error, add: add };
     add.Activity.push(marked.row);
     return { ok: true, correct: marked.correct, accepted: marked.accepted, feedback: marked.feedback, from: marked.from, add: add };
+  }
+
+  // A finished study session (courses/study.html). It never changes progress.
+  if (request.action === 'study') {
+    const made = studyRow(email, course, request, data);
+    if (!made.ok) return { ok: false, error: made.error, add: add };
+    if (made.row) add.Activity.push(made.row);
+    return { ok: true, add: add };
   }
 
   if (request.action === 'event') {
@@ -1641,6 +1650,55 @@ function streakView(row, today, work, holidays, pool, event, extra) {
   return Object.assign(view, extra || {});
 }
 
+/* ── Study sessions ──
+ * The Study page (courses/study.html) is a timer. Each session is an Activity row with event "study": item is what
+ * the student said they were studying, and detail is "minutes | when they started". It shows on the student's
+ * activity map, but doesn't count for streaks, as a timer that has run doesn't show that anything was finished.
+ */
+const STUDY_LENGTHS = [15, 25, 40]; // minutes, to choose from
+const STUDY_USUAL = 25;             // the one chosen to begin with
+const STUDY_ITEM = 'Study session';
+
+/** Minutes of break to offer: longer after a longer session. */
+function studyBreak(minutes) {
+  return minutes <= 25 ? 5 : 8;
+}
+
+/** Checks a finished session. Returns { ok, error?, row }: row is null if it has been saved before, as a browser may send it twice. */
+function studyRow(email, course, request, data) {
+  if (!(data.access || []).some(r => norm(r.email) === norm(email) && norm(r.course) === norm(course))) return { ok: false, error: 'Study sessions are saved for students on a course. Ask your teacher to add you.' };
+  const minutes = Math.round(Number(request.minutes)), started = isoTime(request.started);
+  if (!(minutes >= 1 && minutes <= Math.max(...STUDY_LENGTHS)) || !started) return { ok: false, error: 'That study session could not be saved.' };
+  const detail = `${minutes} | ${started}`;
+  const again = (data.activity || []).some(r => norm(r.email) === norm(email) && norm(r.event) === 'study' && String(r.detail).split('|')[1] === ' ' + started);
+  const item = typeof request.item === 'string' ? request.item.replace(/\s+/g, ' ').trim().slice(0, 100) : '';
+  return { ok: true, row: again ? null : { email: email, course: norm(course), unit: '', step: '', item: item || STUDY_ITEM, event: 'study', detail: detail } };
+}
+
+/** One student's study on each UK day: { 'YYYY-MM-DD': { minutes, items } }. Give it only their rows. */
+function studyDays(activity) {
+  const days = {};
+  (activity || []).filter(r => norm(r.event) === 'study').forEach(r => {
+    const [minutes, started] = String(r.detail).split('|').map(p => p.trim());
+    // The day they started, unless the browser's clock was wrong: a session may be saved a few days late.
+    const late = toTime(r.time) - toTime(started);
+    const day = ukDay(started && late >= 0 && late < 14 * 86400000 ? started : r.time);
+    if (!day || !(Number(minutes) > 0)) return;
+    const on = days[day] = days[day] || { minutes: 0, items: [] };
+    on.minutes += Number(minutes);
+    if (r.item && r.item !== STUDY_ITEM && !on.items.includes(String(r.item))) on.items.push(String(r.item));
+  });
+  return days;
+}
+
+/** Adds the student's study to a streakView, for the activity map. */
+function withStudy(view, activity) {
+  const all = studyDays(activity);
+  view.activity.study = {};
+  Object.keys(all).forEach(day => { if (day >= view.activity.from && day <= view.today) view.activity.study[day] = all[day]; });
+  return view;
+}
+
 /* ── Weekly questions (spaced retrieval) ──
  * Each week a student gets a few mixed questions on steps they have already finished, so topics come
  * back after a gap. A step first comes back the week after it is finished. After a wrong answer it
@@ -1755,66 +1813,6 @@ function recallAnswer(email, request, data, now) {
     feedback: correct ? '' : q.feedback,
     from: { course: s.course, unit: s.unit, step: s.step, focus: s.focus },
     row: { email: email, course: s.course, unit: s.unit, step: s.step, item: q.question, event: correct ? 'recall-right' : 'recall-wrong', detail: given.join(', ').slice(0, 200) } };
-}
-
-/* ── Study sessions and the learning journal ──
- * On the Study page (courses/study.html) a student writes a goal, studies with or without a timer, then says
- * whether they met the goal, what they learned and what to do next. Each session is one row in the Journal tab.
- * It doesn't count for streaks or progress: a timer that has run isn't evidence that anything was finished.
- *   planned  the minutes they set, or 0 if they chose to stop when they were ready
- *   started  when they started, as the browser sent it: a session is only saved once, even if it is sent twice
- */
-const STUDY_LENGTHS = [15, 25, 40]; // minutes, to choose from
-const STUDY_USUAL = 25;             // the one chosen to begin with
-const STUDY_LIMIT = 90;             // the longest session: a forgotten timer stops here
-const STUDY_EXTRA = 5;              // minutes added by "Keep going"
-const STUDY_GOAL_MAX = 200, STUDY_TEXT_MAX = 600;
-const STUDY_MET = [
-  { id: 'yes', emoji: '✅', label: 'Yes' },
-  { id: 'partly', emoji: '🌓', label: 'Partly' },
-  { id: 'no', emoji: '🔁', label: 'Not yet' }
-];
-
-/** Minutes of break to offer: longer after a longer session, as in the "Flowtime" method. */
-function studyBreak(minutes) {
-  return minutes <= 25 ? 5 : minutes <= 50 ? 8 : 10;
-}
-
-/** The courses this student is in. */
-function studyCourses(email, access) {
-  return [...new Set((access || []).filter(r => norm(r.email) === norm(email)).map(r => norm(r.course)).filter(Boolean))];
-}
-
-/**
- * Checks a finished session. rows are the student's own Journal rows. Returns { ok, error?, row, already }:
- * already is true if this session has been saved before, and then there is nothing to add.
- */
-function journalRow(email, course, request, access, rows) {
-  const mine = studyCourses(email, access);
-  if (!mine.length) return { ok: false, error: 'The learning journal is for students on a course. Ask your teacher to add you.' };
-  if (course && !mine.includes(norm(course))) return { ok: false, error: 'You are not on that course any more. Reload the page.' };
-  const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-  const goal = text(request.goal, STUDY_GOAL_MAX);
-  if (!goal) return { ok: false, error: 'Write what you were working on.' };
-  if (!STUDY_MET.some(m => m.id === request.met)) return { ok: false, error: 'Say whether you did what you set out to do.' };
-  const minutes = Math.round(Number(request.minutes)), planned = Math.round(Number(request.planned));
-  if (!(minutes >= 1 && minutes <= STUDY_LIMIT) || !(planned >= 0 && planned <= STUDY_LIMIT)) return { ok: false, error: 'That session could not be saved: its time is not right.' };
-  const started = isoTime(request.started);
-  if (!started) return { ok: false, error: 'That session could not be saved: its start time is missing.' };
-  if ((rows || []).some(r => isoTime(r.started) === started)) return { ok: true, already: true };
-  return { ok: true, already: false, row: { email: norm(email), course: norm(course), goal: goal, minutes: minutes, planned: planned, met: request.met,
-    learned: text(request.learned, STUDY_TEXT_MAX), next: text(request.next, STUDY_TEXT_MAX), started: started } };
-}
-
-/** The student's journal, newest first, with this week's total. rows may be everyone's: only their own are used. */
-function journalView(email, rows, now) {
-  const list = (rows || []).filter(r => norm(r.email) === norm(email)).map(r => ({
-    course: norm(r.course), goal: cellText(r.goal), minutes: Number(r.minutes) || 0, met: norm(r.met),
-    learned: cellText(r.learned), next: cellText(r.next), started: isoTime(r.started) || isoTime(r.time) || ''
-  })).sort((a, b) => b.started.localeCompare(a.started));
-  const week = weekOf(streakDay(new Date(now)));
-  const recent = list.filter(e => e.started && weekOf(streakDay(new Date(e.started))) === week);
-  return { entries: list, week: { sessions: recent.length, minutes: recent.reduce((n, e) => n + e.minutes, 0) } };
 }
 
 /* ── Markbook ──
@@ -2747,4 +2745,4 @@ function lessonRows(course, siteUrl) {
 
 if (typeof module !== 'undefined') module.exports = { keepHints, badgeMark, passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView, addDays, cleanHolidays, frozenWeek, weekOf, workDays };
 if (typeof module !== 'undefined') Object.assign(module.exports, { recallView, recallAnswer, weekNumber });
-if (typeof module !== 'undefined') Object.assign(module.exports, { journalRow, journalView, studyBreak });
+if (typeof module !== 'undefined') Object.assign(module.exports, { studyBreak, studyDays, withStudy });

@@ -187,7 +187,7 @@
   const bellShown = Boolean(user || demo || pageName === 'notifications');
   if (bellShown) nav.appendChild(bell);
 
-  // Study: the timer going on now, if there is one, and a message when it runs out on another page.
+  // Study: the timer going on now, if there is one, and a message when it runs out while they are on another page.
   const study = link('Study', 'study', at('study.html' + demo), { active: pageName === 'study' });
   const studyTime = make('span', 'sb-time');
   study.appendChild(studyTime);
@@ -196,30 +196,35 @@
   barStudy.href = study.href;
   const alertBox = make('div', 'sb-alert');
   alertBox.setAttribute('role', 'status');
-  const HUSH_KEY = 'csteach-study-hushed'; // the alert this person has closed
+  const HUSH_KEY = 'csteach-study-hushed'; // the message this person has closed
   function showStudy() {
-    const who = demo ? 'demo.student@example.org' : user && user.email;
-    const s = typeof readStudy === 'function' ? readStudy(who) : null;
-    const clock = s && studyClock(s, Date.now());
-    const paused = s && s.phase === 'work' && !s.since;
-    const up = s && (s.timeUp || (s.phase !== 'review' && clock.up));
-    const text = !s ? '' : s.phase === 'break' ? (up ? 'Break over' : `Break ${clock.text}`) : up ? "Time's up" : s.phase === 'review' ? 'Not saved' : (paused ? '❚❚ ' : '') + clock.text;
+    if (typeof readStudy !== 'function') return;
+    const who = demo ? DEMO_STUDENT : user && user.email;
+    let s = readStudy(who);
+    if (s && s.phase === 'work' && studyClock(s).up) { stopStudy(s); return; } // which calls this again
+    if (s && s.phase === 'save') saveStudy(who, Boolean(demo), base);
+    s = readStudy(who);
+    const clock = s && /work|break/.test(s.phase) ? studyClock(s) : null;
+    const text = !s ? '' : s.phase === 'break' ? (clock.up ? 'Break over' : `Break ${clock.text}`) : clock ? (s.since ? '' : '❚❚ ') + clock.text : s.phase === 'save' && s.error ? 'Not saved' : '';
     [studyTime, barStudy].forEach(node => { if (node.textContent !== text) node.textContent = text; node.hidden = !text; });
     study.title = text ? `Study: ${text}` : 'Study';
     barStudy.setAttribute('aria-label', study.title);
-    const id = up ? `${s.phase === 'break' ? 'break' : 'work'} ${s.started} ${s.planned}` : '';
-    const show = Boolean(id) && pageName !== 'study' && sessionStorage.getItem(HUSH_KEY) !== id;
-    if (!show) { if (alertBox.firstChild) alertBox.innerHTML = ''; }
-    else if (alertBox.dataset.about !== id || !alertBox.firstChild) {
-      alertBox.innerHTML = '';
-      const go = make('a', 'btn btn-primary', s.phase === 'break' ? 'Study again' : 'Fill in my journal');
-      go.href = study.href;
-      const later = make('button', 'btn btn-secondary', 'Later');
-      later.type = 'button';
-      later.addEventListener('click', () => { sessionStorage.setItem(HUSH_KEY, id); showStudy(); });
-      alertBox.append(make('p', null, s.phase === 'break' ? '⏰ Your break is over.' : "⏰ Time's up. How did your study session go?"), go, later);
-    }
-    alertBox.dataset.about = id;
+
+    const say = !s || pageName === 'study' ? '' : s.phase === 'break' ? (clock.up ? '⏰ Your break is over.' : '')
+      : s.phase === 'work' || !s.timeUp ? '' : s.phase === 'saved' ? `⏰ Time's up. ${s.minutes} minutes of study added to your activity.`
+        : s.error ? "⏰ Time's up. Your study session couldn't be saved yet." : "⏰ Time's up. Adding this to your activity…";
+    const id = say && `${s.phase === 'break' ? 'break' : 'work'} ${s.started}`;
+    const wanted = say && sessionStorage.getItem(HUSH_KEY) !== id ? say : '';
+    if (alertBox.dataset.say === wanted) return;
+    alertBox.dataset.say = wanted;
+    alertBox.innerHTML = '';
+    if (!wanted) return;
+    const go = make('a', 'btn btn-primary', s.phase === 'break' ? 'Study again' : s.error ? 'See why' : 'Take a break');
+    go.href = study.href;
+    const close = make('button', 'btn btn-secondary', 'Close');
+    close.type = 'button';
+    close.addEventListener('click', () => { sessionStorage.setItem(HUSH_KEY, id); showStudy(); });
+    alertBox.append(make('p', null, say), go, close);
   }
 
   nav.appendChild(link('Practice resources', 'practice', at('../'), { active: pageName === 'practice' }));
@@ -330,9 +335,9 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 
   document.body.prepend(bar, side, shade, alertBox);
+  window.addEventListener('csteach-study-change', showStudy);
   showStudy();
   setInterval(showStudy, 1000);
-  window.addEventListener('csteach-study-change', showStudy);
   root.classList.add('has-sidebar');
   setFolded(localStorage.getItem(FOLD_KEY) === 'folded');
 })();

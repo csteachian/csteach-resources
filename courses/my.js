@@ -375,6 +375,14 @@
   }
   window.addEventListener('beforeunload', e => { if ((sheet && sheet.dirty()) || ticking.size) { e.preventDefault(); e.returnValue = ''; } });
 
+  // A study session that ends, or is saved, while this page is open goes on the map.
+  window.addEventListener('csteach-study-saved', async e => {
+    const box = document.getElementById('streak');
+    if (mineBox.hidden || Streak.typing(box)) return;
+    const streak = demo ? (await demoApi({ action: 'mycourses' })).streak : e.detail;
+    if (streak) showStreak(streak);
+  });
+
   let signedInAs = '';
   function show(result, added) {
     signedInAs = result.email;
@@ -384,6 +392,7 @@
     if ('marks' in result) showMarks(result.marks);
     if ('streak' in result) showStreak(result.streak);
     if ('recall' in result) showRecall(result.recall);
+    if (location.hash === '#activity') setTimeout(() => document.getElementById('activity').scrollIntoView({ block: 'center' }), 0); // from the Study page
     document.getElementById('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${result.email}`;
     document.getElementById('resetDemo').hidden = !demo;
     document.getElementById('demoBanner').hidden = !demo;

@@ -30,13 +30,13 @@
     <div class="header-text">
       <p class="eyebrow">Signed-in students</p>
       <h1>Study</h1>
-      <p>Choose one thing to work on, study it without distractions, then write down what you learned. Every session goes in your learning journal.</p>
+      <p>Choose one thing to work on, set a timer and study it without distractions. Each session is added to your activity on My courses.</p>
     </div>
   </div>
 
   <div class="card loading" id="loading" role="status" aria-live="polite" hidden>
     <div class="spinner" aria-hidden="true"></div>
-    <p id="loadingText">Loading your learning journal…</p>
+    <p id="loadingText">Loading your courses…</p>
     <p class="loading-hint">This can take a few seconds.</p>
   </div>
 
@@ -56,16 +56,10 @@
         <button class="btn btn-secondary" id="signOut" type="button">Sign out</button>
       </span>
     </div>
-    <p class="demo-banner" id="demoBanner" hidden>Demo: what you write is saved in this browser only. <button class="btn btn-secondary" id="skip" type="button">Skip to the last 5 seconds</button></p>
+    <p class="demo-banner" id="demoBanner" hidden>Demo: your sessions are saved in this browser only. <button class="btn btn-secondary" id="skip" type="button">Skip to the last 5 seconds</button></p>
 
     <section class="card study" id="study" aria-label="Study session"></section>
     <p class="sr-only" id="studySay" role="status"></p>
-
-    <section class="journal" aria-labelledby="journalTitle">
-      <h2 id="journalTitle">My learning journal</h2>
-      <p class="subtitle" id="journalTotal"></p>
-      <div id="journalList"></div>
-    </section>
   </div>
 
   <div class="footer">© 2026 I Simpson</div>

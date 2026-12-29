@@ -1,12 +1,10 @@
 // Study: courses/study.html
-// A student writes a goal, studies with a timer (or stops when they choose), and says how it went. That goes in
-// their learning journal, in the Journal tab of the course sheet (journalRow / journalView in vle-rules.js).
-// The session going on now is kept in this browser (readStudy and studyClock in courses.js).
+// A study timer. The session going on now is kept in this browser, and the menu saves it as part of the student's
+// activity when it ends, on whatever page they are (readStudy to saveStudy in courses.js, showStudy in sidebar.js).
+// This page starts, pauses and stops it, and offers a break.
 (async function () {
   const page = document.getElementById('page');
-  const DEMO_JOURNAL_KEY = 'csteach-demo-journal';
   const QUIET_KEY = 'csteach-study-quiet';
-  const SHOWN = 10; // journal entries before "Show all"
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
   let config, hub;
@@ -22,40 +20,6 @@
 
   const byId = id => document.getElementById(id);
   const signInBox = byId('signIn'), mineBox = byId('mine'), loadingBox = byId('loading'), box = byId('study');
-
-  /* ── Talking to the sheet (or the demo) ── */
-
-  async function api(body) {
-    if (demo) return demoApi(body);
-    if (!currentToken()) throw new Error('Your sign-in has expired. Please sign in again.');
-    try {
-      return await askSheet(config, body);
-    } catch (err) {
-      if (/unknown action/i.test(err.message)) throw new Error("The learning journal hasn't been switched on yet. Your teacher needs to update the course sheet's script.");
-      throw err;
-    }
-  }
-
-  function demoApi(body) {
-    const courses = JSON.parse(localStorage.getItem('csteach-demo-codes') || '{}').used ? ['higher', 'ah'] : ['higher'];
-    const access = courses.map(course => ({ email: DEMO_STUDENT, course }));
-    let rows = JSON.parse(localStorage.getItem(DEMO_JOURNAL_KEY) || 'null') || demoRows();
-    if (body.action === 'journal-add') {
-      const made = journalRow(DEMO_STUDENT, body.course, body, access, rows);
-      if (!made.ok) throw new Error(made.error);
-      if (!made.already) rows = rows.concat(made.row);
-      localStorage.setItem(DEMO_JOURNAL_KEY, JSON.stringify(rows));
-    }
-    return { ok: true, email: DEMO_STUDENT, courses, journal: journalView(DEMO_STUDENT, rows, Date.now()) };
-  }
-
-  function demoRows() {
-    const row = (days, goal, minutes, met, learned, next) => ({ email: DEMO_STUDENT, course: 'higher', goal, minutes, planned: minutes, met, learned, next, started: new Date(Date.now() - days * 86400000).toISOString() });
-    return [
-      row(6, "Convert negative numbers to 8-bit two's complement", 25, 'yes', 'Flip the bits, then add 1. The first bit tells you it is negative.', 'Try some 16-bit ones.'),
-      row(1, 'Floating point: work out the mantissa and exponent', 25, 'partly', 'The exponent is how many places the point moves.', 'Practise moving the point left for numbers smaller than 1.')
-    ];
-  }
 
   /* ── Sign in ── */
 
@@ -102,23 +66,34 @@
 
   /* ── The page ── */
 
-  let me = '', courses = [], journal = null;
+  let me = '', courses = [];
 
+  // The timer needs only the student's courses, which the menu usually knows already.
   async function load() {
     if (!demo && !currentToken()) { showSignIn(); return; }
     signInBox.hidden = true;
     mineBox.hidden = true;
-    loadingBox.hidden = false;
     try {
-      const result = await api({ action: 'journal' });
-      me = result.email;
-      courses = result.courses;
-      journal = result.journal;
+      if (demo) {
+        // The menu runs the timer, and it goes by the address.
+        if (!params.has('demo')) { location.replace('study.html?demo'); return; }
+        me = DEMO_STUDENT;
+        courses = JSON.parse(localStorage.getItem('csteach-demo-codes') || '{}').used ? ['higher', 'ah'] : ['higher'];
+      } else {
+        me = signedInUser().email;
+        const saved = savedMyCourses(me);
+        if (saved && saved.ids.length) courses = saved.ids;
+        else {
+          loadingBox.hidden = false;
+          const mine = await askSheet(config, { action: 'mycourses' });
+          rememberMyCourses(mine);
+          courses = mine.courses.map(c => c.course);
+        }
+      }
       mineBox.hidden = false;
       byId('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${me}`;
       byId('demoBanner').hidden = !demo;
       draw();
-      showJournal();
     } catch (err) {
       if (/sign in/i.test(err.message)) forgetSignIn();
       showSignIn(err.message);
@@ -129,30 +104,23 @@
 
   /* ── The session ── */
 
-  let after = null; // { minutes }: a session has just been saved, so a break is offered
-  let drawn = '';   // what the box shows now, so it is only drawn again when that changes
-
+  let drawn = null; // what the box shows now, so it is only drawn again when that changes
   const session = () => readStudy(me);
-  function keep(s) {
-    if (s) localStorage.setItem(STUDY_KEY, JSON.stringify(s));
-    else localStorage.removeItem(STUDY_KEY);
-    window.dispatchEvent(new Event('csteach-study-change'));
-  }
-  const stateOf = s => (s ? [s.phase, s.started, s.planned, s.since].join('|') : 'new');
+  const stateOf = s => (s ? [s.phase, s.started, s.since, s.error, s.phase === 'break' && studyClock(s).up].join('|') : 'new');
 
   function draw(focus) {
     const s = session();
     drawn = stateOf(s);
     box.innerHTML = '';
-    if (!s) { if (after) breakOffer(); else setup(); }
-    else if (s.phase === 'work') running(s);
-    else if (s.phase === 'review') review(s);
-    else resting(s);
-    byId('skip').hidden = !s || s.phase === 'review';
+    ({ work: running, save: saving, saved, break: resting }[s ? s.phase : ''] || setup)(s);
+    byId('skip').hidden = !s || !/work|break/.test(s.phase);
     tick();
     const heading = box.querySelector('h2');
     if (focus && heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); box.scrollIntoView({ block: 'nearest' }); }
   }
+
+  /** Changes the session, then shows it. */
+  function change(s) { writeStudy(s); draw(true); }
 
   function button(text, kind, click) {
     const b = el('button', 'btn btn-' + kind, text);
@@ -171,62 +139,45 @@
     label.appendChild(input);
     return label;
   }
-  function choices(name, legend, list, chosen) {
-    const set = el('fieldset'), row = el('div', 'study-choices');
-    set.appendChild(el('legend', 'study-label', legend));
-    list.forEach(([value, text]) => {
-      const label = el('label'), input = el('input');
-      Object.assign(input, { type: 'radio', name, value: String(value), checked: String(value) === String(chosen) });
-      label.append(input, text);
-      row.appendChild(label);
-    });
-    set.appendChild(row);
-    return set;
-  }
 
   function setup() {
     box.appendChild(el('h2', null, 'Start a study session'));
     if (!courses.length) { box.appendChild(el('p', 'no-items', "Study sessions are for students on a course. You haven't been given one yet.")); return; }
     const form = el('form');
     form.setAttribute('autocomplete', 'off');
-    const goal = el('input', 'check-input');
-    goal.maxLength = STUDY_GOAL_MAX;
-    goal.placeholder = "e.g. Do 5 floating point questions without looking at my notes";
 
-    const last = journal.entries[0];
-    if (last && last.next) {
-      const note = el('div', 'study-last');
-      note.append(el('p', null, `Last time, you planned to do this next: “${last.next}”`),
-        button('Use this as my goal', 'secondary', () => { goal.value = last.next.replace(/\s+/g, ' ').slice(0, STUDY_GOAL_MAX); goal.focus(); }));
-      form.appendChild(note);
-    }
-    form.appendChild(field('What will you work on?', 'Pick something small enough to check.', goal));
+    const lengths = el('fieldset'), choices = el('div', 'study-choices');
+    lengths.appendChild(el('legend', 'study-label', 'How long for?'));
+    STUDY_LENGTHS.forEach(n => {
+      const label = el('label'), input = el('input');
+      Object.assign(input, { type: 'radio', name: 'length', value: String(n), checked: n === STUDY_USUAL });
+      label.append(input, `${n} minutes`);
+      choices.appendChild(label);
+    });
+    lengths.appendChild(choices);
 
+    const item = el('input', 'check-input');
+    item.maxLength = 100;
+    item.placeholder = 'e.g. Floating point questions';
     const course = el('select', 'check-input');
     courses.forEach(id => { const o = el('option', null, info(id).title); o.value = id; course.appendChild(o); });
-    if (last && courses.includes(last.course)) course.value = last.course;
-    if (courses.length > 1) form.appendChild(field('Course', '', course));
-
-    form.appendChild(choices('length', 'How long for?', STUDY_LENGTHS.map(n => [n, `${n} minutes`]).concat([[0, "No timer: I'll stop when I'm ready"]]), STUDY_USUAL));
-    form.appendChild(el('p', 'study-help', `Timed or not, choose what suits you: research hasn't found that one way works best. You can pause or stop at any time, and take a break afterwards. The longest session is ${STUDY_LIMIT} minutes.`));
 
     const sound = el('input');
     sound.type = 'checkbox';
     sound.checked = !localStorage.getItem(QUIET_KEY);
     sound.addEventListener('change', () => { if (sound.checked) localStorage.removeItem(QUIET_KEY); else localStorage.setItem(QUIET_KEY, 'yes'); });
     const soundLabel = el('label', 'study-sound');
-    soundLabel.append(sound, 'Play a sound when the time is up');
-    const bad = el('p', 'study-bad');
-    bad.setAttribute('role', 'alert');
-    form.append(soundLabel, bad, buttons(button('Start studying', 'primary')));
+    soundLabel.append(sound, 'Play a sound when the time is up, if this page is open');
 
+    form.append(lengths, field('What are you studying?', '(optional)', item));
+    if (courses.length > 1) form.appendChild(field('Course', '', course));
+    form.append(soundLabel, buttons(button('Start studying', 'primary')),
+      el('p', 'study-help', 'You can pause or stop early. Afterwards you can take a short break, then study again. Your teacher can see your study sessions in the course sheet.'));
     form.addEventListener('submit', e => {
       e.preventDefault();
-      if (!goal.value.trim()) { bad.textContent = 'Write what you will work on first.'; goal.focus(); return; }
       readySound();
       const now = Date.now();
-      keep({ email: me.toLowerCase(), phase: 'work', goal: goal.value.trim(), course: course.value, planned: Number(new FormData(form).get('length')), limit: STUDY_LIMIT, started: new Date(now).toISOString(), ran: 0, since: now });
-      draw(true);
+      change({ email: me.toLowerCase(), phase: 'work', item: item.value.trim(), course: course.value, planned: Number(new FormData(form).get('length')), started: new Date(now).toISOString(), ran: 0, since: now });
     });
     box.appendChild(form);
   }
@@ -242,159 +193,76 @@
     return ring;
   }
 
-  function running(s) {
+  /** Everything after the form is centred: a heading, then whatever is given. */
+  function panel(heading, ...parts) {
     const now = el('div', 'study-now');
+    now.append(el('h2', null, heading), ...parts.filter(Boolean));
+    box.appendChild(now);
+  }
+
+  function running(s) {
     const paused = !s.since;
-    now.append(el('h2', null, paused ? 'Paused' : 'Studying'), el('p', 'study-goal', s.goal),
-      clockFace(paused ? 'paused' : s.planned ? 'left' : 'so far', paused));
     const lessons = el('a', 'btn btn-secondary', `Open my ${info(s.course).title} lessons`);
     lessons.href = `learn.html?c=${encodeURIComponent(s.course)}${demo ? '&demo' : ''}`;
-    now.append(buttons(
-      button(paused ? 'Carry on' : 'Pause', paused ? 'primary' : 'secondary', () => {
-        const t = session();
-        if (!t || t.phase !== 'work') { draw(); return; }
-        const clock = studyClock(t, Date.now());
-        keep(Object.assign(t, { ran: clock.ran, since: t.since ? null : Date.now() }));
-        draw(true);
-      }),
-      button("I'm finished", paused ? 'secondary' : 'primary', finish), lessons),
+    // Each button looks at the session again first, as another tab may have changed it.
+    const ifWorking = act => () => { const t = session(); if (t && t.phase === 'work') act(t); draw(true); };
+    panel(paused ? 'Paused' : 'Studying', s.item && el('p', 'study-goal', s.item), clockFace(paused ? 'paused' : 'left', paused),
+      buttons(
+        button(paused ? 'Carry on' : 'Pause', paused ? 'primary' : 'secondary', ifWorking(t => writeStudy(Object.assign(t, { ran: studyClock(t).ran, since: t.since ? null : Date.now() })))),
+        button("I'm finished", paused ? 'secondary' : 'primary', ifWorking(t => {
+          stopStudy(t);
+          if (!session()) say('That was under half a minute, so it is not in your activity.');
+        })), lessons),
       el('p', 'study-help', 'The timer carries on in the menu while you use other pages.'));
-    box.appendChild(now);
   }
 
-  /** Stops the clock and asks how it went. Less than half a minute isn't kept. */
-  function finish() {
-    const s = session();
-    if (!s || s.phase !== 'work') { draw(); return; }
-    const clock = studyClock(s, Date.now());
-    if (clock.ran < 30000) {
-      keep(null);
-      draw(true);
-      box.querySelector('h2').after(el('p', 'study-help', 'That was under half a minute, so it is not in your journal.'));
-      return;
-    }
-    keep(Object.assign(s, { phase: 'review', ran: clock.ran, since: null, timeUp: clock.up }));
-    draw(true);
+  function saving(s) {
+    if (!s.error) { panel(s.timeUp ? "Time's up" : 'Well done', el('p', 'study-goal', 'Adding this to your activity…')); return; }
+    panel('This session is not saved yet', el('p', 'study-goal', s.error), buttons(
+      button('Try again', 'primary', () => change(Object.assign(session() || s, { tried: 0, error: '' }))),
+      button("Don't save it", 'secondary', () => change(null))),
+      el('p', 'study-help', `Your ${plural(s.minutes, 'minute')} of study are kept on this computer until then.`));
   }
 
-  const minutesOf = s => Math.min(STUDY_LIMIT, Math.max(1, Math.round(s.ran / 60000)));
-
-  function review(s) {
-    const minutes = minutesOf(s);
-    box.append(el('h2', null, s.timeUp ? "Time's up. How did it go?" : 'How did it go?'), el('p', 'study-help', `${plural(minutes, 'minute')} on:`), el('p', 'study-goal', s.goal));
-    const form = el('form');
-    form.style.marginTop = '1rem';
-    form.appendChild(choices('met', 'Did you do what you set out to do?', STUDY_MET.map(m => [m.id, `${m.emoji} ${m.label}`]), s.met));
-    const area = name => { const t = el('textarea', 'check-input'); t.name = name; t.maxLength = STUDY_TEXT_MAX; t.value = s[name] || ''; return t; };
-    form.append(field('What did you learn?', 'Try to say it from memory, without your notes.', area('learned')),
-      field("What is still tricky, or what will you do next?", "You'll see this when you next study.", area('next')));
-    const answers = () => { const d = new FormData(form); return { met: d.get('met') || '', learned: d.get('learned'), next: d.get('next') }; };
-    // What they are writing is kept, so leaving the page or signing in again doesn't lose it.
-    form.addEventListener('input', () => { const t = session(); if (t && t.phase === 'review') localStorage.setItem(STUDY_KEY, JSON.stringify(Object.assign(t, answers()))); });
-
-    const bad = el('p', 'study-bad');
-    bad.setAttribute('role', 'alert');
-    const save = button('Save in my journal', 'primary');
-    const row = buttons(save);
-    const more = Math.min(STUDY_LIMIT, (s.planned || 0) + STUDY_EXTRA);
-    if (s.timeUp && s.planned && more > s.planned) {
-      row.appendChild(button(`Keep going for ${plural(more - s.planned, 'minute')}`, 'secondary', () => {
-        readySound();
-        keep(Object.assign(session() || s, answers(), { phase: 'work', planned: more, since: Date.now(), timeUp: false }));
-        draw(true);
-      }));
-    }
-    let sure = false;
-    const drop = button("Don't save", 'secondary', () => {
-      if (!sure) { sure = true; drop.textContent = 'Delete this session?'; return; }
-      keep(null);
-      draw(true);
-    });
-    row.appendChild(drop);
-    form.addEventListener('change', () => { bad.textContent = ''; });
-    form.append(bad, row, el('p', 'study-help', demo ? 'On the real site, your teacher can read your journal in the course sheet.' : 'Your teacher can read your journal in the course sheet.'));
-
-    form.addEventListener('submit', async e => {
-      e.preventDefault();
-      const a = answers();
-      if (!a.met) { bad.textContent = 'Say whether you did what you set out to do.'; form.querySelector('[name="met"]').focus(); return; }
-      bad.textContent = '';
-      row.querySelectorAll('button').forEach(b => { b.disabled = true; });
-      save.textContent = 'Saving…';
-      try {
-        const result = await api(Object.assign({ action: 'journal-add', course: s.course, goal: s.goal, minutes, planned: s.planned, started: s.started }, a));
-        const now = session();
-        if (now && now.started === s.started) keep(null);
-        journal = result.journal;
-        after = { minutes };
-        showJournal();
-        draw(true);
-        say('Saved in your learning journal.');
-      } catch (err) {
-        if (!demo && /sign in/i.test(err.message)) { showSignIn(`${err.message} Your session is kept on this computer.`); return; }
-        bad.textContent = err.message;
-        row.querySelectorAll('button').forEach(b => { b.disabled = false; });
-        save.textContent = 'Save in my journal';
-      }
-    });
-    box.appendChild(form);
-  }
-
-  function breakOffer() {
-    const minutes = studyBreak(after.minutes);
-    const now = el('div', 'study-now');
-    now.append(el('h2', null, 'Saved in your journal'), el('p', 'study-goal', 'Take a break before you do any more: stand up, move about or get a drink.'), buttons(
+  function saved(s) {
+    const minutes = studyBreak(s.minutes);
+    const map = el('a', 'btn btn-secondary', 'See my activity');
+    map.href = `my.html${demo ? '?demo' : ''}#activity`;
+    panel(s.timeUp ? "Time's up" : 'Well done', el('p', 'study-goal', `${plural(s.minutes, 'minute')} of study added to your activity.`), buttons(
       button(`Take a ${minutes}-minute break`, 'primary', () => {
-        after = null;
         readySound();
-        const t = Date.now();
-        keep({ email: me.toLowerCase(), phase: 'break', started: new Date(t).toISOString(), breakEnd: t + minutes * 60000, planned: minutes });
-        draw(true);
+        const now = Date.now();
+        change({ email: me.toLowerCase(), phase: 'break', started: new Date(now).toISOString(), breakEnd: now + minutes * 60000, planned: minutes });
       }),
-      button('Study again now', 'secondary', () => { after = null; draw(true); })));
-    box.appendChild(now);
+      button('Study again now', 'secondary', () => change(null)), map));
   }
 
   function resting(s) {
-    const over = studyClock(s, Date.now()).up;
-    const now = el('div', 'study-now');
-    now.appendChild(el('h2', null, over ? 'Your break is over' : 'Break'));
-    if (!over) now.appendChild(clockFace('left'));
-    now.append(buttons(button(over ? 'Study again' : "I'm ready to study", 'primary', () => { keep(null); draw(true); })));
-    box.appendChild(now);
+    const over = studyClock(s).up;
+    panel(over ? 'Your break is over' : 'Break', over ? null : clockFace('left'),
+      buttons(button(over ? 'Study again' : "I'm ready to study", 'primary', () => change(null))));
   }
 
   /* ── The clock ── */
 
   const title = document.title;
-  let restedOut = '';
+  let rung = ''; // the session or break whose end has been announced
   function tick() {
     if (mineBox.hidden) return;
     const s = session();
-    if (stateOf(s) !== drawn) { after = null; draw(); return; } // changed in another tab
-    if (!s || s.phase === 'review') { document.title = title; return; }
-    const clock = studyClock(s, Date.now());
-    if (s.phase === 'work' && clock.up) {
-      finish();
-      chime();
-      say("Time's up. How did it go?");
-      return;
-    }
-    if (s.phase === 'break' && clock.up) {
-      document.title = 'Break over · CSTeach';
-      if (restedOut !== s.started) { restedOut = s.started; draw(true); chime(); say('Your break is over.'); }
-      return;
-    }
+    if (stateOf(s) !== drawn) { draw(true); return; } // it ended, was saved, or changed in another tab
+    const up = s && (s.phase === 'break' ? studyClock(s).up : s.phase !== 'work' && s.timeUp);
+    if (up && rung !== s.started) { rung = s.started; chime(); say(s.phase === 'break' ? 'Your break is over.' : "Time's up."); }
+    if (!s || !/work|break/.test(s.phase) || up) { document.title = up ? `${s.phase === 'break' ? 'Break over' : "Time's up"} · CSTeach` : title; return; }
+    const clock = studyClock(s);
     document.title = `${clock.text} · ${s.phase === 'break' ? 'Break' : 'Study'}`;
-    const time = box.querySelector('.study-time');
-    if (time) time.textContent = clock.text;
-    const left = box.querySelector('.study-left');
-    if (left) left.style.strokeDashoffset = RING * (1 - clock.ms / ((s.planned || STUDY_LIMIT) * 60000));
+    box.querySelector('.study-time').textContent = clock.text;
+    box.querySelector('.study-left').style.strokeDashoffset = RING * (1 - clock.ms / (s.planned * 60000));
   }
   setInterval(tick, 500);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || mineBox.hidden) return;
-    if (!demo && !currentToken()) showSignIn('Your sign-in has run out. Please sign in again. Your session is kept on this computer.');
+    if (!demo && !currentToken()) showSignIn('Your sign-in has run out. Please sign in again. Your study session is kept on this computer.');
     else tick();
   });
 
@@ -428,38 +296,9 @@
     if (!s) return;
     readySound();
     if (s.phase === 'break') s.breakEnd = Date.now() + 5000;
-    else Object.assign(s, { ran: (s.planned || STUDY_LIMIT) * 60000 - 5000, since: Date.now() });
-    keep(s);
-    draw();
+    else Object.assign(s, { ran: s.planned * 60000 - 5000, since: Date.now() });
+    change(s);
   });
-
-  /* ── The journal ── */
-
-  let all = false;
-  function showJournal() {
-    const { entries, week } = journal, list = byId('journalList');
-    const hours = Math.floor(week.minutes / 60), rest = week.minutes % 60;
-    const time = [hours ? plural(hours, 'hour') : '', rest || !hours ? plural(rest, 'minute') : ''].filter(Boolean).join(' ');
-    byId('journalTotal').textContent = !entries.length ? 'Your study sessions will be listed here, with what you learned in each one.'
-      : week.sessions ? `This week: ${plural(week.sessions, 'session')}, ${time}.` : 'No study sessions yet this week.';
-    list.innerHTML = '';
-    entries.slice(0, all ? entries.length : SHOWN).forEach(e => {
-      const card = el('article', 'card journal-entry'), top = el('div', 'journal-top');
-      const day = e.started ? new Date(e.started).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
-      const met = STUDY_MET.find(m => m.id === e.met);
-      [day, plural(e.minutes, 'minute'), e.course && `${info(e.course).emoji || ''} ${info(e.course).title}`.trim(), met && `Goal met: ${met.emoji} ${met.label}`]
-        .filter(Boolean).forEach(text => top.appendChild(el('span', null, text)));
-      card.append(top, el('h3', null, e.goal));
-      [['Learned', e.learned], ['Next', e.next]].forEach(([name, text]) => {
-        if (!text) return;
-        const p = el('p');
-        p.append(el('b', null, name + ': '), text);
-        card.appendChild(p);
-      });
-      list.appendChild(card);
-    });
-    if (!all && entries.length > SHOWN) list.appendChild(Object.assign(button(`Show all ${entries.length} sessions`, 'secondary', () => { all = true; showJournal(); }), { className: 'btn btn-secondary journal-more' }));
-  }
 
   load();
 })();

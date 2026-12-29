@@ -1106,26 +1106,28 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   assert.ok(recallView('k@s.org', d, new Date('2026-12-09T12:00:00Z')).next, 'skipped steps come back in the weekly questions');
 }
 
-// Study sessions and the learning journal
+// Study sessions
 {
-  const { journalRow, journalView, studyBreak } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
-  const access = [{ email: 'Amy@s.org', course: 'Higher', units: 'cs' }, { email: 'ben@s.org', course: 'higher', units: 'cs' }];
-  const good = { goal: ' Binary ', minutes: 25, planned: 25, met: 'yes', learned: 'Flip and add 1', next: '=A1', started: '2026-12-29T14:00:00.000Z' };
-  const make = (more, rows, course = 'higher', email = 'amy@s.org') => journalRow(email, course, Object.assign({}, good, more), access, rows || []);
-  const made = make();
-  assert.deepStrictEqual(made.row, { email: 'amy@s.org', course: 'higher', goal: 'Binary', minutes: 25, planned: 25, met: 'yes', learned: 'Flip and add 1', next: '=A1', started: good.started });
-  assert.deepStrictEqual(make({}, [made.row]), { ok: true, already: true }, 'sent twice, saved once');
-  [{ goal: ' ' }, { goal: { a: 1 } }, { met: 'maybe' }, { minutes: 0 }, { minutes: 91 }, { minutes: 'x' }, { planned: -1 }, { planned: 500 }, { started: '' }, { started: 'soon' }]
-    .forEach(bad => assert.strictEqual(make(bad).ok, false, JSON.stringify(bad)));
-  assert.strictEqual(make({ planned: 0, learned: undefined, next: null }).row.learned, '', 'no timer, nothing written');
-  assert.strictEqual(make({}, [], 'n5').ok, false, 'not their course');
-  assert.strictEqual(make({}, [], 'higher', 'nobody@s.org').ok, false);
-  assert.strictEqual(make({ learned: 'x'.repeat(5000) }).row.learned.length, 600);
-  const rows = [Object.assign({}, made.row, { started: '2026-12-20T14:00:00Z' }), made.row, Object.assign({}, made.row, { email: 'ben@s.org' }), Object.assign({}, made.row, { started: new Date('2026-12-28T09:00:00Z'), minutes: 40 })];
-  const view = journalView('Amy@s.org', rows, Date.parse('2026-12-29T15:00:00Z'));
-  assert.deepStrictEqual(view.entries.map(e => e.minutes), [25, 40, 25], 'newest first, and only their own');
-  assert.deepStrictEqual(view.week, { sessions: 2, minutes: 65 }, 'weeks start on Monday');
-  assert.deepStrictEqual([15, 25, 26, 50, 51].map(studyBreak), [5, 5, 8, 8, 10]);
+  const { studyBreak, studyDays, withStudy } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+  const d = { access: [{ email: 'Amy@s.org', course: 'Higher', units: 'cs' }], lessons: [{ course: 'higher', unit: 'cs', step: 1, type: 'slides', title: 'A', link: 'https://a' }], checks: [], progress: [], activity: [] };
+  const good = { action: 'study', item: ' Binary ', minutes: 25, started: '2026-12-28T14:00:00.000Z' };
+  const send = (more, course = 'higher', email = 'amy@s.org') => handleRequest(email, course, Object.assign({}, good, more), d);
+  const made = send();
+  assert.deepStrictEqual(made.add.Activity, [{ email: 'amy@s.org', course: 'higher', unit: '', step: '', item: 'Binary', event: 'study', detail: '25 | 2026-12-28T14:00:00.000Z' }]);
+  assert.strictEqual(send({ item: { a: 1 } }).add.Activity[0].item, 'Study session');
+  [{ minutes: 0 }, { minutes: 41 }, { minutes: 'x' }, { started: '' }, { started: 'soon' }].forEach(bad => assert.strictEqual(send(bad).ok, false, JSON.stringify(bad)));
+  assert.strictEqual(send({}, 'n5').ok, false, 'not their course');
+  assert.strictEqual(send({}, 'higher', 'nobody@s.org').ok, false);
+  const before = JSON.stringify(courseView('amy@s.org', 'higher', d));
+  d.activity.push(Object.assign({ time: '2026-12-29T09:00:00Z' }, made.add.Activity[0]));
+  assert.deepStrictEqual([send().ok, send().add.Activity.length], [true, 0], 'sent twice, saved once');
+  assert.strictEqual(JSON.stringify(courseView('amy@s.org', 'higher', d)), before, 'no progress from studying');
+  assert.strictEqual(adminView(d)[0].students[0].lastActive, '2026-12-29T09:00:00.000Z');
+  d.activity.push({ event: 'study', item: 'Study session', detail: '15 | 2030-01-01T00:00:00.000Z', time: '2026-12-28T20:00:00Z' }, { event: 'study', item: 'x', detail: 'edited', time: '2026-12-28T20:00:00Z' });
+  assert.deepStrictEqual(studyDays(d.activity), { '2026-12-28': { minutes: 40, items: ['Binary'] } }, 'the day it started, or was saved if the clock was wrong');
+  const view = withStudy(streakView(null, '2026-12-29', {}, [], []), d.activity);
+  assert.deepStrictEqual([view.count, view.doneThisWeek, view.activity.days, view.activity.study['2026-12-28'].minutes], [0, false, {}, 40], 'on the map, but not in the streak');
+  assert.deepStrictEqual([15, 25, 40].map(studyBreak), [5, 5, 8]);
 }
 
 console.log('All access rule tests passed.');
