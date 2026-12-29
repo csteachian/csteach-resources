@@ -27,13 +27,14 @@
  *             course codes students type on courses/my.html to add a course to their Access.
  *             A code with an email works only for that student; each code works once.
  *   Challenges course | unit | step | question | answer | students
- *             extra questions for reviving a streak (Checks questions are used too). A student is
+ *             extra questions for reviving a streak and for the weekly questions (Checks questions are used too). A student is
  *             only asked about steps they have finished.
  *   Streaks   email | streak | best | last_day | state | challenge | updated   written by the script
  *   Activity  email | course | unit | step | item | event | detail | time
  *             written by the script: opened, watched (90% of a video), quiz (with the score), answered, attempt (wrong answer),
  *             and link-opened, link-answered, link-attempt, link-score for lessons linked from a step,
- *             and known, known-miss for "show what you know" at the start of a unit
+ *             and known, known-miss for "show what you know" at the start of a unit,
+ *             and recall-right, recall-wrong for the weekly questions on finished steps
  *   Scores    email | course | unit | step | item | resource | score | max | percent | detail | time
  *             written by the script: one row for each finished attempt at a practice page
  *             (two's complement, floating point, pseudocode → Python) opened from the lessons page, or a quiz
@@ -380,6 +381,7 @@ function doGet(e) {
  *   { action: 'mycourses', token }        the student's courses and progress (courses/my.html)
  *   { action: 'redeem',   token, code }   uses a course code from the Codes tab
  *   { action: 'streak-answer', token, answer }   answers a question to revive a streak
+ *   { action: 'recall',   token, question, answer }   answers one of this week's questions on finished steps
  *   { action: 'builder-load', token, course }                  admins: one course's Lessons and Checks rows
  *   { action: 'builder-save', token, course, stamp, lessons, checks, links, quizzes, edpuzzle, title, emoji }   admins: replaces those rows
  *                                                            and sets the course's name in the Courses tab
@@ -503,7 +505,7 @@ function doPost(e) {
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine, testMarks(email, shared));
       const marks = studentMarks(email, shared);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks), courses: myCourses(email, data), marks: marks, streak: streakFor(email, shared, mine) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks), courses: myCourses(email, data), marks: marks, streak: streakFor(email, shared, mine), recall: recallView(email, data, Date.now()) });
     }
 
     // Everything the student's teacher has asked them to do (courses/notifications.html).
@@ -583,6 +585,9 @@ function doPost(e) {
         });
       });
       if (changed) saveStudent(mine);
+      if (request.action === 'recall') {
+        return json({ ok: true, email: email, correct: result.correct, accepted: result.accepted, feedback: result.feedback, from: result.from, recall: recallView(email, data, Date.now()) });
+      }
       return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)), correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, course, data) });
     } finally {
       lock.releaseLock();
@@ -1277,6 +1282,7 @@ function packActivity(row) {
   const packed = [row.course, row.unit, row.step, row.item, row.event];
   if (['confidence', 'review', 'review-request', 'known', 'known-miss'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
   if (['link-opened', 'link-answered', 'link-attempt', 'quiz'].includes(norm(row.event))) packed.push(String(row.detail));
+  if (['recall-right', 'recall-wrong'].includes(norm(row.event))) packed.push('', row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
   return packed;
 }
 
@@ -1374,7 +1380,7 @@ function saveStreak(found, row, email) {
 
 /** marks is the student's released marks (testMarks), only needed where badges are shown or earned. */
 function withStudent(shared, mine, marks) {
-  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], links: shared.links || [], progress: mine.progress, activity: mine.activity,
+  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], links: shared.links || [], challenges: shared.challenges || [], progress: mine.progress, activity: mine.activity,
     badges: mine.badges, marks: marks || [], badgeMark: shared.badgeMark, passMarks: shared.passMarks };
 }
 
