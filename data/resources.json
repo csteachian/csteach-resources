@@ -31,6 +31,12 @@
       "levels": ["higher"]
     },
     {
+      "title": "PHP and Databases",
+      "emoji": "🌋",
+      "url": "php/",
+      "levels": ["ah"]
+    },
+    {
       "title": "SQL Simulator",
       "emoji": "🗄️",
       "url": "https://csteachian.github.io/csi-albyn/",
