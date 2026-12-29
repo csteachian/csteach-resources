@@ -25,7 +25,7 @@ aside { max-height: calc(100vh - 2rem); overflow-y: auto; }
   .work { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
   .work main, .work aside { display: contents; }
   #questionCard { order: 2; }
-  #screenPanel, #goalPanel { order: 3; }
+  #pagePanel, #goalPanel { order: 3; }
   #stepper, #finalScreen { order: 4; }
   .score-bar { order: 0; }
   #pseudoPanel { order: 1; }

@@ -1209,7 +1209,7 @@
             { "swap": [["[45, 12, 89, 2, 34, 67]", "[5, -4, 3, 0, 9, 7, 1]"]] }
           ],
           "needs": [
-            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "def", "say": "the pseudocode has a function, so write one with def." },
             { "use": "call", "say": "the function is never called." },
             { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
           ]
@@ -1252,7 +1252,7 @@
           ],
           "tests": [{}, {"swap": [["[78, 85, 62, 90, 74]", "[10, 15]"]]}],
           "needs": [
-            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "def", "say": "the pseudocode has a function, so write one with def." },
             { "use": "call", "say": "the function is never called." },
             { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
           ]
@@ -1305,7 +1305,7 @@
             { "inputs": ["3"], "swap": [["[1, 3, 5, 3, 7, 3, 9]", "[3, 3, 8]"]] }
           ],
           "needs": [
-            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "def", "say": "the pseudocode has a function, so write one with def." },
             { "use": "call", "say": "the function is never called." },
             { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
           ]
@@ -1358,7 +1358,7 @@
           ],
           "tests": [{"inputs": ["19"]}, {"inputs": ["3"]}, {"inputs": ["31"]}, {"inputs": ["8"]}],
           "needs": [
-            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "def", "say": "the pseudocode has a function, so write one with def." },
             { "use": "call", "say": "the function is never called." },
             { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
           ]
@@ -1406,7 +1406,7 @@
           ],
           "tests": [{"inputs": ["level"]}, {"inputs": ["python"]}, {"inputs": ["noon"]}],
           "needs": [
-            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "def", "say": "the pseudocode has a function, so write one with def." },
             { "use": "call", "say": "the function is never called." }
           ]
         },
@@ -2098,7 +2098,7 @@
           ],
           "tests": [{}, {"swap": [["[[4, 9, 15, 8], [7, 14, 22, 13]]", "[[1, 2, 3, 4], [30, 6, 5, 19]]"]]}],
           "needs": [
-            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "def", "say": "the pseudocode has a function, so write one with def." },
             { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
           ]
         },
@@ -2158,7 +2158,7 @@
           "needs": [
             { "use": "class", "say": "the pseudocode has a class, so write one too." },
             { "use": "object", "say": "no objects are made from the class." },
-            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "def", "say": "the pseudocode has a function, so write one with def." },
             { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
           ]
         },
@@ -2216,7 +2216,7 @@
           ],
           "tests": [{"inputs": ["6A"]}, {"inputs": ["6B"]}, {"inputs": ["5C"]}],
           "needs": [
-            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "def", "say": "the pseudocode has a function, so write one with def." },
             { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
           ]
         },

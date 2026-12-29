@@ -341,7 +341,7 @@
             {
               "type": "practice",
               "title": "Pseudocode to Python converter",
-              "url": "p2pc/"
+              "url": "p2pc/?level=higher"
             }
           ]
         },
@@ -648,7 +648,7 @@
             {
               "type": "practice",
               "title": "Pseudocode to Python converter",
-              "url": "p2pc/"
+              "url": "p2pc/?level=higher"
             },
             {
               "type": "practice",

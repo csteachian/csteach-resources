@@ -8,7 +8,7 @@ This is a static HTML/CSS/JavaScript version of the site that used to run at
 
 | Folder | Resource | Level | Questions file |
 | --- | --- | --- | --- |
-| `p2pc/` | Pseudocode → Python converter | N5, Higher, AH | `p2pc/questions.json` |
+| `p2pc/` | Pseudocode → Python | N5, Higher, AH | `p2pc/questions.json` |
 | `twos/` | Two's complement | Higher | none: questions are generated |
 | `floatingpoint/` | Floating point | Higher | none: questions are generated |
 | `sql/` | SQL and databases | AH | `sql/questions.json` |
@@ -24,7 +24,7 @@ assets/css/theme.css       shared colours and components
 assets/css/menu.css        menu styles
 assets/js/common.js        shared helpers (loading JSON, shuffling, ...)
 assets/js/bit-practice.js  marking, hints and worked solutions for twos/ and floatingpoint/
-assets/js/code-practice.js stages, hints, worked solutions and progress for sql/ and php/
+assets/js/code-practice.js stages, hints, worked solutions and progress for p2pc/, sql/ and php/
 assets/js/menu.js          builds the menu from data/resources.json
 assets/images/             background and logo
 p2pc/  twos/  floatingpoint/  sql/  php/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/, sql/ and php/)
@@ -84,49 +84,31 @@ bits. The score is the rows or sections right **first time**.
 
 ### Pseudocode → Python (`p2pc/questions.json`)
 
-Questions come from `questions.json`. Keep the file valid JSON (check with
-<https://jsonlint.com> if unsure). Keys starting with `_` are notes and are ignored.
+Students turn pseudocode into Python at National 5, Higher or Advanced Higher. Each level has its own questions in
+the same three stages as PHP and databases below, with the same hints, worked solutions and scores, from the same
+code (`assets/js/code-practice.js`). All the levels are open. A link can choose one: `p2pc/?level=higher`
+(`n5`, `higher` or `ah`).
 
-```json
-{
-  "level": "N5",
-  "topic": "Running total within loop",
-  "pseudocode": [
-    "SET total TO 0",
-    "FOR counter FROM 1 TO 5",
-    "    RECEIVE number FROM KEYBOARD",
-    "    SET total TO total + number",
-    "ENDFOR",
-    "DISPLAY total"
-  ],
-  "solution": [
-    "total = 0",
-    "for counter in range(1, 6):",
-    "    number = int(input())",
-    "    total = total + number",
-    "print(total)"
-  ],
-  "hints": [
-    "Initialize a variable to 0",
-    "In Python, range(1, 6) goes from 1 to 5"
-  ]
-}
-```
+`p2pc/engine.js` is a small simulator that runs the Python in the browser: input and output, selection, loops,
+lists and 2-D lists, string and list methods, functions, records (`@dataclass`) and classes with inheritance.
+The only modules are `math` and `dataclasses`, and there are no files, random numbers or `match`.
 
-- `level` is one of the ids in `levels` (`N5`, `Higher`, `Advanced Higher`). The
-  `levels` list also sets the label, the points for a correct answer and the tag colour.
-- `pseudocode` and `solution` are lists with one string per line. Use `\"` for a
-  double quote inside a line.
-- Answers are checked line by line. Spaces at the start and end of each line, and
-  blank lines, are ignored; everything else must match the solution exactly.
-- The code box indents as students type: Enter keeps the indentation, adds a level after a
-  line ending in `:` and drops one after `return`, `break`, `continue` or `pass`. Tab adds a
-  level and Backspace removes one. This only helps with typing; indentation isn't marked.
-- `hints` is optional. Hint 1 is shown for line 1, hint 2 for line 2 and so on;
-  lines without a hint show "This line is missing from your solution".
+Code is marked by running it and comparing what it displays, so any code that works is right, with any variable names and
+any messages inside `input()`. Spacing, capitals, and `3` or `3.0` don't matter. Code is also run with other inputs
+and other values that students don't see, so typing in the answer doesn't count.
 
-Score, attempts and skipped counts are saved in the browser (localStorage) and
-reset with *Start Over*.
+The questions have the same parts as the PHP ones (`skill`, `task`, `code`, `options`, `blanks`, `solution`,
+`hints`, `steps`). Put backticks around code in the wording. These are different:
+
+| Key | What it does |
+| --- | --- |
+| `pseudocode` | The pseudocode, one string per line. Each line should match one line of the Python, apart from `END...` lines and a class's `PROPERTY` lines, so that the page can mark the two together |
+| `tests` | What to run the code with. The first is the one students see |
+| `inputs` | In a test: what the user types, in order |
+| `swap` | In a test: values in the program to change, as pairs. `[["[1, 2, 3]", "[7, 8]"]]` runs the program with a different array |
+| `needs` | Things the code must do that don't show on the screen: `loop`, `def`, `call`, `class`, `object` |
+
+After changing the questions or the simulator, run `node p2pc/test.js`.
 
 ### SQL and databases (`sql/questions.json`)
 
@@ -195,8 +177,7 @@ answered, that the wrong choices are wrong, and that an empty box or a typed-in 
 
 Pages with the menu have a **Display options** button at the bottom of it; other pages have an **Aa Display** button (bottom left). Students can choose a colour theme,
 text size, a plain font with wider spacing and less movement. Their choice is saved in their browser
-and used across the site, including pages in the lessons pop-up. The Pseudocode → Python page has its
-own colours and doesn't use them.
+and used across the site, including pages in the lessons pop-up.
 
 | Theme | What it looks like |
 | --- | --- |

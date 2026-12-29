@@ -1638,9 +1638,9 @@
       const result = run(answer, test);
       if (!t) shown = result;
       result.used.forEach(u => used.add(u));
-      const typed = (test.inputs || []).join(', then ');
-      const when = !t ? '' : test.swap ? ' if the values in the program changed' : ` when the user types ${typed}`;
-      const fail = reason => ({ right: false, reason, test: test.swap ? tests[0] : test, result: test.swap ? shown : result });
+      const typed = `the user types ${(test.inputs || []).join(', then ')}`;
+      const when = !t ? '' : test.swap ? ' if the values in the program changed' : ` when ${typed}`;
+      const fail = reason => ({ right: false, reason, test: !t || test.swap ? tests[0] : Object.assign({ when: typed }, test), result: test.swap ? shown : result });
       if (result.error) {
         const { line, message, tip } = result.error;
         return fail(`${line ? `Line ${line}: ` : ''}${message}${/[.!?]$/.test(message) ? '' : '.'}${t ? ` This ${test.swap ? 'would happen' : 'happens'}${when}.` : ''} ${tip}`.trim());

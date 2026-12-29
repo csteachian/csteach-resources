@@ -131,7 +131,7 @@ const rejected = [
   ['n5', 0, 'numbers = [10, 20, 30, 40, 50]\nprint("The sum is", sum(numbers))', /something missing: the pseudocode uses a loop/],
   ['n5', 3, 't = int(input())\nif t <= 10:\n    print("Cold")\nelse:\n    print("Cool")', /when the user types 0/],
   ['n5', 1, 'total = 0\nfor i in range(1, 5):\n    total = total + int(input())\nprint(total / 5)', /doesn't display the right thing/],
-  ['higher', 0, 'numbers = [45, 12, 89, 2, 34, 67]\nlow = numbers[0]\nfor n in numbers:\n    if n < low:\n        low = n\nprint("Minimum value:", low)', /write one with `def`/],
+  ['higher', 0, 'numbers = [45, 12, 89, 2, 34, 67]\nlow = numbers[0]\nfor n in numbers:\n    if n < low:\n        low = n\nprint("Minimum value:", low)', /write one with def/],
   ['higher', 2, 'def c(arr, v):\n    n = 0\n    for x in arr:\n        if x == v:\n            n += 1\n    return n\nt = input()\nprint("Occurrences:", c([1, 3, 5, 3, 7, 3, 9], t))', /doesn't display the right thing/]
 ];
 rejected.forEach(([level, i, code, reason]) => { const r = markCode(question(level, i), code); assert.ok(!r.right, code); assert.match(r.reason, reason); });
