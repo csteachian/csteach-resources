@@ -65,6 +65,68 @@ function badgeDate(email, course, unit, progress) {
   return latest ? new Date(latest).toISOString() : '';
 }
 
+/* ── Badges for showing understanding ──
+ * A unit's badge needs every step finished and one of these:
+ *   - the badge mark (80% unless Settings says otherwise) or more, on their best try, in every main quiz on the site in the unit
+ *   - the badge mark or more in one of the unit's check tests, once its marks are shown to students
+ * Opening items, check questions (any number of tries) and practice scores (worked out in the browser)
+ * don't show enough on their own. The Badges tab keeps each badge once it is earned: "how" says what
+ * the student did. A row with no "how" is from when badges were for finishing a unit; it still counts
+ * while every step is done.
+ */
+const BADGE_MARK = 80;
+
+/** The percentage a badge needs, from the Settings rows (badge_mark, 1 to 100). */
+function badgeMark(settings) {
+  const row = (settings || []).find(r => norm(r.setting) === 'badge_mark');
+  if (!row) return BADGE_MARK;
+  // A cell formatted as a percentage holds 0.8 for 80%.
+  const value = typeof row.value === 'number' && row.value > 0 && row.value <= 1 ? row.value * 100 : Number(norm(row.value).replace(/%$/, '') || NaN);
+  return value >= 1 && value <= 100 ? Math.round(value) : BADGE_MARK;
+}
+
+/**
+ * How far a student has shown they understand a unit:
+ * { mark, quizzes: [{ step, title, best (percent, or null if not tried), passed }], test (best check test percent, or null), how }
+ * how is what they did, in words for the certificate, or '' if they haven't shown it yet.
+ * steps is [{ step, items }] with every item in the unit, locked or not.
+ */
+function understandingOf(email, course, unit, steps, tries, data) {
+  const mark = data.badgeMark || BADGE_MARK;
+  const quizzes = [];
+  steps.forEach(s => s.items.filter(i => requirementOf(i) === 'quiz').forEach(i => {
+    const t = tries.get(`${s.step}|${i.title.trim()}`);
+    const tried = Boolean(t && t.max);
+    quizzes.push({ step: s.step, title: i.title, best: tried ? Math.floor(t.best / t.max * 100) : null, passed: tried && t.best * 100 >= mark * t.max });
+  }));
+  const tests = (data.marks || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit && isReleased(r) && isReflected(r))
+    .map(markRow).filter(m => m && !m.step);
+  const how = quizzes.length && quizzes.every(q => q.passed) ? `${mark}% or more in every quiz on the site`
+    : tests.some(m => m.mark * 100 >= mark * m.max) ? `${mark}% or more in a check test` : '';
+  return { mark: mark, quizzes: quizzes, test: tests.length ? Math.max.apply(null, tests.map(m => Math.floor(m.mark / m.max * 100))) : null, how: how };
+}
+
+/** The unit's badge, { earned (ISO date), how }, or null. complete is whether every step is done. */
+function badgeOf(email, course, unit, complete, how, data) {
+  const saved = (data.badges || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit);
+  const kept = saved.find(r => norm(r.how));
+  if (kept) return { earned: isoTime(kept.earned), how: String(kept.how).trim() };
+  if (!complete) return null;
+  if (how) return { earned: badgeDate(email, course, unit, data.progress), how: how };
+  return saved.length ? { earned: isoTime(saved[0].earned) || badgeDate(email, course, unit, data.progress), how: '' } : null;
+}
+
+/** After add's rows, has the student now earned the unit's badge? Adds its Badges row and returns the unit id if it is new to them. */
+function awardBadge(email, course, unit, add, data) {
+  if ((data.badges || []).some(r => norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit && norm(r.how))) return undefined;
+  const badgeIn = d => (courseView(email, course, d).find(u => u.unit === unit) || {}).badge;
+  const after = badgeIn(Object.assign({}, data, { progress: data.progress.concat(add.Progress), activity: (data.activity || []).concat(add.Activity) }));
+  if (!after || !after.how) return undefined;
+  const before = badgeIn(data);
+  add.Badges.push({ email: email, course: course, unit: unit, earned: new Date().toISOString(), how: after.how });
+  return before && before.how ? undefined : unit;
+}
+
 /**
  * What one student sees in one course: for each unit they can open, its steps in order,
  * each marked done, open (the next one to do) or locked. Locked steps have no links.
@@ -149,9 +211,9 @@ function courseView(email, course, data) {
         confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
         review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
     });
-    // A unit's badge is earned once every step in it is done. Its date is when the last step was finished.
     const complete = steps.length > 0 && steps.every(st => st.state === 'done');
-    return { unit: unit, steps: steps, badge: complete ? { earned: badgeDate(email, course, unit, data.progress) } : null };
+    const understanding = understandingOf(email, course, unit, steps.map(st => ({ step: st.step, items: stepMap.get(st.step).items.map(row => withQuiz(row, quizzes)) })), tries, data);
+    return { unit: unit, steps: steps, understanding: understanding, badge: badgeOf(email, course, unit, complete, understanding.how, data) };
   });
 }
 
@@ -667,7 +729,7 @@ function canComplete(email, course, unit, step, data) {
  *     (unit and step are the student's own step; link is the key courseView gave the link)
  *   { action: 'practice-score', resource, score, max, detail }            from a practice page on its own
  * Returns { ok, error?, correct?, badge?, add: { Progress: [rows], Activity: [rows], Badges: [rows] } }.
- * badge is the unit id when finishing this step earned the unit's badge.
+ * badge is the unit id when this step or quiz earned the unit's badge.
  * Rows are objects keyed by column name; the caller adds the time.
  */
 function handleRequest(email, course, request, data) {
@@ -746,7 +808,7 @@ function handleRequest(email, course, request, data) {
       detail: (marked.wrong + (link ? ` (linked from ${course} ${unit} step ${step})` : '')).trim() });
     if (link) add.Activity.push(activityRow(title, 'link-score', linkDetail(link, `${quiz.score}/${quiz.max}`)));
     else add.Activity.push(activityRow(title, 'quiz', `${quiz.score}/${quiz.max}`));
-    return { ok: true, quiz: quiz, add: add };
+    return { ok: true, quiz: quiz, badge: link ? undefined : awardBadge(email, course, unit, add, data), add: add };
   }
 
   // How confident the student feels about a step they have reached (1–4).
@@ -837,14 +899,7 @@ function handleRequest(email, course, request, data) {
     if (check.already) return { ok: true, add: add };
     const now = new Date().toISOString();
     add.Progress.push({ email: email, course: course, unit: unit, step: step, completed: now });
-    // Was this the last step of the unit? Then the student has earned the unit's badge.
-    const view = courseView(email, course, data).find(u => u.unit === unit);
-    const left = view.steps.filter(st => st.state !== 'done' && st.step !== step).length;
-    if (left === 0) {
-      add.Badges.push({ email: email, course: course, unit: unit, earned: now });
-      return { ok: true, badge: unit, add: add };
-    }
-    return { ok: true, add: add };
+    return { ok: true, badge: awardBadge(email, course, unit, add, data), add: add };
   }
 
   return { ok: false, error: 'Unknown action.', add: add };
@@ -1905,13 +1960,14 @@ function adminView(data) {
   // Group Progress and Activity by student once, instead of once per student per unit.
   const mine = new Map();
   const own = email => {
-    if (!mine.has(email)) mine.set(email, { progress: [], activity: [], marks: [], scores: [], reflections: [] });
+    if (!mine.has(email)) mine.set(email, { progress: [], activity: [], marks: [], scores: [], reflections: [], badges: [] });
     return mine.get(email);
   };
   data.progress.forEach(r => own(norm(r.email)).progress.push(r));
   (data.activity || []).forEach(r => own(norm(r.email)).activity.push(r));
   (data.marks || []).forEach(r => own(norm(r.email)).marks.push(r));
   (data.scores || []).forEach(r => own(norm(r.email)).scores.push(r));
+  (data.badges || []).forEach(r => own(norm(r.email)).badges.push(r));
   (data.reflections || []).forEach(r => own(norm(r.email)).reflections.push(r));
 
   return courses.map(course => {
@@ -1937,10 +1993,11 @@ function adminView(data) {
 
     const list = Array.from(students.values()).map(student => {
       // Only this student's rows, so courseView doesn't search the whole sheet for each student.
-      const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [], reflections: [] };
+      const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [], reflections: [], badges: [] };
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
-      const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, quizzes: quizzes, progress: progress, activity: activity });
+      const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, quizzes: quizzes, progress: progress, activity: activity,
+        badges: rows.badges, marks: rows.marks, badgeMark: data.badgeMark });
       let done = 0, total = 0, badges = 0, rated = 0, ratingSum = 0, low = 0, reviewsOpen = 0;
       const perUnit = {};
       view.forEach(u => {
@@ -1969,6 +2026,8 @@ function adminView(data) {
           done: stepsDone,
           total: u.steps.length,
           badge: u.badge ? u.badge.earned || true : null,
+          badgeHow: u.badge ? u.badge.how : '',
+          understanding: u.understanding, // what the student has shown so far towards the badge
           current: open ? { step: open.step, section: open.section, focus: open.focus || '', todo: open.todo } : null,
           attempts: attempts
         };
@@ -2061,4 +2120,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { badgeMark, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };

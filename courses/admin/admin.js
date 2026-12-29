@@ -317,7 +317,7 @@
       item.appendChild(el('b', null, `${info.emoji || ''} ${info.title} · ${p.done} of ${p.total} step${p.total === 1 ? '' : 's'}`.trim()));
       if (p.badge) {
         const when = typeof p.badge === 'string' ? ` on ${new Date(p.badge).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
-        item.appendChild(el('div', null, `🏅 Badge earned${when}`));
+        item.appendChild(el('div', null, `🏅 Badge earned${when}${p.badgeHow ? `: ${p.badgeHow}` : ' for finishing the unit'}`));
       } else if (p.current) {
         item.appendChild(el('div', null, `Up next: ${stepName(p.current).replace(/^Step/, 'step')}`));
         const t = p.current.todo;
@@ -329,6 +329,12 @@
           if (t.answer) needs.push(`${t.answer} question${t.answer === 1 ? '' : 's'} to answer`);
           item.appendChild(el('div', 'muted', `Still to do in this step: ${needs.join(', ')}`));
         }
+      }
+      const shown = p.understanding;
+      if (shown && !p.badge && p.done === p.total) {
+        const best = q => `${q.title} (${q.best == null ? 'not tried' : `best ${q.best}%`})`;
+        const left = shown.quizzes.filter(q => !q.passed);
+        item.appendChild(el('div', 'muted', `Every step done. For the badge: ${left.length ? `${shown.mark}% or more in ${left.map(best).join(', ')}, or in a check test` : `${shown.mark}% or more in a check test`}${shown.test == null ? '' : ` (best so far ${shown.test}%)`}`));
       }
       if (p.attempts) item.appendChild(el('div', p.attempts >= 3 ? 'warn' : 'muted', `${p.attempts} wrong check answer${p.attempts === 1 ? '' : 's'}`));
       // Only the low ratings (😟 / 😕), so a long unit stays short; the rest are summed up.

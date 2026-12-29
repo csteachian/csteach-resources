@@ -3,7 +3,7 @@ const assert = require('assert');
 const path = require('path');
 const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { studentReport, reportHighlights } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
-const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { usesEdpuzzle, badgeMark, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -94,28 +94,69 @@ assert.strictEqual(run({ action: 'score', unit: 'cs', step: 2, item: "Two's comp
 const bob = handleRequest('ben@school.org', 'higher', { action: 'score', unit: 'cs', step: 3, item: 'Floating point', score: 1, max: 2 }, data);
 assert.strictEqual(bob.ok, false, 'cannot score a locked step');
 
-// Badges: finishing the last step of a unit earns its badge.
-const bdata = {
-  access: [{ email: 'b@s.org', course: 'higher', units: 'cs' }],
-  lessons: [
-    { course: 'higher', unit: 'cs', step: 1, type: 'task', title: 'One', link: '' },
-    { course: 'higher', unit: 'cs', step: 2, type: 'task', title: 'Two', link: '' }
-  ],
-  progress: [], activity: [], checks: []
-};
-const bstep = st => {
-  const r = handleRequest('b@s.org', 'higher', { action: 'complete', unit: 'cs', step: st }, bdata);
-  bdata.progress.push(...r.add.Progress);
-  return r;
-};
-let br = bstep(1);
-assert.strictEqual(br.badge, undefined); assert.strictEqual(br.add.Badges.length, 0);
-assert.strictEqual(courseView('b@s.org', 'higher', bdata)[0].badge, null);
-br = bstep(2);
-assert.strictEqual(br.badge, 'cs'); assert.strictEqual(br.add.Badges.length, 1);
-const badge = courseView('b@s.org', 'higher', bdata)[0].badge;
-assert.ok(badge && badge.earned, 'badge has a date');
-assert.strictEqual(bstep(2).add.Badges.length, 0, 'finishing again does not award it twice');
+// Badges: every step done, and 80% in every quiz or in a check test.
+{
+  const L = (step, type, title, more) => Object.assign({ course: 'higher', unit: 'cs', step, type, title, link: '' }, more);
+  const Q = (quiz, n) => Array.from({ length: n }, (_, i) => ({ course: 'higher', quiz, question: `${quiz} ${i}`, options: '', answer: 'yes', feedback: '' }));
+  const make = more => Object.assign({ access: [{ email: 'b@s.org', course: 'higher', units: 'cs' }], lessons: [L(1, 'quiz', 'Q1'), L(2, 'quiz', 'Q2')],
+    quizzes: Q('Q1', 5).concat(Q('Q2', 5)), progress: [], activity: [], checks: [], badges: [], marks: [] }, more);
+  const send = (d, request) => {
+    const r = handleRequest('b@s.org', 'higher', Object.assign({ unit: 'cs' }, request), d);
+    assert.ok(r.ok, r.error);
+    d.progress.push(...r.add.Progress); d.activity.push(...r.add.Activity); d.badges.push(...r.add.Badges);
+    return r;
+  };
+  const quiz = (d, step, right) => send(d, { action: 'quiz', step, item: 'Q' + step, answers: Array.from({ length: 5 }, (_, i) => ({ question: `Q${step} ${i}`, answer: i < right ? 'yes' : 'no' })) });
+  const finish = (d, step) => send(d, { action: 'complete', step });
+  const see = d => courseView('b@s.org', 'higher', d)[0];
+
+  // A low score finishes the unit but earns nothing; a later 80% does.
+  let d = make();
+  quiz(d, 1, 4); assert.strictEqual(finish(d, 1).badge, undefined);
+  assert.deepStrictEqual(see(d).understanding.quizzes, [{ step: 1, title: 'Q1', best: 80, passed: true }, { step: 2, title: 'Q2', best: null, passed: false }], 'quizzes in locked steps are counted');
+  quiz(d, 2, 3);
+  let r = finish(d, 2);
+  assert.strictEqual(r.badge, undefined); assert.strictEqual(r.add.Badges.length, 0);
+  assert.strictEqual(see(d).badge, null, 'finishing is not enough');
+  r = quiz(d, 2, 4);
+  assert.strictEqual(r.badge, 'cs'); assert.strictEqual(r.add.Badges[0].how, '80% or more in every quiz on the site');
+  assert.ok(see(d).badge.earned, 'badge has a date');
+  r = quiz(d, 2, 5);
+  assert.strictEqual(r.badge, undefined); assert.strictEqual(r.add.Badges.length, 0, 'not awarded twice');
+  d.lessons.push(L(3, 'task', 'New step'));
+  assert.ok(see(d).badge, 'kept when a step is added later');
+  assert.strictEqual(myCourses('b@s.org', d)[0].badges, 1);
+
+  // Good quizzes first, last step finished afterwards.
+  d = make(); quiz(d, 1, 5); finish(d, 1); assert.strictEqual(quiz(d, 2, 5).badge, undefined); assert.strictEqual(finish(d, 2).badge, 'cs');
+
+  // The mark can be changed in Settings.
+  d = make({ badgeMark: 90 }); quiz(d, 1, 5); finish(d, 1); quiz(d, 2, 4); assert.strictEqual(finish(d, 2).badge, undefined);
+  assert.strictEqual(badgeMark([]), 80);
+  assert.strictEqual(badgeMark([{ setting: 'badge_mark', value: '70%' }]), 70);
+  assert.strictEqual(badgeMark([{ setting: 'badge_mark', value: 0.7 }]), 70);
+  assert.strictEqual(badgeMark([{ setting: 'badge_mark', value: '' }]), 80);
+
+  // Without quizzes, only a whole-unit check test the student can see counts.
+  const plain = { lessons: [L(1, 'task', 'One')], quizzes: [] };
+  const mark = more => Object.assign({ email: 'b@s.org', course: 'higher', unit: 'cs', step: '', source: 'Check test', task: 'CS test', mark: 24, max: 30, released: 'yes' }, more);
+  d = make(plain); assert.strictEqual(finish(d, 1).badge, undefined); assert.strictEqual(see(d).badge, null);
+  [{ released: 'no' }, { source: 'Homework' }, { step: 1 }, { mark: 23 }, { unit: 'sdd' }, { email: 'c@s.org' }].forEach(m => {
+    d.marks = [mark(m)]; assert.strictEqual(see(d).badge, null, JSON.stringify(m));
+  });
+  d.marks = [mark()];
+  assert.strictEqual(see(d).badge.how, '80% or more in a check test');
+  assert.strictEqual(adminView(d).find(c => c.course === 'higher').students[0].units.cs.badgeHow, '80% or more in a check test', 'the dashboard agrees');
+
+  // A badge earned under the old rule is kept while the unit is finished, and replaced by a better one.
+  d = make(); quiz(d, 1, 1); finish(d, 1); quiz(d, 2, 1); finish(d, 2);
+  d.badges = [{ email: 'b@s.org', course: 'higher', unit: 'cs', earned: '2026-10-01T09:00:00.000Z' }];
+  assert.deepStrictEqual(see(d).badge, { earned: '2026-10-01T09:00:00.000Z', how: '' });
+  quiz(d, 1, 5); assert.strictEqual(quiz(d, 2, 5).badge, 'cs');
+  assert.strictEqual(see(d).badge.how, '80% or more in every quiz on the site');
+  d.badges = [d.badges[0]]; d.progress.pop();
+  assert.strictEqual(see(d).badge, null, 'an old badge goes with its finished steps');
+}
 
 // A YouTube video must be watched, not just opened.
 const vdata = {

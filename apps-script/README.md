@@ -21,9 +21,9 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
 | **Quizzes** | `course`, `quiz`, `question`, `options`, `answer`, `feedback` | Questions for quizzes done on the site, one row each (below). |
-| **Settings** | `setting`, `value`, `about` | `edpuzzle` is `yes` or `no`: whether this school uses Edpuzzle (below). |
+| **Settings** | `setting`, `value`, `about` | `edpuzzle` is `yes` or `no`: whether this school uses Edpuzzle (below). `badge_mark` is the percentage a student needs for a unit's badge, 80 unless you change it (see *Badges*). |
 | **Links** | `course`, `unit`, `step`, `level`, `to_course`, `to_unit`, `to_step`, `title`, `link`, `students` | Optional links from a step to an easier or harder lesson in another course (below). The course builder fills it in, and makes the tab the first time you save a link. |
-| **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
+| **Badges** | `email`, `course`, `unit`, `earned`, `how` | Written by the script when a student earns a unit's badge. `how` is what they did to show they understand it (see *Badges* below). |
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
 | **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for reviving a streak (below). |
 | **Streaks** | `email`, `streak`, `best`, `last_day`, `state`, `challenge`, `updated` | Written by the script: each student's daily streak. |
@@ -124,11 +124,30 @@ from outside Edpuzzle, so for those "opened" is the check.
 
 ### Badges
 
-When a student finishes the last step of a unit they earn that unit's badge: a pop-up congratulates
-them, the badge appears on the **My badges** shelf at the top of their lessons page, and a row is added
-to the **Badges** tab. Students can download a printable PDF certificate (their name and email from Google, the unit, course, date and time finished, steps done and check questions answered) and the badge as a picture. Unearned badges show how many
-steps are done. A badge is worked out from **Progress**, so deleting a step's row there takes the
-badge away again (the old **Badges** row stays as a record).
+A unit's badge is for showing understanding, not only for finishing. A student earns it when every step
+in the unit is done **and** they have one of these:
+
+- **80% or more in every main quiz** on the site in that unit (the **Quizzes** tab), on their best try; or
+- **80% or more in one check test** for the unit: a mark in the markbook with *Check test* as where it is from,
+  given to the whole unit rather than a step, once students can see their marks.
+
+One short quiz on the site is enough if it is the only one in the unit, so a badge means most in units with a quiz
+for each topic.
+
+Change the 80 with `badge_mark` in the **Settings** tab. A unit with no quiz on the site can only be earned
+with a check test. Opening items, check questions (students can try them any number of times), practice page
+scores (worked out in the student's browser) and Edpuzzle scores (the script can't read them) don't count.
+*Try again* on a quiz clears every answer and changes the order of the choices.
+
+When a badge is earned by a quiz or by finishing the last step, a pop-up congratulates the student. The badge
+appears on the **My badges** shelf at the top of their lessons page, which also says what is left to do for the
+others. Students can download it as a picture, or as a printable PDF certificate (their name and email from
+Google, the unit, course, date and time, steps done, and what they did to show they understand it).
+
+The **Badges** tab keeps a badge once it is earned, even if you add steps or change the mark; delete the row to
+take it away. A badge earned with a check test gets its row the next time the student finishes a step or does
+a quiz in that unit, so until then it goes if you lower or hide the mark. Badges from before this rule have a
+blank `how`. Students keep them, with the old *completion* wording, while every step in the unit is still done.
 
 ### Confidence ratings
 

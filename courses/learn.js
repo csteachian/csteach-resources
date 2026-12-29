@@ -97,7 +97,9 @@
       quizzes: DEMO_QUIZZES,
       // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
       progress: demoSaved(courseId).progress,
-      activity: demoSaved(courseId).activity
+      activity: demoSaved(courseId).activity,
+      badges: demoSaved(courseId).badges,
+      marks: demoStudentMarks()
     };
     if (body.action === 'streak-answer') return Streak.demo(email, data.progress, body, '');
     const result = handleRequest(email, courseId, body, data);
@@ -106,8 +108,9 @@
     const now = new Date().toISOString();
     result.add.Activity.forEach(row => { row.time = now; });
     data.activity.push(...result.add.Activity);
+    data.badges.push(...result.add.Badges);
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
-    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, scores }));
+    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, badges: data.badges, scores }));
     const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, courseId, data) };
     reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher']));
     keepSession(reply);
@@ -300,8 +303,45 @@
       course: course.title,
       who: demo ? 'Demo student' : studentEmail,
       date: u.badge && u.badge.earned,
+      how: (u.badge && u.badge.how) || '', // '' for a badge earned by finishing the unit, before badges needed more
       colour: BADGE_COLOURS[(i < 0 ? 0 : i) % BADGE_COLOURS.length]
     };
+  }
+
+  /** The line under a badge the student hasn't earned yet. */
+  function badgeProgress(u) {
+    const done = u.steps.filter(st => st.state === 'done').length;
+    const shown = u.understanding;
+    if (done < u.steps.length || !shown) return `${done} of ${u.steps.length} step${u.steps.length === 1 ? '' : 's'}`;
+    if (shown.quizzes.length) return `${shown.quizzes.filter(q => q.passed).length} of ${shown.quizzes.length} quiz${shown.quizzes.length === 1 ? '' : 'zes'} at ${shown.mark}%`;
+    return 'Steps done ✓';
+  }
+
+  /** What earns this unit's badge, in a sentence. */
+  function badgeRule(u) {
+    const shown = u.understanding;
+    if (!shown) return 'Finish every step to earn this badge.';
+    if (shown.quizzes.length) return `Finish every step and get ${shown.mark}% or more in ${shown.quizzes.length === 1 ? 'the quiz on this site' : `all ${shown.quizzes.length} quizzes on this site`}, or in a check test, to earn this badge.`;
+    return `Finish every step and get ${shown.mark}% or more in a check test for this unit to earn this badge.`;
+  }
+
+  /** Under a unit's progress bar: how to earn its badge, and what's left once every step is done. */
+  function badgeGuide(u) {
+    const box = el('div', 'badge-guide');
+    if (!u.understanding || (u.badge && u.badge.how)) return box;
+    const finished = u.steps.every(st => st.state === 'done');
+    if (u.badge) return box; // earned by finishing the unit, and kept
+    // With no quiz, only say so once they have finished: some units, such as Home, may never have a test.
+    if (!finished && !u.understanding.quizzes.length && u.understanding.test == null) return box;
+    box.appendChild(el('p', null, `🏅 ${badgeRule(u)}`));
+    const left = u.understanding.quizzes.filter(q => !q.passed);
+    if (finished && left.length) {
+      const list = el('ul');
+      left.forEach(q => list.appendChild(el('li', null, `Step ${q.step}: ${q.title} (${q.best == null ? 'not tried yet' : `best so far ${q.best}%`})`)));
+      box.append(el('p', null, 'Look back over these, then try them again:'), list);
+    }
+    if (finished && u.understanding.test != null) box.appendChild(el('p', null, `Your best check test: ${u.understanding.test}%.`));
+    return box;
   }
 
   function renderShelf() {
@@ -312,14 +352,13 @@
     const row = el('div', 'badge-row');
     units.forEach(u => {
       const b = badgeFor(u);
-      const done = u.steps.filter(st => st.state === 'done').length;
       const tile = el('button', 'badge-tile' + (u.badge ? ' earned' : ''));
       tile.type = 'button';
       tile.style.setProperty('--badge', b.colour);
       tile.appendChild(el('span', 'badge-medal', b.emoji));
       tile.appendChild(el('span', 'badge-name', b.title));
-      tile.appendChild(el('span', 'badge-sub', u.badge ? 'Earned 🏅' : `${done} of ${u.steps.length} step${u.steps.length === 1 ? '' : 's'}`));
-      tile.title = u.badge ? `See your ${b.title} badge` : `Finish every step in ${b.title} to earn this badge`;
+      tile.appendChild(el('span', 'badge-sub', u.badge ? 'Earned 🏅' : badgeProgress(u)));
+      tile.title = u.badge ? `See your ${b.title} badge` : badgeRule(u);
       tile.addEventListener('click', () => {
         if (u.badge) showBadge(u, false);
         else location.hash = '#' + u.unit;
@@ -341,10 +380,10 @@
   function showBadge(u, celebrate) {
     shownUnit = u;
     shownBadge = badgeFor(u);
-    document.getElementById('badgeHeading').textContent = celebrate ? 'Unit complete! 🎉' : `${shownBadge.title} badge`;
+    document.getElementById('badgeHeading').textContent = celebrate ? (shownBadge.how ? 'You understand this! 🎉' : 'Unit complete! 🎉') : `${shownBadge.title} badge`;
     document.getElementById('badgeText').textContent = celebrate
-      ? `You have finished every step in ${shownBadge.title} and earned its badge.`
-      : `Earned ${new Date(shownBadge.date || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
+      ? (shownBadge.how ? `You finished ${shownBadge.title} and got ${shownBadge.how}, so you have earned its badge.` : `You have finished every step in ${shownBadge.title} and earned its badge.`)
+      : `${shownBadge.how ? `For ${shownBadge.how}. ` : ''}Earned ${new Date(shownBadge.date || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
     const img = document.getElementById('badgeImg');
     img.src = badgeDataUrl(shownBadge);
     img.alt = `${shownBadge.title} badge for ${shownBadge.course}`;
@@ -399,7 +438,7 @@
     const fill = el('div', 'progress-fill');
     fill.style.width = `${current.steps.length ? (100 * done / current.steps.length) : 0}%`;
     bar.appendChild(fill);
-    head.append(bar, el('p', 'progress-label', `${done} of ${current.steps.length} steps done`));
+    head.append(bar, el('p', 'progress-label', `${done} of ${current.steps.length} steps done`), badgeGuide(current));
     content.appendChild(head);
     content.appendChild(reviewsNotice(current));
 
@@ -652,6 +691,11 @@
     document.getElementById('viewerProgress').textContent = '';
     openQuiz(row.title, row.quiz, async answers => {
       const result = await send({ action: 'quiz', unit, step: step.step, item: row.title, answers, link });
+      if (result && result.badge) {
+        show(result); // so the unit tab has its badge
+        const earned = units.find(u => u.unit === result.badge);
+        document.addEventListener('viewerclosed', () => { if (earned) showBadge(earned, true); }, { once: true });
+      }
       return result && result.quiz ? result.quiz : { error: `Not marked: ${scoreProblem(lastSendError)}` };
     });
   }

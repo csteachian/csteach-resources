@@ -484,6 +484,8 @@
 }
 .badge-tile.earned .badge-sub { color: var(--amber); }
 .tab-badge { margin-left: 2px; }
+.badge-guide { font-size: 0.82rem; color: var(--muted); margin-top: 0.6rem; line-height: 1.5; }
+.badge-guide ul { margin: 0.2rem 0 0 1.2rem; }
 .tab-review { margin-left: 2px; }
 
 .badge-modal .badge-box {

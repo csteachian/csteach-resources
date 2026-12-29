@@ -9,7 +9,8 @@
  *             backup_link is used instead of an Edpuzzle link when Settings says edpuzzle is no
  *   Quizzes   course | quiz | question | options | answer | feedback
  *             questions for quizzes done on the site; quiz is the title of a quiz item in Lessons
- *   Settings  setting | value | about   edpuzzle: yes or no, whether this school uses Edpuzzle
+ *   Settings  setting | value | about   edpuzzle: yes or no, whether this school uses Edpuzzle;
+ *             badge_mark: the percentage a student needs in quizzes or a check test for a unit's badge
  *   Progress  email | course | unit | step | completed   one row per finished step
  *   Checks    course | unit | step | question | answer | students
  *             optional exit-ticket questions; "|" separates accepted answers
@@ -17,7 +18,8 @@
  *             optional links from a step to an easier or harder lesson in another course
  *             (level is "easier" or "harder"). Leave link blank to point at a step in Lessons, or
  *             fill it in to point at a web page. The course builder writes these.
- *   Badges    email | course | unit | earned   written by the script when a student finishes a unit
+ *   Badges    email | course | unit | earned | how   written by the script when a student finishes a unit and shows
+ *             they understand it. how is what they did; blank means it was earned by finishing the unit, as badges once were
  *   Admins    email | name   who may open the admin dashboard (courses/admin.html)
  *   Codes     code | course | units | groups | email | used_by | used_at | note
  *             course codes students type on courses/my.html to add a course to their Access.
@@ -61,7 +63,7 @@ const SHEETS = {
   Quizzes:  ['course', 'quiz', 'question', 'options', 'answer', 'feedback'],
   Settings: ['setting', 'value', 'about'],
   Activity: ['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time'],
-  Badges:   ['email', 'course', 'unit', 'earned'],
+  Badges:   ['email', 'course', 'unit', 'earned', 'how'],
   Admins:   ['email', 'name'],
   Codes:    ['code', 'course', 'units', 'groups', 'email', 'used_by', 'used_at', 'note'],
   Challenges: ['course', 'unit', 'step', 'question', 'answer', 'students'],
@@ -90,6 +92,7 @@ const SESSION_DAYS = 7;
 const TIME_ZONE = 'Europe/London';
 
 const EDPUZZLE_ABOUT = 'yes or no. With no, items with an Edpuzzle link use their backup_link in Lessons instead.';
+const BADGE_ABOUT = 'The percentage a student needs in every quiz in a unit, or in its check test, to earn the badge.';
 
 /* ── Sheet menu and setup ── */
 
@@ -129,6 +132,7 @@ function setupSheets() {
   });
   const settings = book.getSheetByName('Settings');
   if (!readTab('Settings').some(r => norm(r.setting) === 'edpuzzle')) settings.appendRow(['edpuzzle', 'yes', EDPUZZLE_ABOUT]);
+  if (!readTab('Settings').some(r => norm(r.setting) === 'badge_mark')) settings.appendRow(['badge_mark', BADGE_MARK, BADGE_ABOUT]);
   // The person setting up the sheet becomes the first administrator.
   const admins = book.getSheetByName('Admins');
   const me = Session.getEffectiveUser().getEmail();
@@ -453,7 +457,7 @@ function doPost(e) {
     if (request.action === 'mycourses') {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
-      const data = withStudent(shared, mine);
+      const data = withStudent(shared, mine, testMarks(email, shared));
       const marks = studentMarks(email, shared);
       return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks), courses: myCourses(email, data), marks: marks, streak: streakFor(email, shared, mine) });
     }
@@ -492,13 +496,13 @@ function doPost(e) {
       const result = useCode(email, request.code);
       if (!result.ok) return json({ ok: false, error: result.error });
       const shared = sharedData();
-      return json({ ok: true, email: email, course: result.course, already: result.already, courses: myCourses(email, withStudent(shared, studentData(email, shared, false))) });
+      return json({ ok: true, email: email, course: result.course, already: result.already, courses: myCourses(email, withStudent(shared, studentData(email, shared, false), testMarks(email, shared))) });
     }
 
     if (request.action === 'course') {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
-      const data = withStudent(shared, mine);
+      const data = withStudent(shared, mine, testMarks(email, shared));
       return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared)), units: courseView(email, course, data), streak: streakFor(email, shared, mine) });
     }
 
@@ -508,7 +512,7 @@ function doPost(e) {
     try {
       const shared = sharedData();
       const mine = studentData(email, shared, true);
-      const data = withStudent(shared, mine);
+      const data = withStudent(shared, mine, testMarks(email, shared, true));
       const result = handleRequest(email, course, request, data);
       if (!result.ok) return json({ ok: false, error: result.error });
       const book = SpreadsheetApp.getActive();
@@ -522,6 +526,7 @@ function doPost(e) {
           throw new Error(`The "${name}" sheet is missing. Ask your teacher to run CSTeach → Set up sheets.`);
         }
       });
+      if (result.add.Badges.length) addMissingColumns('Badges');
       let changed = false;
       Object.keys(result.add).forEach(name => {
         result.add[name].forEach(row => {
@@ -530,6 +535,7 @@ function doPost(e) {
           book.getSheetByName(name).appendRow(columns.map(col => asCell(name, col, row[col])));
           if (name === 'Progress') { mine.progress.push(row); changed = true; }
           if (name === 'Activity') { mine.activity.push(row); changed = true; }
+          if (name === 'Badges') { mine.badges.push(row); changed = true; }
         });
       });
       if (changed) saveStudent(mine);
@@ -556,7 +562,7 @@ function makeTab(name) {
 function adminData(shared) {
   const book = SpreadsheetApp.getActive();
   return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], progress: readTab('Progress'), activity: readTab('Activity'),
-    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), reflections: readReflections() };
+    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), reflections: readReflections(), badges: readOptional('Badges'), badgeMark: shared.badgeMark };
 }
 
 /* ── Markbook (courses/admin/marks.html) ── */
@@ -786,6 +792,16 @@ function studentMarks(email, shared, haveLock) {
   } catch (err) {
     console.error(err);
     return null;
+  }
+}
+
+/** One student's released rows in Marks, which can earn a badge. If they can't be read, the lessons still load. */
+function testMarks(email, shared, haveLock) {
+  try {
+    return studentMarkRows(email, shared, haveLock).marks;
+  } catch (err) {
+    console.error(err);
+    return [];
   }
 }
 
@@ -1122,14 +1138,14 @@ function getBig(key) {
 
 /** Access, Lessons (with the links this school uses), Checks, Quizzes, Links, Challenges, Courses and Admins: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared6:' + generation('static');
+  const key = 'shared7:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
   const quizzes = readOptional('Quizzes');
   const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), quizzes), checks: readTab('Checks'), quizzes: quizzes, links: readLinks(),
     challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [], courses: readCourses(),
-    admins: readTab('Admins') };
+    admins: readTab('Admins'), badgeMark: badgeMark(readOptional('Settings')) };
   const entries = {};
   addBig(entries, key, data);
   putAll(entries, SHARED_SECONDS);
@@ -1137,17 +1153,17 @@ function sharedData() {
 }
 
 /**
- * One student's Progress and Activity rows. On a cache miss the whole of both tabs is read
+ * One student's Progress, Activity and Badges rows. On a cache miss the whole of all three tabs is read
  * once and every student in Access gets a saved copy, so the next students are quick too.
  * That rebuild holds the lock, so a save can't land between reading the sheet and saving the copies.
  */
 function studentData(email, shared, haveLock) {
   const gen = generation('students');
-  const key = 'stu2:' + gen + ':' + email;
+  const key = 'stu3:' + gen + ':' + email;
   const saved = getBig(key);
   if (saved) return unpackStudent(email, gen, saved);
   // Someone who isn't in Access has no lessons, so there is nothing to read.
-  if (!shared.access.some(row => norm(row.email) === email)) return { email: email, gen: gen, progress: [], activity: [] };
+  if (!shared.access.some(row => norm(row.email) === email)) return { email: email, gen: gen, progress: [], activity: [], badges: [] };
 
   const lock = haveLock ? null : LockService.getScriptLock();
   if (lock) lock.waitLock(30000);
@@ -1155,7 +1171,7 @@ function studentData(email, shared, haveLock) {
     const again = getBig(key); // another request may have just rebuilt the copies
     if (again) return unpackStudent(email, gen, again);
     const packs = {};
-    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { p: [], a: [] }; });
+    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { p: [], a: [], b: [] }; });
     readTab('Progress').forEach(row => {
       const who = norm(row.email);
       if (packs[who]) packs[who].p.push([row.course, row.unit, row.step, row.completed]);
@@ -1164,8 +1180,12 @@ function studentData(email, shared, haveLock) {
       const who = norm(row.email);
       if (packs[who] && !WRONG_ANSWERS.includes(norm(row.event))) packs[who].a.push(packActivity(row));
     });
+    readOptional('Badges').forEach(row => {
+      const who = norm(row.email);
+      if (packs[who]) packs[who].b.push([row.course, row.unit, row.earned, row.how || '']);
+    });
     const entries = {};
-    Object.keys(packs).forEach(who => addBig(entries, 'stu2:' + gen + ':' + who, packs[who]));
+    Object.keys(packs).forEach(who => addBig(entries, 'stu3:' + gen + ':' + who, packs[who]));
     putAll(entries, STUDENT_SECONDS);
     return unpackStudent(email, gen, packs[email]);
   } finally {
@@ -1178,7 +1198,8 @@ function unpackStudent(email, gen, pack) {
     email: email,
     gen: gen,
     progress: pack.p.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], completed: r[3] })),
-    activity: pack.a.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], item: r[3], event: r[4], detail: r[5] == null ? '' : r[5], time: r[6] || '' }))
+    activity: pack.a.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], item: r[3], event: r[4], detail: r[5] == null ? '' : r[5], time: r[6] || '' })),
+    badges: pack.b.map(r => ({ email: email, course: r[0], unit: r[1], earned: r[2], how: r[3] }))
   };
 }
 
@@ -1196,10 +1217,11 @@ function packActivity(row) {
 function saveStudent(mine) {
   const pack = {
     p: mine.progress.map(r => [r.course, r.unit, r.step, r.completed]),
-    a: mine.activity.filter(r => !WRONG_ANSWERS.includes(norm(r.event))).map(packActivity)
+    a: mine.activity.filter(r => !WRONG_ANSWERS.includes(norm(r.event))).map(packActivity),
+    b: mine.badges.map(r => [r.course, r.unit, r.earned, r.how || ''])
   };
   const entries = {};
-  addBig(entries, 'stu2:' + mine.gen + ':' + mine.email, pack);
+  addBig(entries, 'stu3:' + mine.gen + ':' + mine.email, pack);
   putAll(entries, STUDENT_SECONDS);
 }
 
@@ -1283,8 +1305,10 @@ function saveStreak(found, row, email) {
   else found.sheet.appendRow(values);
 }
 
-function withStudent(shared, mine) {
-  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], links: shared.links || [], progress: mine.progress, activity: mine.activity };
+/** marks is the student's released marks (testMarks), only needed where badges are shown or earned. */
+function withStudent(shared, mine, marks) {
+  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], links: shared.links || [], progress: mine.progress, activity: mine.activity,
+    badges: mine.badges, marks: marks || [], badgeMark: shared.badgeMark };
 }
 
 // The rules (courseView, handleRequest and helpers) are in Rules.gs,

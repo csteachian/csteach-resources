@@ -1,6 +1,8 @@
 // Quizzes done on the site (the Quizzes tab): the tile in a step, and the quiz in the pop-up.
 // The questions come with the lessons; answers are marked by the course sheet, which says which
 // questions were right but not what the right answers are, so students can try again.
+// Every try starts from nothing, with the choices in a new order, so a good score has to be known, not
+// reached by keeping the right answers and working through the rest.
 
 /** A tile that opens a quiz. row is a lesson item with a quiz (withQuiz in vle-rules.js). */
 function quizTile(row, onOpen) {
@@ -40,13 +42,12 @@ function openQuiz(title, questions, submit) {
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    if (marked) { // Try again: right answers stay, wrong ones are cleared
+    if (marked) { // Try again: every answer is cleared
       marked = false;
       boxes.forEach(b => b.retry());
       button.textContent = 'Check my answers';
       say('');
-      const first = boxes.find(b => !b.answered());
-      if (first) first.focus();
+      boxes[0].focus();
       return;
     }
     const missing = boxes.filter(b => !b.answered());
@@ -68,9 +69,8 @@ function openQuiz(title, questions, submit) {
     marked = true;
     boxes.forEach((b, i) => b.show(result.results[i]));
     const all = result.score === result.max;
-    say(`${all ? '🎉 ' : ''}You scored ${result.score} out of ${result.max}.` + (all ? ' Every answer is right.' : ' Look back at the questions marked ✗, then try again.'), all ? 'ok' : '');
+    say(`${all ? '🎉 ' : ''}You scored ${result.score} out of ${result.max}.` + (all ? ' Every answer is right.' : ' Read the notes on the ones marked ✗, then try the whole quiz again.'), all ? 'ok' : '');
     button.textContent = all ? 'Do it again' : 'Try again';
-    if (all) boxes.forEach(b => b.clearOnRetry());
     const firstWrong = boxes[result.results.findIndex(r => !r.correct)];
     if (firstWrong) firstWrong.node.scrollIntoView({ block: 'nearest' });
   });
@@ -84,7 +84,7 @@ function quizQuestionBox(q, index, total) {
   legend.append(el('span', 'quiz-no', `Question ${index + 1} of ${total}`), el('span', 'quiz-text', q.question));
   box.appendChild(legend);
   if (q.many) box.appendChild(el('p', 'quiz-hint', 'Tick every answer that applies.'));
-  const inputs = [];
+  const inputs = [], labels = [];
   if (q.options.length) {
     q.options.forEach(option => {
       const label = el('label', 'quiz-option');
@@ -94,6 +94,7 @@ function quizQuestionBox(q, index, total) {
       input.value = option;
       inputs.push(input);
       label.append(input, el('span', null, option));
+      labels.push(label);
       box.appendChild(label);
     });
   } else {
@@ -109,16 +110,14 @@ function quizQuestionBox(q, index, total) {
   box.appendChild(mark);
 
   const chosen = () => inputs.filter(i => i.checked).map(i => i.value);
-  let right = false, wipe = false;
   return {
     node: box,
     focus: () => inputs[0].focus(),
     answered: () => (q.options.length ? chosen().length > 0 : Boolean(inputs[0].value.trim())),
     value: () => (!q.options.length ? inputs[0].value : q.many ? chosen() : chosen()[0]),
     lock: on => { inputs.forEach(i => { i.disabled = on; }); },
-    clearOnRetry: () => { wipe = true; },
     show: result => {
-      right = result.correct;
+      const right = result.correct;
       box.classList.add(right ? 'right' : 'wrong');
       mark.textContent = (right ? '✓ Right.' : '✗ Not quite.') + (!right && result.feedback ? ' ' + result.feedback : '');
     },
@@ -127,11 +126,15 @@ function quizQuestionBox(q, index, total) {
       mark.textContent = '';
       inputs.forEach(i => {
         i.disabled = false;
-        if (right && !wipe) return;
         i.checked = false;
         if (i.type === 'text') i.value = '';
       });
-      right = wipe = false;
+      for (let i = labels.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [labels[i], labels[j]] = [labels[j], labels[i]];
+      }
+      labels.forEach(label => box.insertBefore(label, mark));
+      inputs.sort((a, b) => labels.indexOf(a.parentNode) - labels.indexOf(b.parentNode));
     }
   };
 }

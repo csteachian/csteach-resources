@@ -57,7 +57,8 @@
     const codes = [{ code: 'AH-DEMO-2026', course: 'ah', units: '', groups: '', email: DEMO_EMAIL, used_by: saved.used ? DEMO_EMAIL : '' }];
     const access = [{ email: DEMO_EMAIL, course: 'higher', units: 'all' }];
     if (saved.used) access.push({ email: DEMO_EMAIL, course: 'ah', units: 'all' });
-    const data = () => ({ access, lessons: demoLessons, checks: [], progress: demoSaved('higher').progress.concat(demoSaved('ah').progress),
+    const data = () => ({ access, lessons: demoLessons, checks: [], quizzes: DEMO_QUIZZES, marks: demoStudentMarks(),
+      badges: demoSaved('higher').badges.concat(demoSaved('ah').badges), progress: demoSaved('higher').progress.concat(demoSaved('ah').progress),
       activity: demoSaved('higher').activity.concat(demoSaved('ah').activity) });
     await new Promise(resolve => setTimeout(resolve, 400)); // feel like a real request
     if (body.action === 'streak-answer') return Streak.demo(DEMO_EMAIL, data().progress, body, '');
