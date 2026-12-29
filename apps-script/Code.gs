@@ -1205,7 +1205,7 @@ function getBig(key) {
 
 /** Access, Lessons (with the links this school uses), Checks, Quizzes, Links, Challenges, Courses and Admins: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared8:' + generation('static');
+  const key = 'shared9:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
