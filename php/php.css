@@ -1,0 +1,186 @@
+/* PHP and Databases page. Builds on ../assets/css/theme.css */
+
+.wrap { max-width: 1180px; }
+.subtitle { font-size: 0.95rem; margin-bottom: 1.5rem; }
+[hidden] { display: none !important; }
+
+/* ── Stages ── */
+.stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1.5rem; }
+.stage {
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--purple-border);
+  border-radius: 12px;
+  padding: 0.8rem 1rem;
+  cursor: pointer;
+}
+.stage strong { display: block; font-weight: 500; color: var(--heading); }
+.stage span { font-size: 0.8rem; }
+.stage:hover:not(:disabled) { border-color: var(--purple-light); }
+.stage[aria-current] { background: var(--surface3); border-color: var(--accent-hover); box-shadow: inset 0 0 0 1px var(--accent-hover); }
+.stage:disabled { cursor: not-allowed; border-style: dashed; }
+.stage:disabled strong { color: var(--text); }
+
+/* ── Layout ── */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 1.25rem; align-items: start; }
+aside { position: sticky; top: 1rem; }
+.score-bar { margin-bottom: 1.25rem; }
+.card { margin-bottom: 1.25rem; }
+.panel { padding: 1.1rem 1.25rem; }
+.panel-title { font-size: 0.85rem; font-weight: 500; color: var(--heading); margin-bottom: 0.6rem; }
+.panel-title code { font-family: 'DM Mono', monospace; color: var(--amber); }
+.panel-note { font-size: 0.8rem; margin-top: 0.6rem; }
+
+@media (max-width: 1080px) {
+  .work { grid-template-columns: minmax(0, 1fr); }
+  aside { position: static; }
+}
+@media (max-width: 600px) {
+  .stages { grid-template-columns: 1fr; gap: 0.5rem; }
+  .card { padding: 1.1rem; }
+}
+
+/* ── Question ── */
+.skill { font-family: 'Fraunces', serif; font-weight: 600; font-size: 1.25rem; color: var(--heading); margin-bottom: 0.4rem; }
+.skill:focus, .final:focus { outline: none; }
+.task { line-height: 1.55; margin-bottom: 1rem; }
+.given {
+  font-size: 0.88rem;
+  padding: 0.55rem 0.85rem;
+  margin-bottom: 1rem;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--info-rgb), 0.4);
+  background: rgba(var(--info-rgb), 0.1);
+}
+.task code, .given code { font-family: 'DM Mono', monospace; font-size: 0.92em; color: var(--heading); }
+
+/* ── Code ── */
+.listing, .editor, .help-box pre, #sentHtml {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.86rem;
+  line-height: 1.75;
+  tab-size: 2;
+}
+.listing {
+  background: var(--surface2);
+  border: 1px solid var(--purple-border);
+  border-radius: 10px;
+  padding: 0.7rem 0;
+  overflow-x: auto;
+}
+.code-line { display: flex; width: max-content; min-width: 100%; padding: 0 1rem 0 0; border-left: 3px solid transparent; }
+.code-line .number { flex: 0 0 2.6rem; padding-right: 0.8rem; text-align: right; color: var(--text); opacity: 0.65; user-select: none; }
+.code-line .text { white-space: pre; }
+.code-line.now { background: rgba(var(--warn-rgb), 0.16); border-left-color: var(--amber); }
+.tok-string { color: var(--teal); }
+.tok-var { color: var(--info-soft); }
+.tok-word { color: var(--pink-soft); }
+.tok-comment { opacity: 0.75; font-style: italic; }
+.gap { display: inline-block; min-width: 6rem; border-bottom: 2px solid var(--amber); }
+
+.blank {
+  font: inherit;
+  line-height: 1.4;
+  padding: 0.05rem 0.4rem;
+  margin: 0 0.1rem;
+  color: var(--heading);
+  background: var(--surface);
+  border: 1px solid var(--amber);
+  border-radius: 5px;
+}
+.blank:focus, .editor textarea:focus { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
+.blank.correct { border-color: var(--green); background: rgba(var(--ok-rgb), 0.15); color: var(--green); }
+.blank.incorrect { border-color: var(--red); background: rgba(var(--bad-rgb), 0.15); }
+
+/* ── Choices ── */
+.options { border: 0; margin-top: 1rem; display: grid; gap: 0.55rem; }
+.options legend { font-size: 0.85rem; margin-bottom: 0.55rem; }
+.option {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--purple-border);
+  border-radius: 9px;
+  background: var(--surface2);
+  cursor: pointer;
+}
+.option:hover { border-color: var(--purple-light); }
+.option:focus-within { outline: 2px solid var(--accent-hover); outline-offset: 1px; }
+.option:has(input:checked) { border-color: var(--accent-hover); background: var(--surface3); }
+.option input { margin-top: 0.25rem; accent-color: var(--purple-light); }
+.option code { font-family: 'DM Mono', monospace; font-size: 0.86rem; line-height: 1.5; overflow-wrap: anywhere; }
+.option.incorrect, .option.incorrect:has(input:checked) { border-color: var(--red); background: rgba(var(--bad-rgb), 0.1); cursor: default; }
+.option.correct, .option.correct:has(input:checked) { border-color: var(--green); background: rgba(var(--ok-rgb), 0.12); }
+.option .mark { margin-left: auto; font-weight: 500; white-space: nowrap; font-size: 0.85rem; }
+
+/* ── Code box ── */
+.php-tag { font-family: 'DM Mono', monospace; font-size: 0.86rem; margin: 0.4rem 0; }
+.editor { display: flex; border: 1px solid var(--purple-border); border-radius: 10px; background: var(--surface2); }
+.editor .numbers { padding: 0.8rem 0.6rem 0.8rem 0; width: 2.7rem; text-align: right; white-space: pre; overflow: hidden; opacity: 0.65; user-select: none; height: 17rem; }
+.editor textarea {
+  flex: 1;
+  min-width: 0;
+  height: 17rem;
+  padding: 0.8rem 0.8rem 0.8rem 0.4rem;
+  font: inherit;
+  white-space: pre;
+  overflow: auto;
+  resize: none;
+  border: 0;
+  border-radius: 0 10px 10px 0;
+  background: transparent;
+  color: var(--heading);
+}
+.editor-tip { font-size: 0.8rem; margin-top: 0.5rem; }
+
+/* ── Feedback ── */
+.feedback-msg { font-size: 0.92rem; line-height: 1.5; overflow-wrap: anywhere; }
+.help-box { font-size: 0.92rem; }
+.help-box pre { overflow-x: auto; margin: 0.5rem 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--surface); color: var(--heading); }
+.help-box ol { margin: 0.4rem 0 0.4rem 1.2rem; }
+.help-box ol li { margin-bottom: 0.25rem; }
+#btnRun, #btnSteps { display: none; color: var(--text); }
+#btnRun.show, #btnSteps.show { display: block; }
+
+/* ── Table and pages ── */
+.table-scroll { overflow-x: auto; }
+.db-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.db-table th, .db-table td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid rgba(var(--ink-rgb), 0.12); }
+.db-table th { font-family: 'DM Mono', monospace; font-weight: 500; color: var(--accent-soft); }
+.db-table tr.now td { background: rgba(var(--warn-rgb), 0.2); color: var(--heading); }
+
+.web-page {
+  background: #fff;
+  color: #111;
+  border: 1px solid #888;
+  border-radius: 6px;
+  padding: 0.7rem 0.85rem;
+  min-height: 2.6rem;
+  max-height: 19rem;
+  overflow: auto;
+  font: 0.9rem/1.5 Georgia, 'Times New Roman', serif;
+  overflow-wrap: anywhere;
+}
+.web-page table { border-collapse: collapse; }
+.web-page td, .web-page th { padding: 0.15rem 0.5rem; border: 1px solid #aaa; text-align: left; }
+.web-page ul, .web-page ol { padding-left: 1.4rem; }
+.web-page .nothing { color: #555; font-style: italic; }
+.php-error { margin-top: 0.6rem; font-size: 0.85rem; line-height: 1.5; color: var(--red); overflow-wrap: anywhere; }
+details { margin-top: 0.7rem; font-size: 0.82rem; }
+summary { cursor: pointer; }
+#sentHtml { font-size: 0.78rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; margin-top: 0.4rem; }
+
+/* ── Step through ── */
+.stepper-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; font-size: 0.88rem; text-align: center; }
+.stepper-bar .btn-secondary { color: var(--text); }
+.stepper-bar .btn:disabled { opacity: 0.4; cursor: default; }
+#stepper .panel-title { margin-top: 1rem; }
+.vars { font-family: 'DM Mono', monospace; font-size: 0.82rem; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1rem; }
+.vars dt { color: var(--info-soft); }
+.vars dd { overflow-wrap: anywhere; }
+
+.final .btn { margin: 0.25rem; }
+.final .btn-secondary { color: var(--text); }

@@ -1,0 +1,588 @@
+{
+  "_help": "See 'PHP and databases' in README.md for how to change or add questions. Run 'node php/test.js' afterwards.",
+
+  "database": {
+    "name": "volcanoes",
+    "table": "volcanoes",
+    "key": "Volcano_ID",
+    "columns": ["Volcano_ID", "Name", "Country", "Height"],
+    "rows": [
+      [1, "Vesuvius", "Italy", 1281],
+      [2, "Fuji", "Japan", 3776],
+      [3, "Stromboli", "Italy", 924],
+      [4, "Kilimanjaro", "Tanzania", 5895],
+      [5, "Hekla", "Iceland", 1490],
+      [6, "Popocatepetl", "Mexico", 5393],
+      [7, "Sakurajima", "Japan", 1117],
+      [8, "Mauna Loa", "United States", 4169]
+    ]
+  },
+  "_otherRows": "A second set of rows, never shown. Code is run on these too, so typing in the answer instead of using the query doesn't count.",
+  "otherRows": [
+    [1, "Ruapehu", "New Zealand", 2797],
+    [2, "Aso", "Japan", 1592],
+    [3, "Cotopaxi", "Ecuador", 5897],
+    [4, "Teide", "Spain", 3715],
+    [5, "Vulcano", "Italy", 501]
+  ],
+
+  "stages": [
+    {
+      "id": "choose",
+      "title": "Choose",
+      "about": "Pick the code that does the job.",
+      "questions": [
+        {
+          "skill": "Connect to the database",
+          "task": "The variables hold the connection details. Which line opens the connection?",
+          "code": [
+            "$servername = \"localhost\";",
+            "$username = \"root\";",
+            "$password = \"\";",
+            "$database = \"volcanoes\";",
+            "",
+            "____",
+            "",
+            "if ($conn->connect_error) {",
+            "  die(\"Connection failed: \" . $conn->connect_error);",
+            "}",
+            "echo \"Connected successfully\";",
+            "$conn->close();"
+          ],
+          "options": [
+            "$conn = new mysqli($servername, $username, $password, $database);",
+            "$conn = new mysqli($database, $username, $password, $servername);",
+            "$conn = mysqli($servername, $username, $password, $database);",
+            "$conn = new mysqli($username, $password, $servername, $database);"
+          ],
+          "hints": [
+            "The connection is an object, so it is made with the keyword new. Then think about the order of the four values.",
+            "The order goes from the outside in: which server, who is signing in (name, then password), then which database on that server."
+          ],
+          "steps": [
+            "new mysqli( ) makes a connection object, which is stored in $conn.",
+            "The four values must be in this order: server, username, password, database.",
+            "So the line is new mysqli($servername, $username, $password, $database)."
+          ]
+        },
+        {
+          "skill": "Deal with a failed connection",
+          "task": "The database server is switched off. Which line shows the error and stops the rest of the page from running?",
+          "tests": [{ "connectionFails": true }],
+          "code": [
+            "$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");",
+            "",
+            "if ($conn->connect_error) {",
+            "  ____",
+            "}",
+            "echo \"Connected successfully\";"
+          ],
+          "options": [
+            "die(\"Connection failed: \" . $conn->connect_error);",
+            "echo \"Connection failed: \" . $conn->connect_error;",
+            "$conn->close();",
+            "die(\"Connection failed: \" + $conn->connect_error);"
+          ],
+          "hints": [
+            "Two things have to happen: show a message, and stop. If the code carries on, the page will still say \"Connected successfully\".",
+            "die( ) displays a message and ends the script. PHP joins two pieces of text with a dot."
+          ],
+          "steps": [
+            "$conn->connect_error holds the reason the connection failed.",
+            "echo would show the message, but the code would carry on to the last line.",
+            "die( ) shows the message and stops the script there. The dot joins the two pieces of text."
+          ]
+        },
+        {
+          "skill": "Run a query",
+          "task": "$sql holds the query as text. Which line sends it to the database and keeps the result?",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "$sql = \"SELECT * FROM volcanoes;\";",
+            "____",
+            "echo $result->num_rows . \" records in the database.\";",
+            "$conn->close();"
+          ],
+          "options": [
+            "$result = $conn->query($sql);",
+            "$result = $sql->query($conn);",
+            "$result = $sql;",
+            "$conn->query($sql);"
+          ],
+          "hints": [
+            "$sql is only text. The connection is what can talk to the database, so the connection has to run the query.",
+            "The line needs $conn on the left of the ->, and somewhere to store what comes back."
+          ],
+          "steps": [
+            "$conn->query( ) asks the connection to run a query.",
+            "The SQL goes in the brackets: $conn->query($sql).",
+            "The next line uses $result, so what comes back must be stored: $result = $conn->query($sql);"
+          ]
+        },
+        {
+          "skill": "Count the rows",
+          "task": "Look at the query and the table. What will this code display?",
+          "predict": true,
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "$sql = \"SELECT * FROM volcanoes WHERE Country = 'Japan'\";",
+            "$result = $conn->query($sql);",
+            "echo $result->num_rows . \" found\";",
+            "$conn->close();"
+          ],
+          "options": ["2 found", "8 found", "1 found", "Fuji Sakurajima found"],
+          "hints": [
+            "The WHERE part decides which rows are in the result. Go down the Country column in the table.",
+            "num_rows is a number: how many rows are in the result, not what is in them."
+          ],
+          "steps": [
+            "The query only picks rows where Country is Japan: Fuji and Sakurajima.",
+            "So the result holds 2 rows, and $result->num_rows is 2.",
+            "The dot joins that number to the text, giving 2 found."
+          ]
+        },
+        {
+          "skill": "Loop through the results",
+          "task": "Which line repeats the code in the brackets once for every row in the result?",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "$result = $conn->query(\"SELECT * FROM volcanoes\");",
+            "",
+            "____ {",
+            "  echo $row[\"Name\"] . \"<br>\";",
+            "}",
+            "$conn->close();"
+          ],
+          "options": [
+            "while ($row = $result->fetch_assoc())",
+            "if ($row = $result->fetch_assoc())",
+            "while ($result->num_rows > 0)",
+            "while ($row = $result->num_rows)"
+          ],
+          "hints": [
+            "Each time round, $row has to become the next row. Which lines get a new row, and which of those repeat?",
+            "fetch_assoc( ) gives the next row each time it is called, and null when there are none left. An if only runs once."
+          ],
+          "steps": [
+            "$result->fetch_assoc( ) gives the next row, with the column names as its keys.",
+            "Storing it in $row inside the while condition means a new row is fetched each time round.",
+            "After the last row it gives null, which counts as false, so the loop ends."
+          ]
+        },
+        {
+          "skill": "Display columns from a row",
+          "task": "The page should show lines like \"Fuji is in Japan\". What goes after echo?",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "$result = $conn->query(\"SELECT Name, Country FROM volcanoes\");",
+            "",
+            "while ($row = $result->fetch_assoc()) {",
+            "  echo ____ . \"<br>\";",
+            "}",
+            "$conn->close();"
+          ],
+          "options": [
+            "$row[\"Name\"] . \" is in \" . $row[\"Country\"]",
+            "$row[\"Name\"] + \" is in \" + $row[\"Country\"]",
+            "$result[\"Name\"] . \" is in \" . $result[\"Country\"]",
+            "$row[\"name\"] . \" is in \" . $row[\"country\"]"
+          ],
+          "hints": [
+            "Three things to check: which variable holds one row, how PHP joins text, and how the column names are spelled in the table.",
+            "$row holds one row. Its keys must match the column names exactly, including capital letters, and text is joined with dots."
+          ],
+          "steps": [
+            "$row is the current row. $result is the whole set of rows.",
+            "The keys are the column names, exactly as they are in the query: \"Name\" and \"Country\".",
+            "A dot joins text in PHP. A + is only for adding numbers."
+          ]
+        },
+        {
+          "skill": "Use data from a form",
+          "task": "The form <form action=\"search.php\" method=\"post\"> has a text box called country. Which line gets what was typed?",
+          "tests": [{ "post": { "country": "Japan" } }],
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "____",
+            "$sql = \"SELECT * FROM volcanoes WHERE Country = '$country'\";",
+            "$result = $conn->query($sql);",
+            "echo $result->num_rows . \" volcanoes in \" . $country;",
+            "$conn->close();"
+          ],
+          "options": [
+            "$country = $_POST[\"country\"];",
+            "$country = $_GET[\"country\"];",
+            "$country = $_POST[country];",
+            "$country = $_POST(\"country\");"
+          ],
+          "hints": [
+            "Look at the method of the form. It decides which of PHP's two form variables holds the data.",
+            "$_POST is a list of values, so the name of the text box goes in square brackets, in quotes."
+          ],
+          "steps": [
+            "The form uses method=\"post\", so its data arrives in $_POST. With method=\"get\" it would be $_GET.",
+            "$_POST is an array, so it needs square brackets.",
+            "The name of the text box is text, so it goes in quotes: $_POST[\"country\"]."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blanks",
+      "title": "Fill in the blanks",
+      "about": "Most of the code is there. Type what is missing.",
+      "questions": [
+        {
+          "skill": "Connect to the database",
+          "task": "Complete the line that opens the connection.",
+          "code": [
+            "$servername = \"localhost\";",
+            "$username = \"root\";",
+            "$password = \"\";",
+            "$database = \"volcanoes\";",
+            "",
+            "$conn = ____ mysqli($servername, ____, $password, ____);",
+            "",
+            "if ($conn->connect_error) {",
+            "  die(\"Connection failed: \" . $conn->connect_error);",
+            "}",
+            "echo \"Connected successfully\";",
+            "$conn->close();"
+          ],
+          "blanks": [
+            { "answers": ["new"], "hint": "The connection is an object. Which keyword makes a new object?" },
+            { "answers": ["$username"], "hint": "The order is server, username, password, database. Use the variable from the lines above, with its $." },
+            { "answers": ["$database"], "hint": "The last value says which database to use. Use the variable from the lines above, with its $." }
+          ],
+          "steps": [
+            "new makes the connection object.",
+            "The values go in the order server, username, password, database.",
+            "The variables above already hold these, so use $username and $database."
+          ]
+        },
+        {
+          "skill": "Check the connection, then close it",
+          "task": "Show an error and stop if the connection failed. Otherwise say it worked, then close the connection.",
+          "tests": [{}, { "connectionFails": true, "when": "the connection fails" }],
+          "needs": [{ "use": "close", "say": "the connection is never closed." }],
+          "code": [
+            "$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");",
+            "",
+            "if ($conn->____) {",
+            "  ____(\"Connection failed: \" . $conn->connect_error);",
+            "}",
+            "echo \"Connected successfully\";",
+            "$conn->____();"
+          ],
+          "blanks": [
+            { "answers": ["connect_error", "connect_errno"], "hint": "The connection has a property that holds the reason it failed. It is used on the next line too." },
+            { "answers": ["die", "exit"], "hint": "This has to show the message and stop the script. It is a short, dramatic word." },
+            { "answers": ["close"], "hint": "The opposite of opening the connection." }
+          ],
+          "steps": [
+            "$conn->connect_error is empty if the connection worked, so the if is only true when it failed.",
+            "die( ) displays the message and stops the script.",
+            "$conn->close( ) closes the connection when the page has finished with it."
+          ]
+        },
+        {
+          "skill": "Run a query and count the rows",
+          "task": "Run the query. If it found any rows, say how many.",
+          "tests": [{}],
+          "needs": [{ "use": "query", "say": "the query is never run." }],
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "$sql = \"SELECT * FROM volcanoes;\";",
+            "$result = $conn->____($sql);",
+            "",
+            "if ($result->____ > 0) {",
+            "  echo $result->num_rows ____ \" records in the database.\";",
+            "} else {",
+            "  echo \"0 records in the database.\";",
+            "}",
+            "$conn->close();"
+          ],
+          "blanks": [
+            { "answers": ["query"], "hint": "What do you call a question that is sent to a database? The method has the same name." },
+            { "answers": ["num_rows"], "hint": "The result knows how many rows it holds. The next line uses the same property." },
+            { "answers": ["."], "hint": "This joins a number to some text. It is a single symbol, and it isn't +." }
+          ],
+          "steps": [
+            "$conn->query($sql) sends the SQL to the database.",
+            "$result->num_rows is the number of rows that came back, so the if checks it is more than 0.",
+            "A dot joins the number to the text."
+          ]
+        },
+        {
+          "skill": "Loop through the results",
+          "task": "Display the name of every volcano on its own line.",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "$sql = \"SELECT Name FROM volcanoes\";",
+            "$result = $conn->query($sql);",
+            "",
+            "____ ($row = $result->____()) {",
+            "  echo $row[\"____\"] . \"<br>\";",
+            "}",
+            "$conn->close();"
+          ],
+          "blanks": [
+            { "answers": ["while"], "hint": "This must repeat until there are no rows left. You don't know how many there are, so which kind of loop is it?" },
+            { "answers": ["fetch_assoc", "fetch_array"], "hint": "This gets the next row, with the column names as keys. It starts with fetch_" },
+            { "answers": ["Name"], "hint": "The key is the name of the column in the table, with the same capital letters." }
+          ],
+          "steps": [
+            "A while loop repeats until its condition is false.",
+            "fetch_assoc( ) gives the next row, or null after the last one, which ends the loop.",
+            "$row[\"Name\"] is the Name column of the current row."
+          ]
+        },
+        {
+          "skill": "The mysqli_ functions",
+          "task": "This does the same job with functions instead of the -> style. Exam questions can use either. Fill in the functions.",
+          "needs": [{ "use": "close", "say": "the connection is never closed." }],
+          "before": ["$conn = mysqli_connect(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "$sql = \"SELECT * FROM volcanoes WHERE Height > 3000\";",
+            "$result = ____($conn, $sql);",
+            "",
+            "echo \"Returned rows are: \" . ____($result) . \"<br>\";",
+            "",
+            "while ($row = ____($result)) {",
+            "  echo $row[\"Name\"] . \"<br>\";",
+            "}",
+            "____($conn);"
+          ],
+          "blanks": [
+            { "answers": ["mysqli_query"], "hint": "In the other style this is $conn->query($sql). Put mysqli_ in front of the name." },
+            { "answers": ["mysqli_num_rows"], "hint": "In the other style this is $result->num_rows. Put mysqli_ in front of the name." },
+            { "answers": ["mysqli_fetch_array", "mysqli_fetch_assoc"], "hint": "This gets the next row as an array. It starts with mysqli_fetch_" },
+            { "answers": ["mysqli_close"], "hint": "In the other style this is $conn->close(). Put mysqli_ in front of the name." }
+          ],
+          "steps": [
+            "Each function is mysqli_ followed by the name you already know: query, num_rows, fetch_array and close.",
+            "The connection or the result goes in the brackets instead of in front of ->.",
+            "mysqli_query( ) needs the connection first, then the SQL."
+          ]
+        },
+        {
+          "skill": "Use data from a form",
+          "task": "The form <form action=\"search.php\" method=\"get\"> has a text box called country. Find the volcanoes in that country.",
+          "tests": [
+            { "get": { "country": "Italy" } },
+            { "get": { "country": "Japan" }, "when": "the form sends Japan" }
+          ],
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "$country = ____[\"country\"];",
+            "$sql = \"SELECT * FROM volcanoes WHERE ____ = '____'\";",
+            "$result = $conn->query($sql);",
+            "",
+            "while ($row = $result->fetch_assoc()) {",
+            "  echo $row[\"Name\"] . \"<br>\";",
+            "}",
+            "$conn->close();"
+          ],
+          "blanks": [
+            { "answers": ["$_GET"], "hint": "The form uses method=\"get\". The variable starts with $_ and is in capital letters." },
+            { "answers": ["Country"], "hint": "Which column of the table should be compared with what the user typed?" },
+            { "answers": ["$country"], "hint": "Don't type a country here. Use the variable that holds what the user typed, with its $." }
+          ],
+          "steps": [
+            "The form uses get, so its data is in $_GET.",
+            "The SQL compares the Country column with what the user typed.",
+            "Inside double quotes PHP swaps $country for its value. The single quotes are for the SQL, because the value is text."
+          ]
+        },
+        {
+          "skill": "Put the results in an HTML table",
+          "task": "Display each volcano's name and height as a row of an HTML table.",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "code": [
+            "$result = $conn->query(\"SELECT * FROM volcanoes\");",
+            "",
+            "echo \"<table>\";",
+            "while ($row = $result->fetch_assoc()) {",
+            "  echo \"<____>\";",
+            "  echo \"<td>\" . $row[\"Name\"] . \"</td>\";",
+            "  echo \"<td>\" . ____ . \"</td>\";",
+            "  echo \"</tr>\";",
+            "}",
+            "echo \"____\";",
+            "$conn->close();"
+          ],
+          "blanks": [
+            { "answers": ["tr"], "hint": "Each time round the loop makes one row of the table. Which tag starts a table row? Look for the tag that closes it." },
+            { "answers": ["$row[\"Height\"]", "$row['Height']"], "hint": "This cell shows the height. Copy how the line above gets the name from $row." },
+            { "answers": ["</table>"], "hint": "The table was opened before the loop. After the loop it needs its closing tag." }
+          ],
+          "steps": [
+            "The table is opened once before the loop and closed once after it.",
+            "The loop makes one <tr> for each row in the result.",
+            "Each <td> holds one column: $row[\"Name\"], then $row[\"Height\"]."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "title": "Write it yourself",
+      "about": "An empty box. Any code that works is right, so it doesn't have to match the worked solution.",
+      "questions": [
+        {
+          "skill": "Run a query and count the rows",
+          "task": "$conn is already connected. Select every volcano, then display how many there are, like this: 8 records in the database.",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "needs": [{ "use": "query", "say": "the query is never run." }],
+          "solution": [
+            "$sql = \"SELECT * FROM volcanoes;\";",
+            "$result = $conn->query($sql);",
+            "echo $result->num_rows . \" records in the database.\";"
+          ],
+          "hints": [
+            "It takes three lines: store the SQL in a variable, send it to the database, then display the number of rows.",
+            "Use $conn->query( ) to get $result, then join $result->num_rows to the text with a dot."
+          ],
+          "steps": [
+            "Store the SQL query in a variable.",
+            "Send it to the database with $conn->query( ) and keep the result.",
+            "Display $result->num_rows, joined to the text with a dot."
+          ]
+        },
+        {
+          "skill": "Loop through the results",
+          "task": "$conn is already connected. Display the name and country of every volcano, one on each line, like this: Vesuvius - Italy",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "needs": [{ "use": "loop", "say": "use a loop to go through the rows." }],
+          "solution": [
+            "$sql = \"SELECT * FROM volcanoes\";",
+            "$result = $conn->query($sql);",
+            "while ($row = $result->fetch_assoc()) {",
+            "  echo $row[\"Name\"] . \" - \" . $row[\"Country\"] . \"<br>\";",
+            "}"
+          ],
+          "hints": [
+            "Run the query first. Then use a while loop that fetches one row each time, with the echo inside it.",
+            "The loop starts while ($row = $result->fetch_assoc()) {. Inside, join $row[\"Name\"], \" - \", $row[\"Country\"] and \"<br>\" with dots."
+          ],
+          "steps": [
+            "Run the query and keep the result.",
+            "Fetch one row at a time in the condition of a while loop.",
+            "Inside the loop, join the two columns together, with <br> at the end to start a new line."
+          ]
+        },
+        {
+          "skill": "Choose and sort the rows",
+          "task": "$conn is already connected. Display the volcanoes that are over 3000 metres, tallest first, one on each line, like this: Kilimanjaro: 5895 m",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "needs": [{ "use": "loop", "say": "use a loop to go through the rows." }],
+          "solution": [
+            "$sql = \"SELECT * FROM volcanoes WHERE Height > 3000 ORDER BY Height DESC\";",
+            "$result = $conn->query($sql);",
+            "while ($row = $result->fetch_assoc()) {",
+            "  echo $row[\"Name\"] . \": \" . $row[\"Height\"] . \" m<br>\";",
+            "}"
+          ],
+          "hints": [
+            "Let the SQL do the hard part. It needs WHERE to choose the rows and ORDER BY to sort them. The loop is like the last question.",
+            "The SQL ends with WHERE Height > 3000 ORDER BY Height DESC. Inside the loop, the text to add is \": \" and \" m<br>\"."
+          ],
+          "steps": [
+            "WHERE Height > 3000 only keeps the tall volcanoes.",
+            "ORDER BY Height DESC sorts them with the tallest first.",
+            "The loop displays each row that is left."
+          ]
+        },
+        {
+          "skill": "Use data from a form",
+          "task": "$conn is already connected. A form with method=\"post\" has a text box called country. Display the name of each volcano in that country, one on each line. If there are none, display: No volcanoes found",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "tests": [
+            { "post": { "country": "Italy" } },
+            { "post": { "country": "Japan" }, "when": "the form sends Japan" },
+            { "post": { "country": "Scotland" }, "when": "the form sends Scotland, which isn't in the table" }
+          ],
+          "solution": [
+            "$country = $_POST[\"country\"];",
+            "$sql = \"SELECT * FROM volcanoes WHERE Country = '$country'\";",
+            "$result = $conn->query($sql);",
+            "if ($result->num_rows > 0) {",
+            "  while ($row = $result->fetch_assoc()) {",
+            "    echo $row[\"Name\"] . \"<br>\";",
+            "  }",
+            "} else {",
+            "  echo \"No volcanoes found\";",
+            "}"
+          ],
+          "hints": [
+            "Get the country from $_POST first and use that variable in the WHERE part of the SQL. Then use an if to deal with a result that has no rows.",
+            "In the SQL, the variable needs single quotes around it: WHERE Country = '$country'. Then use if ($result->num_rows > 0) with the loop inside it, and the message in the else."
+          ],
+          "steps": [
+            "Get the value from $_POST, using the name of the text box.",
+            "Put it in the SQL, in single quotes because it is text.",
+            "Check num_rows. If there are rows, loop through them. If not, display the message."
+          ]
+        },
+        {
+          "skill": "Put the results in an HTML table",
+          "task": "$conn is already connected. Display every volcano in an HTML table with two columns. The first row has the headings Name and Country, in th tags.",
+          "before": ["$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");"],
+          "needs": [{ "use": "loop", "say": "use a loop to go through the rows." }],
+          "solution": [
+            "$result = $conn->query(\"SELECT * FROM volcanoes\");",
+            "echo \"<table>\";",
+            "echo \"<tr><th>Name</th><th>Country</th></tr>\";",
+            "while ($row = $result->fetch_assoc()) {",
+            "  echo \"<tr>\";",
+            "  echo \"<td>\" . $row[\"Name\"] . \"</td>\";",
+            "  echo \"<td>\" . $row[\"Country\"] . \"</td>\";",
+            "  echo \"</tr>\";",
+            "}",
+            "echo \"</table>\";"
+          ],
+          "hints": [
+            "Think about what happens once and what repeats. The table tags and the headings go outside the loop. Each volcano's row goes inside it.",
+            "Before the loop: <table>, then <tr><th>Name</th><th>Country</th></tr>. Inside: <tr>, a <td> for each column, </tr>. After: </table>."
+          ],
+          "steps": [
+            "Open the table and display the headings once, before the loop.",
+            "Inside the loop, make one <tr> with a <td> for each column.",
+            "Close the table once, after the loop."
+          ]
+        },
+        {
+          "skill": "Put it all together",
+          "task": "Write the whole page. Connect to the volcanoes database on localhost with the username root and no password. If the connection fails, stop and display Connection failed: followed by the error. Otherwise display the name of every volcano, one on each line, then close the connection.",
+          "tests": [{}, { "connectionFails": true, "when": "the connection fails" }],
+          "needs": [
+            { "use": "loop", "say": "use a loop to go through the rows." },
+            { "use": "close", "say": "close the connection at the end." }
+          ],
+          "solution": [
+            "$conn = new mysqli(\"localhost\", \"root\", \"\", \"volcanoes\");",
+            "if ($conn->connect_error) {",
+            "  die(\"Connection failed: \" . $conn->connect_error);",
+            "}",
+            "$sql = \"SELECT * FROM volcanoes\";",
+            "$result = $conn->query($sql);",
+            "while ($row = $result->fetch_assoc()) {",
+            "  echo $row[\"Name\"] . \"<br>\";",
+            "}",
+            "$conn->close();"
+          ],
+          "hints": [
+            "Do it in five steps: connect, check for an error, run the query, loop through the rows, close.",
+            "Connect with new mysqli( ), in the order server, username, password, database. An empty password is \"\". Then use if ($conn->connect_error) with die( ) inside it."
+          ],
+          "steps": [
+            "Connect, with the four values in the right order.",
+            "If connect_error has something in it, die( ) displays it and stops.",
+            "Run the query and loop through the rows, displaying each name.",
+            "Close the connection at the end."
+          ]
+        }
+      ]
+    }
+  ]
+}

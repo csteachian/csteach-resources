@@ -11,6 +11,7 @@ This is a static HTML/CSS/JavaScript version of the site that used to run at
 | `p2pc/` | Pseudocode → Python converter | N5, Higher, AH | `p2pc/questions.json` |
 | `twos/` | Two's complement | Higher | none: questions are generated |
 | `floatingpoint/` | Floating point | Higher | none: questions are generated |
+| `php/` | PHP and databases | AH | `php/questions.json` |
 
 The menu (`index.html`) also links to resources that are already on GitHub Pages
 (SQL Simulator, Human Binary Calculator, Encryption Challenges, Signal Room, Program Design).
@@ -24,7 +25,7 @@ assets/js/common.js        shared helpers (loading JSON, shuffling, ...)
 assets/js/bit-practice.js  marking, hints and worked solutions for twos/ and floatingpoint/
 assets/js/menu.js          builds the menu from data/resources.json
 assets/images/             background and logo
-p2pc/  twos/  floatingpoint/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/)
+p2pc/  twos/  floatingpoint/  php/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/ and php/)
 ```
 
 ## Running it
@@ -124,6 +125,40 @@ Questions come from `questions.json`. Keep the file valid JSON (check with
 
 Score, attempts and skipped counts are saved in the browser (localStorage) and
 reset with *Start Over*.
+
+### PHP and databases (`php/questions.json`)
+
+Students use PHP and mysqli on a table of volcanoes, in three stages: choose the code, fill in the blanks,
+then write it in an empty box. Finishing a stage opens the next one (teachers can open any stage). The first
+two wrong answers show hints. The third shows a worked solution, which students then enter themselves.
+Progress is saved in the browser, and each finished stage saves a score.
+
+There is no server or database. `php/engine.js` is a small simulator that runs the PHP in the browser on the
+table at the top of `questions.json`. It knows the PHP the course needs, in both styles (`$conn->query()` and
+`mysqli_query()`), and `SELECT` queries with `WHERE`, `ORDER BY`, `LIMIT` and functions such as `COUNT(*)`.
+It doesn't do `GROUP BY`, joins, sessions, prepared statements, or queries that change the table. As in the
+lesson slides, a failed connection sets `connect_error`; PHP 8.1 and later stop with an error there instead
+unless `mysqli_report(MYSQLI_REPORT_OFF)` is set.
+
+Code is marked by running it and comparing the page it makes, so any code that works is right. It is also run
+on `otherRows`, a second set of rows students don't see, so typing in the answer doesn't count.
+
+| In a question | What it does |
+| --- | --- |
+| `skill`, `task` | The heading and the instructions |
+| `before` | Code that has already run, such as the connection |
+| `code` | Stages 1 and 2: the code, with `____` for each gap |
+| `options` | Stage 1: four choices, **the right one first** (the page shuffles them) |
+| `predict` | Stage 1: `true` if the choices are what the code displays, not code |
+| `blanks` | Stage 2: for each `____` in order, its `answers` (the first is used in the worked solution) and a `hint` |
+| `solution` | Stage 3: the worked solution, one string per line |
+| `hints` | Stages 1 and 3: a hint for the first wrong answer and one for the second |
+| `steps` | The explanation in the worked solution |
+| `tests` | What the code is run with, if anything: `get` or `post` form data, or `connectionFails`. `when` describes it to the student |
+| `needs` | Things the code must do that don't show on the page: `loop`, `query`, `close` |
+
+After changing the questions or the simulator, run `node php/test.js`. It checks that every question can be
+answered, that the wrong choices are wrong, and that an empty box or a typed-in answer isn't accepted.
 
 ## Display options (accessibility)
 

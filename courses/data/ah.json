@@ -264,6 +264,11 @@
               "type": "slides",
               "title": "AH Web Development - Accessing results of a DB query",
               "slides": "1Oh7BF12qvGyQVJGGnzvzkh4gAmp0Qqk_RxwfsfA8_p0"
+            },
+            {
+              "type": "practice",
+              "title": "PHP and databases practice",
+              "url": "php/"
             }
           ]
         },
