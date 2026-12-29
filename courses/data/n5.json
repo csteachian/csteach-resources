@@ -354,6 +354,11 @@
               "slides": "1lK-6lXeJpvpPKyQ83SSDKCzZQUKlhejGfn1lCJ84t4U"
             },
             {
+              "type": "practice",
+              "title": "HTML and CSS practice",
+              "url": "htmlcss/?level=n5"
+            },
+            {
               "type": "slides",
               "title": "Lesson 212 - JavaScript",
               "focus": "JavaScript",
@@ -985,6 +990,11 @@
               "type": "practice",
               "title": "Pseudocode to Python converter",
               "url": "p2pc/?level=n5"
+            },
+            {
+              "type": "practice",
+              "title": "HTML and CSS practice",
+              "url": "htmlcss/?level=n5"
             }
           ]
         },

@@ -644,13 +644,13 @@ The demo shows one of each.
 ## Practice scores
 
 When a student does one of the practice pages (Two's complement, Floating point,
-Pseudocode → Python, SQL and databases or PHP and databases), each attempt is saved as a row in the **Scores** tab:
+Pseudocode → Python, HTML and CSS, SQL and databases or PHP and databases), each attempt is saved as a row in the **Scores** tab:
 
 | resource | What counts as one attempt | score / max |
 | --- | --- | --- |
 | `twos` | A full round of questions, when the final score shows | Rows right first time / rows asked (3 per question) |
 | `floatingpoint` | A full round of questions, when the final score shows | Sections right first time / sections asked (3 per question) |
-| `p2pc`, `sql`, `php` | A finished stage | Questions right first time / questions in the stage; `detail` says which stage, and the level for `p2pc` |
+| `p2pc`, `htmlcss`, `sql`, `php` | A finished stage | Questions right first time / questions in the stage; `detail` says which stage, and the level for `p2pc` and `htmlcss` |
 
 Before the new version, `p2pc` saved a row for each press of *Check Solution*, scored by lines right. Those rows are kept.
 

@@ -1,4 +1,4 @@
-// The parts shared by the practice pages where students write code: php/, sql/ and p2pc/.
+// The parts shared by the practice pages where students write code: php/, sql/, p2pc/ and htmlcss/.
 //
 // There are three stages: choose the code, fill in the blanks, then write it. Finishing a stage
 // opens the next one. Each question must be right before the next. The first and second wrong

@@ -1,0 +1,46 @@
+/* HTML and CSS page. Builds on ../assets/css/theme.css, ../php/php.css and ../p2pc/p2pc.css, which have
+   the levels, stages, code listings, choices, code box and "look at each part" panel. */
+
+@media (max-width: 1080px) {
+  /* One column: the code you are given comes before the question, and the pages after it. */
+  #givenPanel { order: 1; }
+  #views { order: 3; }
+}
+
+.given-code { font-size: 0.8rem; max-height: 21rem; overflow: auto; }
+
+/* ── Choosing how to show the page: wide, narrow, printed, pointed at ── */
+.views { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+.views button {
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--purple-border);
+  border-radius: 8px;
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+.views button:hover { border-color: var(--purple-light); }
+.views button[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: var(--on-accent); }
+
+/* ── A small browser window ── */
+.browser { border: 1px solid #888; border-radius: 8px; overflow: hidden; background: #fff; }
+.browser-tab {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #222;
+  background: #e4e6eb;
+  border-bottom: 1px solid #aaa;
+  padding: 0.3rem 0.7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.browser-view { position: relative; overflow: hidden; }
+.browser-view iframe { display: block; border: 0; max-width: none; background: #fff; transform-origin: 0 0; }
+.browser-note { font-size: 0.8rem; line-height: 1.45; color: #222; background: #fff6d6; border-top: 1px solid #aaa; padding: 0.4rem 0.7rem; overflow-wrap: anywhere; }
+
+.code-line.part { background: rgba(var(--warn-rgb), 0.16); border-left-color: var(--amber); }
+.tok-tag { color: var(--pink-soft); }
+.tok-prop { color: var(--info-soft); }

@@ -9,6 +9,7 @@ This is a static HTML/CSS/JavaScript version of the site that used to run at
 | Folder | Resource | Level | Questions file |
 | --- | --- | --- | --- |
 | `p2pc/` | Pseudocode → Python | N5, Higher, AH | `p2pc/questions.json` |
+| `htmlcss/` | HTML and CSS | N5, Higher, AH | `htmlcss/questions.json` |
 | `twos/` | Two's complement | Higher | none: questions are generated |
 | `floatingpoint/` | Floating point | Higher | none: questions are generated |
 | `sql/` | SQL and databases | AH | `sql/questions.json` |
@@ -24,10 +25,10 @@ assets/css/theme.css       shared colours and components
 assets/css/menu.css        menu styles
 assets/js/common.js        shared helpers (loading JSON, shuffling, ...)
 assets/js/bit-practice.js  marking, hints and worked solutions for twos/ and floatingpoint/
-assets/js/code-practice.js stages, hints, worked solutions and progress for p2pc/, sql/ and php/
+assets/js/code-practice.js stages, hints, worked solutions and progress for p2pc/, htmlcss/, sql/ and php/
 assets/js/menu.js          builds the menu from data/resources.json
 assets/images/             background and logo
-p2pc/  twos/  floatingpoint/  sql/  php/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/, sql/ and php/)
+p2pc/  htmlcss/  twos/  floatingpoint/  sql/  php/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/, htmlcss/, sql/ and php/)
 ```
 
 ## Running it
@@ -109,6 +110,37 @@ The questions have the same parts as the PHP ones (`skill`, `task`, `code`, `opt
 | `needs` | Things the code must do that don't show on the screen: `loop`, `def`, `call`, `class`, `object` |
 
 After changing the questions or the simulator, run `node p2pc/test.js`.
+
+### HTML and CSS (`htmlcss/questions.json`)
+
+Students write HTML and CSS at National 5, Higher or Advanced Higher, following the course specifications. The levels,
+stages, hints, worked solutions and scores work as they do in Pseudocode → Python above, from the same code
+(`assets/js/code-practice.js`), and a link can choose the level in the same way: `htmlcss/?level=higher`.
+
+The student's page is shown beside the page to aim for. Links and forms go nowhere, but say what a browser would do, so
+students can compare `get` with `post`. **Look at each part** goes through the tags and rules, and outlines what each one
+makes or chooses. The browser draws the pages, in a frame that runs no scripts and loads nothing from other sites.
+
+An answer is right if it gives the same elements as the model answer, with the same text, attributes and styles
+(`htmlcss/engine.js`). How it is laid out, the order of the CSS, and extra ids, classes, labels, `<br>` or `<div>` tags don't
+matter. Code with a mistake that browsers let through, such as a tag that is never closed or a missing semicolon, is wrong, and
+the page says which line to look at.
+
+The questions have the same parts as the PHP ones (`skill`, `task`, `code`, `options`, `predict`, `blanks`, `solution`,
+`hints`, `steps`), and these:
+
+| Key | What it does |
+| --- | --- |
+| `lang` | `"css"` if the student writes a stylesheet. Otherwise they write HTML, which can have CSS in a `<style>` tag |
+| `page` | For CSS: what is in the body of the page it styles |
+| `otherPage` | For CSS: a page students don't see. The CSS is tried on it too, to catch a selector that chooses too much |
+| `css` | For HTML: a finished `styles.css` that the page can link to |
+| `pictures` | The images the page can use: a file name, then an emoji and a background colour to draw it with |
+| `tests` | Ways to show the page, each with a button: `name` is on the button, `when` describes it, and `width` (in pixels), `print` or `hover` (a selector to point at) sets it |
+| `any` | Attributes that can have any value, such as `alt` |
+| `needs` | Things that don't show on the page: `grouping`, `descendant`, `internal`, `media` |
+
+After changing the questions or the marking, open `htmlcss/test.html` through a web server. It checks every question.
 
 ### SQL and databases (`sql/questions.json`)
 

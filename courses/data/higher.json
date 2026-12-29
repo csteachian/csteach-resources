@@ -555,6 +555,11 @@
               "type": "slides",
               "title": "WDD 1603 - HTML Forms 2: SELECT + Validation",
               "slides": "1tXB0t64ySdGd0YCXKQCVV50l4TRapLF_XMYKhsAQubo"
+            },
+            {
+              "type": "practice",
+              "title": "HTML and CSS practice",
+              "url": "htmlcss/?level=higher"
             }
           ]
         },
@@ -649,6 +654,11 @@
               "type": "practice",
               "title": "Pseudocode to Python converter",
               "url": "p2pc/?level=higher"
+            },
+            {
+              "type": "practice",
+              "title": "HTML and CSS practice",
+              "url": "htmlcss/?level=higher"
             },
             {
               "type": "practice",
