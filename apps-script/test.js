@@ -78,6 +78,43 @@ assert.strictEqual(canComplete('amy@school.org', 'higher', 'cs', 2, data).ok, tr
 assert.strictEqual(run({ action: 'complete', unit: 'cs', step: 2 }).add.Progress.length, 1);
 assert.strictEqual(courseView('amy@school.org', 'higher', data)[0].steps[2].state, 'open');
 
+// Check questions: a hint after the first miss, and the answer explained after the third
+{
+  const rules = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+  const L = (course, title) => ({ course, unit: 'u', step: 1, type: 'slides', title, link: 'https://a' });
+  const Q = (course, answer, more) => Object.assign({ course, unit: 'u', step: 1, question: 'Q', answer, hint: 'HINT', explanation: 'WHY' }, more);
+  const d = {
+    access: [{ email: 'a@s', course: 'c', units: 'all', groups: 'x' }], lessons: [L('c', 'One'), L('d', 'Two')], progress: [], activity: [],
+    checks: [Q('c', 'other', { students: 'y' }), Q('c', 'right | also right', { students: 'x' }), Q('d', '7'), { course: 'd', unit: 'u', step: 1, question: 'Bare', answer: 5 }],
+    links: [{ course: 'c', unit: 'u', step: 1, level: 'easier', to_course: 'd', to_unit: 'u', to_step: 1, title: 'Two' }]
+  };
+  const say = request => {
+    const res = handleRequest('a@s', 'c', Object.assign({ unit: 'u', step: 1, question: 'Q' }, request), d);
+    assert.ok(res.ok, res.error);
+    d.activity.push(...res.add.Activity);
+    const step = courseView('a@s', 'c', d)[0].steps[0];
+    return request.link ? step.links[0].checks.find(c => c.question === (request.question || 'Q')) : step.checks[0];
+  };
+  assert.deepStrictEqual(courseView('a@s', 'c', d)[0].steps[0].checks, [{ question: 'Q', answered: false, misses: 0 }], 'no help before a miss');
+  const own = { action: 'answer' }, linked = { action: 'link-answer', link: 'd/u/1' };
+  assert.deepStrictEqual(say({ ...own, answer: 'no' }), { question: 'Q', answered: false, misses: 1, hint: 'HINT' });
+  assert.deepStrictEqual(say({ ...own, answer: 'no' }), { question: 'Q', answered: false, misses: 2, hint: 'HINT' });
+  assert.strictEqual(say({ ...linked, answer: 'no' }).misses, 1, 'a linked question is counted separately');
+  assert.deepStrictEqual(say({ ...own, answer: 'other' }), { question: 'Q', answered: false, misses: 3, hint: 'HINT', answer: 'right', explanation: 'WHY' }, "marked by this student's own row");
+  assert.strictEqual(courseView('a@s', 'c', d)[0].steps[0].ready, false, 'seeing the answer is not answering');
+  assert.deepStrictEqual([say({ ...own, answer: 'Right' }).answered, courseView('a@s', 'c', d)[0].steps[0].todo.answer], [true, 0], 'typing it in finishes the question');
+  say({ ...linked, answer: 'no' });
+  assert.deepStrictEqual(say({ ...linked, answer: 'no' }), { question: 'Q', answered: false, misses: 3, hint: 'HINT', answer: '7', explanation: 'WHY' });
+  [1, 2].forEach(n => assert.deepStrictEqual(say({ ...linked, question: 'Bare', answer: 'no' }), { question: 'Bare', answered: false, misses: n }, 'no hint written'));
+  assert.deepStrictEqual(say({ ...linked, question: 'Bare', answer: 'no' }), { question: 'Bare', answered: false, misses: 3, answer: '5' }, 'no explanation written');
+  // The course builder saves both, and an older builder page doesn't wipe them.
+  const saved = rules.cleanCourse('d', [L('d', 'Two')], [Q('d', '7')]).checks[0];
+  assert.deepStrictEqual([saved.hint, saved.explanation], ['HINT', 'WHY']);
+  const old = { unit: 'u', step: 2, question: 'Q', answer: '7' };
+  assert.strictEqual(rules.keepHints([old], [Q('d', '7')])[0].hint, 'HINT', 'also after the step has moved');
+  assert.strictEqual(rules.keepHints([{ ...old, hint: '', explanation: '' }], [Q('d', '7')])[0].hint, '', 'cleared on purpose');
+}
+
 // Practice scores: every attempt is kept, for open steps and real items only.
 r = run({ action: 'score', unit: 'cs', step: 2, item: "Two's complement", resource: 'twos', score: 7, max: 9, detail: '7 of 9' });
 assert.strictEqual(r.ok, true);
@@ -412,7 +449,7 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
     d.activity.push(...r.add.Activity.map(a => Object.assign({ time: '2026-12-03T09:00:00Z' }, a)));
     return r;
   };
-  assert.deepStrictEqual(steps('amy@s.org')[0].links[0].checks, [{ question: '1010 in denary?', answered: false }], 'no answers sent, and not questions for other students');
+  assert.deepStrictEqual(steps('amy@s.org')[0].links[0].checks, [{ question: '1010 in denary?', answered: false, misses: 0 }], 'no answers sent, and not questions for other students');
   assert.strictEqual(act({ action: 'link-event', item: 'NBinary' }).add.Activity[0].detail, 'easier · n5/cs/2 · Binary');
   assert.strictEqual(act({ action: 'link-event', item: 'NBinary' }).add.Activity.length, 0, 'opened is logged once');
   assert.strictEqual(act({ action: 'link-event', item: 'BGE binary', link: 'bge/web' }).ok, true);

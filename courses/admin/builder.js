@@ -29,6 +29,7 @@
   let state = null;
   let courseIds = [];
   let spareQuizzes = []; // questions whose quiz item isn't in Lessons (renamed in the sheet): kept when saving
+  let canHint = false; // whether it saves hints and explanations with check questions
   let canQuiz = false; // whether the course sheet's script knows about quizzes and backup links
   let sheetNames = {}; // the Courses tab: { id: { title, emoji } }
   let library = [];    // every step in every course, for linking to: { course, unit, step, title, focus }
@@ -109,7 +110,8 @@
     if (!sheet) {
       const higher = await loadJSON('../data/higher.json');
       sheet = { lessons: lessonRows(higher, new URL('../../', location.href).href), checks: [
-        { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits?', answer: '255', students: '' }] };
+        { course: 'higher', unit: 'cs', step: 1, question: 'What is the largest whole number you can store in 8 bits?', answer: '255', students: '',
+          hint: 'With 8 bits there are 256 different patterns, and the first one stands for 0.', explanation: '8 bits make 256 patterns. They count from 0, so the largest number is 255.' }] };
     }
     // Example links, and the lessons they point at (also for a demo saved before links were added).
     if (!sheet.links) {
@@ -125,7 +127,7 @@
       const links = sheet.links.filter(r => r.course === course);
       const quizzes = sheet.quizzes.filter(r => r.course === course);
       const named = sheet.names[course] || { title: '', emoji: '' };
-      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks, quizzes, edpuzzle: sheet.edpuzzle !== false,
+      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks, hints: true, quizzes, edpuzzle: sheet.edpuzzle !== false,
         links: builderLinks(links, sheet.lessons), library: linkableSteps(sheet.lessons), stamp: JSON.stringify([lessons, checks, links, quizzes]).length + ':' + lessons.length };
     };
     if (body.action === 'builder-save') {
@@ -175,7 +177,7 @@
     });
     checks.forEach(r => {
       const st = stepOf(unitOf(norm(r.unit)), Number(r.step) || 1);
-      st.checks.push({ question: String(r.question || ''), answer: String(r.answer || ''), students: String(r.students || '') });
+      st.checks.push({ question: String(r.question || ''), answer: String(r.answer || ''), students: String(r.students || ''), hint: String(r.hint || ''), explanation: String(r.explanation || '') });
     });
     (links || []).forEach(r => {
       const u = units.find(x => x.unit === norm(r.unit));
@@ -207,6 +209,7 @@
     sheetNames = result.names || {};
     canLink = Array.isArray(result.links);
     canQuiz = Array.isArray(result.quizzes);
+    canHint = result.hints === true;
     library = result.library || [];
     return { course: result.course, title: result.title || '', emoji: result.emoji || '', stamp: result.stamp, edpuzzle: result.edpuzzle !== false, units: fromRows(result.lessons, result.checks, result.links, result.quizzes) };
   }
@@ -602,9 +605,12 @@
             input(c.answer, 'Answer (| between accepted answers)', v => { c.answer = v; }, 'b-answer'),
             input(c.students, 'Only for (blank = everyone)', v => { c.students = v; }, 'b-students'),
             tools(st.checks, ci, 'question'));
+          if (canHint) row.append(
+            input(c.hint, 'Hint, shown after the first wrong answer', v => { c.hint = v; }, 'b-help'),
+            input(c.explanation, 'Why the answer is right, shown with it after the third', v => { c.explanation = v; }, 'b-help'));
           step.appendChild(row);
         });
-        step.appendChild(addButton('+ Check question', () => st.checks.push({ question: '', answer: '', students: '' })));
+        step.appendChild(addButton('+ Check question', () => st.checks.push({ question: '', answer: '', students: '', hint: '', explanation: '' })));
         step.appendChild(linksEditor(st));
         unit.appendChild(step);
       });
