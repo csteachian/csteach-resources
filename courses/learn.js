@@ -78,7 +78,8 @@
       hint: 'With 8 bits there are 2⁸ = 256 different patterns, and the first one stands for 0.', explanation: '8 bits make 2⁸ = 256 patterns. They count from 0, so the largest number is 256 − 1 = 255.' },
     { course: 'higher', unit: 'cs', step: 2, question: 'Write −5 as an 8-bit two\'s complement number.', answer: '11111011',
       hint: 'Write +5 in 8 bits first, then flip every bit and add 1.', explanation: '+5 is 00000101. Flip every bit to get 11111010, then add 1 to get 11111011.' },
-    { course: 'higher', unit: 'cs', step: 5, question: 'How many bits does standard (not extended) ASCII use for each character?', answer: '7|seven|7 bits' },
+    { course: 'higher', unit: 'cs', step: 5, question: 'How many bits does standard (not extended) ASCII use for each character?', answer: '7|seven|7 bits',
+      hint: 'It gives 128 different characters.', explanation: '7 bits make 2⁷ = 128 patterns, one for each of the 128 characters in standard ASCII.' },
     { course: 'ah', unit: 'dbdd', step: 3, question: 'In a data dictionary, what type of key refers to the primary key of another table?', answer: 'foreign key|foreign|a foreign key',
       hint: 'It is the key that links two tables together.', explanation: 'A foreign key holds the primary key of another table, which is how the two tables are linked.' }
   ];
