@@ -101,7 +101,7 @@ function courseView(email, course, data) {
     if (!isForStudent(row, email, groups)) return;
     const key = norm(row.unit) + '|' + (Number(row.step) || 1);
     if (!checksFor.has(key)) checksFor.set(key, []);
-    checksFor.get(key).push(String(row.question).trim());
+    checksFor.get(key).push(row);
   });
   const linksFor = levelLinksFor(email, course, groups, data);
   const quizzes = quizzesFor(course, data.quizzes);
@@ -111,6 +111,7 @@ function courseView(email, course, data) {
     const log = activityFor(email, course, unit, data.activity || []);
     const rated = confidenceFor(email, course, unit, data.activity || []);
     const tries = quizTries(email, course, unit, data.activity || []);
+    const misses = missesFor(email, course, unit, data.activity || []);
     const reviews = reviewsFor(email, course, unit, data.activity || []);
     let open = true; // the first step not yet done is open; everything after it is locked
     const steps = Array.from(stepMap.values()).sort((a, b) => a.step - b.step).map(s => {
@@ -133,10 +134,10 @@ function courseView(email, course, data) {
         if (item.quiz) status.tries = tries.get(`${s.step}|${item.title.trim()}`) || null;
         return Object.assign({}, item, { need: need }, status);
       });
-      const checks = (checksFor.get(unit + '|' + s.step) || []).map(question => ({
-        question: question,
-        answered: log.has(`${s.step}|${question}|answered`)
-      }));
+      const checks = (checksFor.get(unit + '|' + s.step) || []).map(row => {
+        const question = String(row.question).trim();
+        return Object.assign({ question: question, answered: log.has(`${s.step}|${question}|answered`) }, checkHelp(row, misses.get(`${s.step}|${question}`)));
+      });
       const todo = {
         open: items.filter(i => i.need === 'open' && !i.opened).length,
         watch: items.filter(i => i.need === 'watch' && !i.watched).length,
@@ -153,6 +154,36 @@ function courseView(email, course, data) {
     const complete = steps.length > 0 && steps.every(st => st.state === 'done');
     return { unit: unit, steps: steps, badge: complete ? { earned: badgeDate(email, course, unit, data.progress) } : null };
   });
+}
+
+/* ── Help with check questions (hint and explanation in the Checks tab) ──
+ * A wrong answer shows the hint. The third one shows the right answer and why it is right; the
+ * student then types it in to finish the question. Until then neither leaves the server. Every
+ * wrong answer is a row in Activity, so the help is still there when they come back.
+ */
+const ANSWER_AFTER = 3; // wrong answers before the right one is shown
+
+/** What a student sees with a check question after some wrong answers: { misses, hint?, answer?, explanation? }. */
+function checkHelp(row, misses) {
+  const text = value => String(value == null ? '' : value).trim();
+  const help = { misses: misses || 0 };
+  if (help.misses && text(row.hint)) help.hint = text(row.hint);
+  if (help.misses >= ANSWER_AFTER) {
+    help.answer = text(row.answer).split('|').map(text).find(Boolean) || '';
+    if (text(row.explanation)) help.explanation = text(row.explanation);
+  }
+  return help;
+}
+
+/** Map of "step|question" → how many wrong answers one student has given in a unit. */
+function missesFor(email, course, unit, activity) {
+  const misses = new Map();
+  activity.forEach(row => {
+    if (norm(row.event) !== 'attempt' || norm(row.email) !== norm(email) || norm(row.course) !== norm(course) || norm(row.unit) !== norm(unit)) return;
+    const key = `${Number(row.step)}|${String(row.item).trim()}`;
+    misses.set(key, (misses.get(key) || 0) + 1);
+  });
+  return misses;
 }
 
 /* ── Links to other levels (Links tab) ──
@@ -179,13 +210,14 @@ function parseLinkDetail(detail) {
   return { level: linkLevel(parts[0]), course: at[0] || '', web: at[1] === 'web' && at.length === 2, lesson: at.slice(0, 2).join('/'), name: parts[2] || '', extra: parts.slice(3).join(' · ') };
 }
 
-/** Set of "unit|step|lesson|item|event" for what this student has done in links from one course. */
+/** Map of "unit|step|lesson|item|event" → how many times, for what this student has done in links from one course. */
 function linkActivity(email, course, activity) {
-  const seen = new Set();
+  const seen = new Map();
   activity.forEach(row => {
     const event = norm(row.event);
     if (!LINK_EVENTS.includes(event) || norm(row.email) !== norm(email) || norm(row.course) !== norm(course)) return;
-    seen.add([norm(row.unit), Number(row.step), parseLinkDetail(row.detail).lesson, String(row.item).trim(), event].join('|'));
+    const key = [norm(row.unit), Number(row.step), parseLinkDetail(row.detail).lesson, String(row.item).trim(), event].join('|');
+    seen.set(key, (seen.get(key) || 0) + 1);
   });
   return seen;
 }
@@ -256,12 +288,16 @@ function levelLinksFor(email, course, groups, data) {
       Object.assign(view, { unit: norm(items[0].unit), step: Number(items[0].step) || 1, name: focus || String(items[0].title).trim(),
         items: items.map(i => withQuiz({ type: norm(i.type) || 'link', title: String(i.title), link: String(i.link || '') }, quizzesFor(view.course, data.quizzes))) });
       view.key = [view.course, view.unit, view.step].join('/');
-      view.checks = linkedChecks(view, data.checks).map(c => ({ question: String(c.question).trim() }));
     }
     const key = norm(row.unit) + '|' + (Number(row.step) || 1);
-    const did = (item, event) => seen.has([key, view.key.split('/').slice(0, 2).join('/'), item.trim(), event].join('|'));
-    view.items.forEach(i => { i.opened = did(i.title, 'link-opened'); });
-    view.checks.forEach(c => { c.answered = did(c.question, 'link-answered'); });
+    const times = (item, event) => seen.get([key, view.key.split('/').slice(0, 2).join('/'), item.trim(), event].join('|')) || 0;
+    view.items.forEach(i => { i.opened = times(i.title, 'link-opened') > 0; });
+    if (!web) {
+      view.checks = linkedChecks(view, data.checks).map(c => {
+        const question = String(c.question).trim();
+        return Object.assign({ question: question, answered: times(question, 'link-answered') > 0 }, checkHelp(c, times(question, 'link-attempt')));
+      });
+    }
     if (!found.has(key)) found.set(key, []);
     found.get(key).push(view);
   });
@@ -841,7 +877,8 @@ function handleRequest(email, course, request, data) {
     const question = String(request.question || '').trim();
     const check = found.step.checks.find(c => c.question === question);
     if (!check) return { ok: false, error: 'That question is not in this step.', add: add };
-    const row = (data.checks || []).find(r => norm(r.course) === norm(course) && norm(r.unit) === unit && (Number(r.step) || 1) === step && String(r.question).trim() === question);
+    const row = (data.checks || []).find(r => norm(r.course) === norm(course) && norm(r.unit) === unit && (Number(r.step) || 1) === step && String(r.question).trim() === question &&
+      isForStudent(r, email, studentGroups(email, course, data.access)));
     const accepted = String(row.answer).split('|').map(normAnswer).filter(Boolean);
     const correct = accepted.includes(normAnswer(request.answer));
     if (!check.answered) add.Activity.push(activityRow(question, correct ? 'answered' : 'attempt', String(request.answer || '').slice(0, 200)));
@@ -1042,9 +1079,23 @@ function cleanCourse(course, lessons, checks, quizzes) {
     if (!question && !answer) continue; // an empty row left in the builder
     if (!question || !answer) return { ok: false, error: `Check question ${i + 1} in unit ${unit}, step ${step} needs both a question and an answer.` };
     if (!outLessons.some(l => l.unit === unit && l.step === step)) return { ok: false, error: `Check question "${question}" is in a step with no items (unit ${unit}, step ${step}).` };
-    outChecks.push({ course: id, unit: unit, step: step, question: question, answer: answer, students: text(row.students, 2000) });
+    outChecks.push({ course: id, unit: unit, step: step, question: question, answer: answer, students: text(row.students, 2000), hint: text(row.hint, 1000), explanation: text(row.explanation, 2000) });
   }
   return { ok: true, lessons: outLessons, checks: outChecks };
+}
+
+/**
+ * Check questions sent by a builder page from before hints were added have no hint or explanation
+ * at all. They get the ones already in the sheet, so saving from an old page doesn't lose them.
+ */
+function keepHints(checks, before) {
+  if (!Array.isArray(checks)) return checks;
+  return checks.map(row => {
+    if (!row || row.hint !== undefined || row.explanation !== undefined) return row;
+    const asked = before.filter(b => norm(b.unit) === norm(row.unit) && String(b.question).trim() === String(row.question).trim());
+    const old = asked.find(b => Number(b.step) === Number(row.step) && norm(b.students) === norm(row.students)) || asked[0];
+    return old ? Object.assign({}, row, { hint: old.hint, explanation: old.explanation }) : row;
+  });
 }
 
 /* ── Daily streaks ── */
@@ -1222,7 +1273,7 @@ function recallSteps(email, data) {
   (data.checks || []).concat(data.challenges || []).forEach(row => {
     const s = stepOf(row), question = String(row.question == null ? '' : row.question).trim();
     const answers = String(row.answer == null ? '' : row.answer).split('|').map(a => a.trim()).filter(Boolean);
-    if (s && question && answers.length) add(s, { question: question, options: [], answers: answers, feedback: '' });
+    if (s && question && answers.length) add(s, { question: question, options: [], answers: answers, feedback: String(row.explanation == null ? '' : row.explanation).trim() });
   });
   const quizzes = {};
   (data.lessons || []).forEach(row => {
@@ -2192,4 +2243,5 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView, recallView, recallAnswer, weekNumber };
+if (typeof module !== 'undefined') module.exports = { keepHints, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') Object.assign(module.exports, { recallView, recallAnswer, weekNumber });
