@@ -11,8 +11,9 @@
  *             questions for quizzes done on the site; quiz is the title of a quiz item in Lessons
  *   Settings  setting | value | about   edpuzzle: yes or no, whether this school uses Edpuzzle
  *   Progress  email | course | unit | step | completed   one row per finished step
- *   Checks    course | unit | step | question | answer | students
- *             optional exit-ticket questions; "|" separates accepted answers
+ *   Checks    course | unit | step | question | answer | students | hint | explanation
+ *             optional exit-ticket questions; "|" separates accepted answers. hint is shown after the
+ *             first wrong answer, and the right answer with its explanation after the third
  *   Links     course | unit | step | level | to_course | to_unit | to_step | title | link | students
  *             optional links from a step to an easier or harder lesson in another course
  *             (level is "easier" or "harder"). Leave link blank to point at a step in Lessons, or
@@ -57,7 +58,7 @@ const SHEETS = {
   Access:   ['email', 'course', 'units', 'groups'],
   Lessons:  ['course', 'unit', 'step', 'section', 'type', 'title', 'link', 'kind', 'students', 'focus', 'backup_link'],
   Progress: ['email', 'course', 'unit', 'step', 'completed'],
-  Checks:   ['course', 'unit', 'step', 'question', 'answer', 'students'],
+  Checks:   ['course', 'unit', 'step', 'question', 'answer', 'students', 'hint', 'explanation'],
   Links:    ['course', 'unit', 'step', 'level', 'to_course', 'to_unit', 'to_step', 'title', 'link', 'students'],
   Quizzes:  ['course', 'quiz', 'question', 'options', 'answer', 'feedback'],
   Settings: ['setting', 'value', 'about'],
@@ -80,7 +81,7 @@ const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests'];
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
-const TEXT_COLUMNS = { Activity: ['detail'], Scores: ['detail'], Checks: ['question', 'answer'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
+const TEXT_COLUMNS = { Activity: ['detail'], Scores: ['detail'], Checks: ['question', 'answer', 'hint', 'explanation'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
 
 // A streak day starts at 8am UK time, so students can catch their streak before school.
 const DAY_START_HOUR = 8;
@@ -835,6 +836,7 @@ function loadCourse(course) {
   const names = courseNameMap(readCourses());
   const named = names[course] || { title: '', emoji: '' };
   return { courses: ids, names: names, course: course, title: named.title, emoji: named.emoji, lessons: mine.lessons, checks: mine.checks,
+    hints: true, // this script saves a hint and an explanation with each check question
     quizzes: mine.quizzes, edpuzzle: usesEdpuzzle(readOptional('Settings')),
     links: builderLinks(mine.links, lessons), library: linkableSteps(lessons), stamp: stampOf(mine) };
 }
@@ -854,7 +856,8 @@ function stampOf(value) {
 function saveCourse(course, request) {
   // A builder page from before quizzes were added doesn't send any: then the sheet's quizzes are left alone.
   const keep = request.quizzes === undefined;
-  const clean = cleanCourse(course, request.lessons, request.checks, keep ? readOptional('Quizzes').filter(row => norm(row.course) === norm(course)) : request.quizzes);
+  const checks = keepHints(request.checks, readTab('Checks').filter(row => norm(row.course) === norm(course)));
+  const clean = cleanCourse(course, request.lessons, checks, keep ? readOptional('Quizzes').filter(row => norm(row.course) === norm(course)) : request.quizzes);
   if (!clean.ok) return clean;
   const quizzes = keep ? null : cleanQuizzes(course, request.quizzes, clean.lessons);
   if (quizzes && !quizzes.ok) return quizzes;
@@ -872,6 +875,7 @@ function saveCourse(course, request) {
     }
     addMissingColumns('Lessons'); // so a step's focus is kept even if Set up sheets hasn't been run since it was added
     replaceRows('Lessons', norm(course), clean.lessons);
+    addMissingColumns('Checks');
     replaceRows('Checks', norm(course), clean.checks);
     if (linked) saveLinks(norm(course), linked.links);
     if (quizzes) saveQuizzes(norm(course), quizzes.quizzes);
@@ -1145,7 +1149,7 @@ function sharedData() {
  */
 function studentData(email, shared, haveLock) {
   const gen = generation('students');
-  const key = 'stu2:' + gen + ':' + email;
+  const key = 'stu3:' + gen + ':' + email;
   const saved = getBig(key);
   if (saved) return unpackStudent(email, gen, saved);
   // Someone who isn't in Access has no lessons, so there is nothing to read.
@@ -1164,10 +1168,10 @@ function studentData(email, shared, haveLock) {
     });
     readTab('Activity').forEach(row => {
       const who = norm(row.email);
-      if (packs[who] && !WRONG_ANSWERS.includes(norm(row.event))) packs[who].a.push(packActivity(row));
+      if (packs[who]) packs[who].a.push(packActivity(row));
     });
     const entries = {};
-    Object.keys(packs).forEach(who => addBig(entries, 'stu2:' + gen + ':' + who, packs[who]));
+    Object.keys(packs).forEach(who => addBig(entries, 'stu3:' + gen + ':' + who, packs[who]));
     putAll(entries, STUDENT_SECONDS);
     return unpackStudent(email, gen, packs[email]);
   } finally {
@@ -1184,13 +1188,11 @@ function unpackStudent(email, gen, pack) {
   };
 }
 
-const WRONG_ANSWERS = ['attempt', 'link-attempt']; // only the dashboard needs these, so they aren't in the saved copies
-
 /** One Activity row for a student's saved copy. Only ratings, reviews, known steps, quizzes and linked lessons need their detail. */
 function packActivity(row) {
   const packed = [row.course, row.unit, row.step, row.item, row.event];
   if (['confidence', 'review', 'review-request', 'known', 'known-miss'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
-  if (['link-opened', 'link-answered', 'quiz'].includes(norm(row.event))) packed.push(String(row.detail));
+  if (['link-opened', 'link-answered', 'link-attempt', 'quiz'].includes(norm(row.event))) packed.push(String(row.detail));
   return packed;
 }
 
@@ -1198,10 +1200,10 @@ function packActivity(row) {
 function saveStudent(mine) {
   const pack = {
     p: mine.progress.map(r => [r.course, r.unit, r.step, r.completed]),
-    a: mine.activity.filter(r => !WRONG_ANSWERS.includes(norm(r.event))).map(packActivity)
+    a: mine.activity.map(packActivity)
   };
   const entries = {};
-  addBig(entries, 'stu2:' + mine.gen + ':' + mine.email, pack);
+  addBig(entries, 'stu3:' + mine.gen + ':' + mine.email, pack);
   putAll(entries, STUDENT_SECONDS);
 }
 

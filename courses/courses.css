@@ -371,6 +371,11 @@
 .check.answered .btn { color: var(--green); border-color: rgba(var(--ok-rgb),0.4); }
 .check-feedback { font-size: 0.78rem; }
 .check-feedback.bad { color: var(--red); }
+.check-help { margin-top: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 8px; border-left: 3px solid var(--amber); background: var(--surface2); font-size: 0.82rem; line-height: 1.5; }
+.check-help.explained { border-left-color: var(--green); }
+.check-help p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.check-help p + p { margin-top: 0.3rem; }
+.check-help-next { color: var(--muted); }
 
 .finish { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 0.9rem; }
 .finish .finish-btn { margin-top: 0; }
