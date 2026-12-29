@@ -1,0 +1,81 @@
+/* Bitmap Graphics page. Builds on ../assets/css/theme.css */
+
+.wrap { max-width: 1080px; }
+
+.studio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 360px); gap: 1.25rem; align-items: start; }
+@media (max-width: 1080px) { .studio { grid-template-columns: minmax(0, 1fr); } }
+
+.card { padding: 1.25rem; margin-bottom: 1.25rem; }
+.card h2 { font: 600 1rem 'DM Sans', sans-serif; color: var(--heading); margin: 0 0 0.6rem; }
+.card .choices + h2, .options + h2 { margin-top: 1.1rem; }
+
+/* ── Buttons ── */
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1rem; }
+.tools .btn { padding: 0.5rem 0.85rem; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn-secondary { color: var(--text); }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice {
+  font: 500 0.85rem 'DM Sans', sans-serif; line-height: 1.3;
+  padding: 0.5rem 0.75rem; border-radius: 8px; cursor: pointer;
+  background: var(--surface2); color: var(--text); border: 1px solid var(--purple-border);
+}
+.choice:hover { border-color: var(--purple-light); }
+.choice[aria-pressed="true"] { background: var(--purple); color: var(--on-accent); border-color: var(--purple); }
+.choice small { display: block; font-size: 0.75rem; }
+#sizes, #depths { display: grid; }
+#sizes { grid-template-columns: repeat(4, 1fr); }
+#depths { grid-template-columns: repeat(3, 1fr); }
+#sizes .choice { padding-inline: 0.2rem; }
+
+/* ── The image ── */
+#image {
+  display: block; width: 100%; max-width: 560px; aspect-ratio: 1; margin: 0 auto;
+  border: 1px solid var(--muted); cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.keys { max-width: 560px; margin: 0.5rem auto 0; font-size: 0.8rem; color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.options { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin-top: 0.8rem; font-size: 0.88rem; }
+.options label { display: flex; align-items: center; gap: 0.45rem; cursor: pointer; }
+.options label.off { color: var(--muted); cursor: default; }
+input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--purple); }
+
+/* ── Colours ── */
+.palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; }
+.palette.few { grid-template-columns: repeat(auto-fill, 42px); }
+.palette.many { grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 3px; }
+.colour { aspect-ratio: 1; border-radius: 6px; border: 1px solid rgba(128, 128, 128, 0.8); cursor: pointer; padding: 0; }
+.many .colour { border-radius: 3px; }
+.colour[aria-checked="true"] { outline: 3px solid var(--amber); outline-offset: 1px; z-index: 1; }
+.picker { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.8rem; font-size: 0.88rem; }
+.picker[hidden] { display: none; }
+.picker input { width: 56px; height: 36px; padding: 2px; border: 1px solid var(--purple-border); border-radius: 6px; background: var(--surface2); cursor: pointer; }
+.current { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.8rem; font-size: 0.88rem; }
+.swatch { flex: none; width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(128, 128, 128, 0.8); }
+code { font-family: 'DM Mono', monospace; color: var(--heading); }
+
+/* ── File size ── */
+.file-size { font: 600 1.9rem 'Fraunces', serif; color: var(--amber); line-height: 1.1; }
+.was { margin-top: 0.35rem; font-size: 0.9rem; font-weight: 500; color: var(--heading); }
+.formula { margin: 0.5rem 0 0.8rem; font-size: 0.85rem; color: var(--muted); }
+.working { display: grid; gap: 0.55rem; font-size: 0.88rem; }
+.working dt { font-size: 0.78rem; color: var(--muted); }
+.working dd { font-family: 'DM Mono', monospace; color: var(--text); }
+.working strong { color: var(--heading); font-weight: 500; }
+
+/* ── What a change did ── */
+.before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 0.7rem; }
+.before-after canvas { display: block; width: 100%; image-rendering: pixelated; border: 1px solid var(--muted); }
+.before-after figcaption { margin-top: 0.3rem; font-size: 0.78rem; color: var(--muted); }
+.change p { font-size: 0.88rem; line-height: 1.5; }
+.change .change-size { color: var(--heading); font-weight: 500; margin-bottom: 0.35rem; }
+
+/* ── Downloads ── */
+.name { display: block; font-size: 0.85rem; }
+.name input {
+  display: block; width: 100%; margin-top: 0.3rem; padding: 0.55rem 0.7rem; font: 400 0.95rem 'DM Sans', sans-serif;
+  color: var(--text); background: var(--surface2); border: 1px solid var(--purple-border); border-radius: 8px;
+}
+.save { display: flex; flex-wrap: wrap; gap: 8px; margin: 0.8rem 0; }
+.save .btn { padding: 0.6rem 1rem; }
+.note { font-size: 0.78rem; line-height: 1.45; color: var(--muted); }

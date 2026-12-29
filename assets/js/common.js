@@ -283,9 +283,10 @@ if (window.csteachGate) {
 /* ── "Not signed in" banner on the practice pages ──
  * The practice resources page and the practice pages opened from it save each attempt when the
  * student is signed in (reportScore above). When they aren't, a banner says so before they start.
+ * A page with nothing to score has data-no-scores on its <body>, and no banner.
  */
 function showPracticeSignInBanner() {
-  if (document.body.dataset.page !== 'practice' || document.documentElement.classList.contains('embedded')) return;
+  if (document.body.dataset.page !== 'practice' || 'noScores' in document.body.dataset || document.documentElement.classList.contains('embedded')) return;
   let banner = document.getElementById('signInBanner');
   if (currentToken()) { if (banner) banner.remove(); return; }
   if (banner) return;

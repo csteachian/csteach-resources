@@ -10,6 +10,7 @@ This is a static HTML/CSS/JavaScript version of the site that used to run at
 | --- | --- | --- | --- |
 | `p2pc/` | Pseudocode → Python | N5, Higher, AH | `p2pc/questions.json` |
 | `htmlcss/` | HTML and CSS | N5, Higher, AH | `htmlcss/questions.json` |
+| `bitmap/` | Bitmap graphics | BGE, N5, Higher | none: students draw their own image |
 | `twos/` | Two's complement | Higher | none: questions are generated |
 | `floatingpoint/` | Floating point | Higher | none: questions are generated |
 | `sql/` | SQL and databases | N5, Higher, AH | `sql/questions.json` |
@@ -28,7 +29,7 @@ assets/js/bit-practice.js  marking, hints and worked solutions for twos/ and flo
 assets/js/code-practice.js stages, hints, worked solutions and progress for p2pc/, htmlcss/, sql/ and php/
 assets/js/menu.js          builds the menu from data/resources.json
 assets/images/             background and logo
-p2pc/  htmlcss/  twos/  floatingpoint/  sql/  php/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/, htmlcss/, sql/ and php/)
+p2pc/  htmlcss/  bitmap/  twos/  floatingpoint/  sql/  php/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/, htmlcss/, sql/ and php/)
 ```
 
 ## Running it
@@ -69,6 +70,20 @@ Add an entry to `resources` in `data/resources.json`:
 Set `"external": true` for links to other sites, so they open in a new tab.
 
 ## Questions
+
+### Bitmap graphics
+
+A drawing tool, not a set of questions, so it saves no score (`data-no-scores` on its `<body>` turns off the "not signed in"
+banner). Students start with 8 × 8 pixels and 2 colours, and can go up to 64 × 64 and 24 bits. The page shows the working for
+the file size as in the National 5 *Storing Graphics* lesson: resolution × colour depth, ÷ 8, ÷ 1024. White is 0 and black is 1.
+
+- `bitmap/image.js`: `SIZES` and `DEPTHS` are the choices offered, and `NAMED` the first 16 colours. Going down a colour depth
+  changes each pixel to the closest colour left. Going down a resolution averages each block of pixels. Going back up
+  doesn't bring anything back, but **Undo** does.
+- `bitmap/bitmap.js`: the page. The drawing is kept in the browser tab until it is closed. **Download with working** makes a PNG with
+  the student's name, the date, the sums, and the image before and after their last change. The name isn't sent anywhere.
+
+After changing `image.js`, run `node bitmap/test.js`.
 
 ### Two's complement and floating point
 

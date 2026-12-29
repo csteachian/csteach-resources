@@ -101,6 +101,11 @@
               "type": "slides",
               "title": "Lesson 5 - Bitmap and Vector Graphics",
               "slides": "1mnMLoIrbFEtJzi5hnfZDwUoEyMpnIqiqlwp75dXCSM0"
+            },
+            {
+              "type": "practice",
+              "title": "Bitmap graphics tool",
+              "url": "bitmap/"
             }
           ]
         },

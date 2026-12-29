@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" class="has-sidebar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../assets/js/gate.js"></script>
+<title>Bitmap Graphics</title>
+<link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="bitmap.css">
+<link rel="stylesheet" href="../courses/sidebar.css">
+<link rel="stylesheet" href="../assets/css/a11y.css">
+<script src="../assets/js/a11y.js"></script>
+</head>
+<body data-page="practice" data-no-scores>
+
+<div class="bg"></div>
+
+<div class="wrap" id="page">
+  <nav class="nav">
+    <a class="back-link" href="../">← Back to menu</a>
+    <span class="nav-title">Computing Science</span>
+  </nav>
+
+  <h1>Bitmap Graphics</h1>
+  <p class="subtitle">Draw an image pixel by pixel, then change its resolution and colour depth to see what happens to the image and its file size.</p>
+
+  <div class="studio">
+    <main class="card">
+      <div class="tools">
+        <div class="choices" role="group" aria-label="Tool">
+          <button class="choice" type="button" data-tool="draw">✏️ Draw</button>
+          <button class="choice" type="button" data-tool="fill">🪣 Fill</button>
+        </div>
+        <button class="btn btn-secondary" type="button" id="btnUndo">↶ Undo</button>
+        <button class="btn btn-secondary" type="button" id="btnRedo">↷ Redo</button>
+        <button class="btn btn-secondary" type="button" id="btnClear">Clear image</button>
+        <button class="btn btn-secondary" type="button" id="btnExample">Example picture</button>
+      </div>
+
+      <canvas id="image" tabindex="0" role="application" aria-describedby="keys"></canvas>
+      <p class="keys" id="keys">Click or drag to draw. On a keyboard, use the arrow keys to move and Space to draw.</p>
+      <p class="sr-only" id="spoken" role="status"></p>
+
+      <div class="options">
+        <label><input type="checkbox" id="showGrid" checked> Show grid</label>
+        <label id="binaryLabel"><input type="checkbox" id="showBinary"> <span id="binaryText">Show the binary for each pixel</span></label>
+      </div>
+
+      <h2 id="paletteHeading">Colour palette</h2>
+      <div class="palette" id="palette" role="radiogroup" aria-labelledby="paletteHeading"></div>
+      <label class="picker" id="pickerRow" hidden><input type="color" id="picker"> Choose any of the 16,777,216 colours</label>
+      <div class="current"><span class="swatch" id="currentSwatch"></span><span id="currentText"></span></div>
+    </main>
+
+    <aside>
+      <section class="card">
+        <h2>Resolution</h2>
+        <div class="choices" id="sizes" role="group" aria-label="Resolution in pixels"></div>
+        <h2>Colour depth</h2>
+        <div class="choices" id="depths" role="group" aria-label="Colour depth in bits"></div>
+      </section>
+
+      <section class="card">
+        <h2>File size</h2>
+        <p class="file-size" id="fileSize" role="status"></p>
+        <p class="was" id="wasSize" hidden></p>
+        <p class="formula">Size in bits = resolution × colour depth</p>
+        <dl class="working" id="working"></dl>
+      </section>
+
+      <section class="card change" id="change" hidden>
+        <h2 id="changeTitle"></h2>
+        <div class="before-after">
+          <figure><canvas id="before"></canvas><figcaption id="beforeText"></figcaption></figure>
+          <figure><canvas id="after"></canvas><figcaption id="afterText"></figcaption></figure>
+        </div>
+        <div role="status">
+          <p class="change-size" id="changeSize"></p>
+          <p id="changeEffect"></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Save your work</h2>
+        <label class="name">Name to put on it <input type="text" id="studentName" maxlength="60" autocomplete="off"></label>
+        <div class="save">
+          <button class="btn btn-primary" type="button" id="btnEvidence">Download with working</button>
+          <button class="btn btn-secondary" type="button" id="btnImage">Image only</button>
+        </div>
+        <p class="note">Both are PNG files. The file on your computer will be a different size from the one worked out here, because PNG files are compressed and the download is enlarged.</p>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../courses/courses.js"></script>
+<script src="../courses/sidebar.js"></script>
+<script src="image.js"></script>
+<script src="bitmap.js"></script>
+</body>
+</html>

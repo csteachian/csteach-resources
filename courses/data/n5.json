@@ -127,6 +127,11 @@
               "title": "Lesson 105 - Storing Graphics",
               "focus": "Storing graphics",
               "slides": "1e7sKyJq_BqG2ogssHV3jdsRnYsXx14l6S2vkzSTvMCs"
+            },
+            {
+              "type": "practice",
+              "title": "Bitmap graphics tool",
+              "url": "bitmap/"
             }
           ]
         },
