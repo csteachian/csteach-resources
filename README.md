@@ -12,7 +12,7 @@ This is a static HTML/CSS/JavaScript version of the site that used to run at
 | `htmlcss/` | HTML and CSS | N5, Higher, AH | `htmlcss/questions.json` |
 | `twos/` | Two's complement | Higher | none: questions are generated |
 | `floatingpoint/` | Floating point | Higher | none: questions are generated |
-| `sql/` | SQL and databases | AH | `sql/questions.json` |
+| `sql/` | SQL and databases | N5, Higher, AH | `sql/questions.json` |
 | `php/` | PHP and databases | AH | `php/questions.json` |
 
 The menu (`index.html`) also links to resources that are already on GitHub Pages
@@ -144,19 +144,29 @@ After changing the questions or the marking, open `htmlcss/test.html` through a 
 
 ### SQL and databases (`sql/questions.json`)
 
-Students use the Advanced Higher SQL (`HAVING`, subqueries, `IN`, `NOT`, `BETWEEN`, `ANY`, `EXISTS`, `CREATE` with
-constraints, and `DROP`) on the Resort, Hotel, Customer and Booking tables from the data dictionary lesson. The three
-stages, hints, worked solutions and scores work as they do in PHP and databases below, from the same code
-(`assets/js/code-practice.js`). **See how it works** goes through a query in order: subquery, `FROM`, `WHERE`,
-`GROUP BY`, `HAVING`, `SELECT`, `ORDER BY`.
+Students use SQL on the tables from the Advanced Higher data dictionary lesson, at the level they choose:
+
+| Level | Tables | SQL |
+| --- | --- | --- |
+| National 5 | Resort, Hotel | `SELECT` with `WHERE`, `AND`, `OR`, `<`, `>`, `=` and `ORDER BY` two fields, `INSERT`, `UPDATE`, `DELETE`, and equi-joins |
+| Higher | Resort, Hotel, Customer, Booking | The same on three or more linked tables, with wildcards, aggregate functions, computed values, aliases and `GROUP BY` |
+| Advanced Higher | Resort, Hotel, Customer, Booking | `HAVING`, subqueries, `IN`, `NOT`, `BETWEEN`, `ANY`, `EXISTS`, `CREATE` with constraints, and `DROP` |
+
+The levels, stages, hints, worked solutions and scores work as they do in Pseudocode → Python above, from the same code
+(`assets/js/code-practice.js`), and a link can choose the level in the same way: `sql/?level=higher`. The page only had
+Advanced Higher at first, so progress saved then is kept there, and a lesson that links to `sql/` with no level still
+opens Advanced Higher (`firstLevel` in `sql/sql.js`).
+
+**See how it works** goes through a query in order: subquery, `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `SELECT`,
+`ORDER BY`. For `UPDATE` and `DELETE` it shows the rows that `WHERE` chooses, then the table afterwards.
 
 There is no server or database. `sql/engine.js` is a small simulator of MySQL 8 that runs in the browser. It also does
-joins, `INSERT` and `DELETE`, but not `UPDATE`, `ALTER`, `UNION`, or a subquery in `FROM`.
+joins, `INSERT`, `UPDATE` and `DELETE`, but not `ALTER`, `UNION`, or a subquery in `FROM`.
 Like MySQL 8, it refuses a column that isn't in `GROUP BY`; XAMPP's MariaDB allows it by default. Table names can be
 in any case, as on Windows. Numbers are shown to at most 4 decimal places.
 
 SQL is marked by running it, so any SQL that works is right. Queries are also run on `otherRows`, which students don't
-see. A new table is compared with the model answer's columns, types and keys, then tried with some rows (`probes`)
+see. After `INSERT`, `UPDATE` or `DELETE`, the rows of every table are compared. A new table is compared with the model answer's columns, types and keys, then tried with some rows (`probes`)
 to see that its constraints let in the right ones.
 
 The questions have the same parts as the PHP ones (`skill`, `task`, `before`, `code`, `options`, `predict`, `blanks`,
@@ -165,6 +175,7 @@ The questions have the same parts as the PHP ones (`skill`, `task`, `before`, `c
 | Key | What it does |
 | --- | --- |
 | `setup`, `rows` | At the top of the file: the SQL that makes the tables, and their rows |
+| `tables` | In a level: the only tables it uses. Leave it out for all of them |
 | `table` | In a question: which table to show first |
 | `dictionary` | The new table to show as a data dictionary, with the wording of any checks. The rest is worked out from the answer |
 | `probes` | Rows to try in a new table: `ok` is whether it should let the row in, and `say` describes it to the student. `keep` leaves it there for the next one |

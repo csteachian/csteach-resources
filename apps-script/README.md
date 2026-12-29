@@ -650,9 +650,10 @@ Pseudocode → Python, HTML and CSS, SQL and databases or PHP and databases), ea
 | --- | --- | --- |
 | `twos` | A full round of questions, when the final score shows | Rows right first time / rows asked (3 per question) |
 | `floatingpoint` | A full round of questions, when the final score shows | Sections right first time / sections asked (3 per question) |
-| `p2pc`, `htmlcss`, `sql`, `php` | A finished stage | Questions right first time / questions in the stage; `detail` says which stage, and the level for `p2pc` and `htmlcss` |
+| `p2pc`, `htmlcss`, `sql`, `php` | A finished stage | Questions right first time / questions in the stage; `detail` says which stage, and the level for `p2pc`, `htmlcss` and `sql` |
 
 Before the new version, `p2pc` saved a row for each press of *Check Solution*, scored by lines right. Those rows are kept.
+Rows for `sql` with no level in `detail` are from when it only had Advanced Higher.
 
 `item`, `unit` and `step` say which lesson item the page was opened from, so the same practice page
 in two units is kept apart. Every attempt gets its own row, so you can see improvement over time;

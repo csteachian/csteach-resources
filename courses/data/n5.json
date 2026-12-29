@@ -712,6 +712,11 @@
               "slides": "19RaFDG2Vk5m7qxzUwPGI_4hi4_Wzt5O8e238DJahoEc"
             },
             {
+              "type": "practice",
+              "title": "SQL and databases practice",
+              "url": "sql/?level=n5"
+            },
+            {
               "type": "sheet",
               "title": "SQA 2018 past paper: Q20(e)",
               "url": "https://www.sqa.org.uk/pastpapers/papers/papers/2018/N5_Computing-Science_QP_2018.pdf",
@@ -995,6 +1000,11 @@
               "type": "practice",
               "title": "HTML and CSS practice",
               "url": "htmlcss/?level=n5"
+            },
+            {
+              "type": "practice",
+              "title": "SQL and databases practice",
+              "url": "sql/?level=n5"
             }
           ]
         },
