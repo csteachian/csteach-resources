@@ -132,19 +132,36 @@ reset with *Start Over*.
 ## Display options (accessibility)
 
 Pages with the menu have a **Display options** button at the bottom of it; other pages have an **Aa Display** button (bottom left). Students can choose a colour theme,
-text size, an easier-to-read font and less movement. Their choice is saved in their browser
-and used on every page, including pages in the lessons pop-up.
+text size, a plain font with wider spacing and less movement. Their choice is saved in their browser
+and used across the site, including pages in the lessons pop-up. The Pseudocode → Python page has its
+own colours and doesn't use them.
 
-| Theme | For |
+| Theme | What it looks like |
 | --- | --- |
-| High contrast (dark) | Low vision: white and yellow on black, solid borders, underlined links |
-| High contrast (light) | Low vision, bright rooms and projectors: black on white |
-| Cream | Dyslexia: soft cream background and dark grey text to cut glare |
-| Soft blue | Visual stress (Meares-Irlen): a blue tint, like a coloured overlay |
-| Calm | Autism, ADHD and sensory needs: muted colours, no background pattern, no animation |
+| High contrast (dark) | White and yellow on black, solid borders, underlined links |
+| High contrast (light) | Black on white, solid borders, underlined links |
+| Cream | Dark grey text on a warm, pale background |
+| Soft blue | Dark text on a pale blue background |
+| Calm | Muted colours, no background pattern, no animation |
 | Colour-blind safe | Blue for right and orange for wrong, instead of green and red |
 
-Every theme's text meets the WCAG AA contrast ratio (4.5:1). The themes live in
+The options are personal preferences. The wording students see (in `assets/js/a11y.js`) describes what an
+option looks like, and only says who it helps where there is evidence:
+
+| Option | Evidence | So the wording |
+| --- | --- | --- |
+| High contrast (dark) | [Some people with low vision](https://www.nngroup.com/articles/dark-mode/), such as those with cataracts, read faster with light text on dark | Says it can help some people with low vision |
+| High contrast (light) | People with normal vision [mostly read better](https://www.nngroup.com/articles/dark-mode/) with dark text on light | Says so |
+| Colour-blind safe | Its blue and orange are from a [palette chosen for red-green colour blindness](https://nature.berkeley.edu/garbelottoat/wp-content/uploads/nmeth.1618.pdf-WT.pdf) | Says who it is for |
+| Less movement | Movement can cause [distraction or nausea](https://w3c.github.io/wcag21/understanding/animation-from-interactions.html) | Says so |
+| Cream | In [one study](https://www.changedyslexia.org/publications/pdfs/2017-ASSETS-Good%20Background%20Colors.pdf), warm backgrounds were read faster by people with and without dyslexia alike. Cream wasn't tested | Makes no dyslexia claim |
+| Soft blue | A [review of 51 studies](https://pubmed.ncbi.nlm.nih.gov/27580753/) couldn't endorse coloured overlays or lenses for reading difficulties | Makes no visual stress claim |
+| Calm | No good evidence found that muted colours help autistic people or people with ADHD | Makes no autism or ADHD claim |
+| Plain font, wider spacing | [Mixed](https://pmc.ncbi.nlm.nih.gov/articles/PMC7188700): in a study of 128 children, neither spacing nor letter shape gave a general gain in reading speed | Doesn't say it is easier to read |
+
+Each theme's main text, headings and grey text meet the WCAG AA contrast ratio (4.5:1). The accent purple
+(`--purple-light`) used for a few small labels doesn't on some panels in Standard, Calm and Colour-blind safe
+(3.7 to 4.2). The themes live in
 `assets/css/a11y.css` and only change the colour variables in `assets/css/theme.css`, so new
 pages follow them as long as they use those variables (for example `var(--text)` or
 `rgba(var(--accent-rgb), 0.3)`) instead of fixed colours. The button is `assets/js/a11y.js`:

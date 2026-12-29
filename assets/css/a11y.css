@@ -1,9 +1,9 @@
-/* Display options: colour themes, text size, easier-to-read font and less movement.
+/* Display options: colour themes, text size, plain font with wider spacing and less movement.
    assets/js/a11y.js sets data-theme, data-text, data-font and data-motion on <html>
    from the student's choice (saved in this browser). Each theme only changes the
    colour variables from theme.css, so every page follows it. */
 
-/* ── High contrast, dark: low vision ── */
+/* ── High contrast, dark: white and yellow on black ── */
 html[data-theme="contrast-dark"] {
   --purple: #ffd400; --purple-light: #ffe14d; --accent-hover: #fff07a; --accent-soft: #ffe14d; --on-accent: #000;
   --purple-pale: rgba(255,212,0,0.18); --purple-border: #ffffff;
@@ -16,7 +16,7 @@ html[data-theme="contrast-dark"] {
   --ok-rgb: 77,255,136; --bad-rgb: 255,112,112; --warn-rgb: 255,212,0; --info-rgb: 124,212,255; --teal-rgb: 77,255,225;
 }
 
-/* ── High contrast, light: low vision, bright classrooms and projectors ── */
+/* ── High contrast, light: black on white ── */
 html[data-theme="contrast-light"] {
   --purple: #1a3fa8; --purple-light: #0b2a80; --accent-hover: #0b2a80; --accent-soft: #0b2a80; --on-accent: #fff;
   --purple-pale: rgba(26,63,168,0.12); --purple-border: #000;
@@ -30,7 +30,7 @@ html[data-theme="contrast-light"] {
   --orange-rgb: 154,61,0; --pink-rgb: 163,0,90;
 }
 
-/* ── Cream: dyslexia; a soft background and dark grey text cut glare ── */
+/* ── Cream: dark grey text on a warm, pale background ── */
 html[data-theme="cream"] {
   --purple: #5b3d99; --purple-light: #4a2f85; --accent-hover: #3d2570; --accent-soft: #4a2f85; --on-accent: #fff;
   --purple-pale: rgba(91,61,153,0.1); --purple-border: rgba(91,61,153,0.35);
@@ -44,7 +44,7 @@ html[data-theme="cream"] {
   --orange-rgb: 143,67,0; --pink-rgb: 156,42,104;
 }
 
-/* ── Soft blue: visual stress (sometimes called Irlen or Meares-Irlen) ── */
+/* ── Soft blue: dark text on a pale blue background ── */
 html[data-theme="blue"] {
   --purple: #2f5597; --purple-light: #24467f; --accent-hover: #1b3866; --accent-soft: #24467f; --on-accent: #fff;
   --purple-pale: rgba(47,85,151,0.1); --purple-border: rgba(47,85,151,0.35);
@@ -58,7 +58,7 @@ html[data-theme="blue"] {
   --orange-rgb: 138,65,0; --pink-rgb: 143,42,102;
 }
 
-/* ── Calm: autism, ADHD and sensory sensitivity; muted colours, no background pattern, no movement ── */
+/* ── Calm: muted colours, no background pattern, no movement ── */
 html[data-theme="calm"] {
   --purple: #4f6a7c; --purple-light: #7d98ab; --accent-hover: #9ab0c0; --accent-soft: #b4c5d1; --on-accent: #fff;
   --purple-pale: rgba(125,152,171,0.14); --purple-border: rgba(125,152,171,0.35);
@@ -96,7 +96,7 @@ html[data-theme^="contrast"] .btn-primary { border: 2px solid var(--text); }
 html[data-text="large"] { font-size: 112.5%; }
 html[data-text="larger"] { font-size: 125%; }
 
-/* ── Easier-to-read font: plain letter shapes, more space between letters, words and lines ── */
+/* ── Plain font, wider spacing: plain letter shapes, more space between letters, words and lines ── */
 html[data-font="readable"] body,
 html[data-font="readable"] body *:not(.a11y-swatch) {
   font-family: Verdana, Tahoma, 'Segoe UI', Arial, sans-serif !important;
@@ -149,6 +149,7 @@ html.embedded .a11y-button, html.embedded .a11y-panel { display: none; }
 .a11y-swatch { flex: none; display: inline-flex; width: 46px; height: 28px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(var(--ink-rgb),0.3); font: 700 0.8rem Arial, sans-serif; }
 .a11y-swatch span { flex: 1; display: flex; align-items: center; justify-content: center; }
 .a11y-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.a11y-panel .a11y-note { font-size: 0.72rem; color: var(--muted); margin-top: 0.4rem; }
 .a11y-choice {
   font: inherit; font-size: 0.8rem; cursor: pointer; color: var(--text);
   padding: 0.4rem 0.8rem; border-radius: 999px; border: 1px solid var(--purple-border); background: var(--surface2);
