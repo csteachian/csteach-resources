@@ -28,7 +28,7 @@
  *             only asked about steps they have finished.
  *   Streaks   email | streak | best | state | challenge | updated | saved_weeks   written by the script. Streaks are
  *             worked out from Progress and Scores; saved_weeks has missed weeks that don't end the streak.
- *   Holidays  start | end | name   school holidays, which freeze streaks. Change these to your school's dates.
+ *   Holidays  start | end | name   school holidays, which freeze streaks
  *   Activity  email | course | unit | step | item | event | detail | time
  *             written by the script: opened, watched (90% of a video), quiz (with the score), answered, attempt (wrong answer),
  *             and link-opened, link-answered, link-attempt, link-score for lessons linked from a step
@@ -85,14 +85,17 @@ const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests'];
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
 const TEXT_COLUMNS = { Activity: ['detail'], Scores: ['detail'], Checks: ['question', 'answer', 'hint', 'explanation'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
 
-// Put in the Holidays tab by Set up sheets when it is empty, as a start. These are South Lanarkshire's dates
-// for 2026-27; other councils differ by a few days, so check them and add the next year's when they are out.
-const EXAMPLE_HOLIDAYS = [
-  ['2026-10-12', '2026-10-16', 'October break'],
-  ['2026-12-23', '2027-01-05', 'Christmas holidays'],
-  ['2027-02-15', '2027-02-17', 'February break'],
-  ['2027-04-05', '2027-04-16', 'Easter holidays'],
-  ['2027-06-26', '2027-08-15', 'Summer holidays']
+// Put in the Holidays tab by Set up sheets when it is empty: the days pupils are off in 2026-27, in-service
+// days included. Add the next year's to the tab when they are out.
+const HOLIDAYS_2026 = [
+  ['2026-08-03', '2026-08-18', 'Summer holidays'],
+  ['2026-09-18', '2026-09-21', 'September weekend'],
+  ['2026-10-12', '2026-10-26', 'October holidays'],
+  ['2026-12-18', '2027-01-04', 'Christmas holidays'],
+  ['2027-02-08', '2027-02-15', 'February break'],
+  ['2027-03-26', '2027-04-11', 'Easter holidays'],
+  ['2027-05-03', '2027-05-04', 'May holiday'],
+  ['2027-06-26', '2027-08-24', 'Summer holidays']
 ];
 
 // Google's sign-in only lasts an hour, so after checking it once the script gives the
@@ -141,7 +144,7 @@ function setupSheets() {
   const settings = book.getSheetByName('Settings');
   if (!readTab('Settings').some(r => norm(r.setting) === 'edpuzzle')) settings.appendRow(['edpuzzle', 'yes', EDPUZZLE_ABOUT]);
   const holidays = book.getSheetByName('Holidays');
-  if (holidays.getLastRow() === 1) EXAMPLE_HOLIDAYS.forEach(row => holidays.appendRow(row));
+  if (holidays.getLastRow() === 1) HOLIDAYS_2026.forEach(row => holidays.appendRow(row));
   // The person setting up the sheet becomes the first administrator.
   const admins = book.getSheetByName('Admins');
   const me = Session.getEffectiveUser().getEmail();
