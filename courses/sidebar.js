@@ -155,7 +155,7 @@
     loadHub(base, named).then(named).catch(() => { /* ids are shown instead */ });
   }
   // Students start on My courses, which saves their list. Teachers often don't open it, so the menu
-  // asks for theirs. It doesn't ask for students, because that request also counts towards their streak.
+  // asks for theirs.
   async function loadTeachersCourses() {
     const saved = user && savedMyCourses(user.email);
     if (!isAdmin || demo || !user || pageName === 'my' || loadingCourses || (saved && Date.now() - saved.at < 60 * 60 * 1000)) return;

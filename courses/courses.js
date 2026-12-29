@@ -243,7 +243,8 @@ function demoSaved(courseId) {
   return {
     progress: Array.isArray(stored.progress) ? stored.progress : [],
     activity: Array.isArray(stored.activity) ? stored.activity : (courseId === 'higher' ? demoReviewSeed() : []),
-    badges: Array.isArray(stored.badges) ? stored.badges : []
+    badges: Array.isArray(stored.badges) ? stored.badges : [],
+    scores: Array.isArray(stored.scores) ? stored.scores : []
   };
 }
 

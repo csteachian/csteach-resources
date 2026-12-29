@@ -107,12 +107,12 @@
       passMarks: DEMO_PASS_MARKS,
       marks: demoStudentMarks()
     };
-    if (body.action === 'streak-answer') return Streak.demo(email, data.progress, body, '');
+    if (body.action === 'streak-answer') return Streak.demo(email, body, '');
     const result = handleRequest(email, courseId, body, data);
     if (!result.ok) throw new Error(result.error);
     data.progress.push(...result.add.Progress);
     const now = new Date().toISOString();
-    result.add.Activity.forEach(row => { row.time = now; });
+    result.add.Activity.concat(result.add.Scores || []).forEach(row => { row.time = now; });
     data.activity.push(...result.add.Activity);
     data.badges.push(...result.add.Badges);
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
@@ -120,7 +120,7 @@
     const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, courseId, data) };
     reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher']));
     keepSession(reply);
-    if (body.action === 'course') reply.streak = await Streak.demo(email, data.progress, body, '');
+    if (body.action === 'course' || result.add.Progress.length || (result.add.Scores || []).length) reply.streak = await Streak.demo(email, body, '');
     return reply;
   }
 
@@ -180,6 +180,7 @@
   });
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
+    Streak.demoReset();
     load();
   });
 
@@ -224,12 +225,12 @@
     }
   }
 
-  // The daily streak comes back with the lessons when the page loads.
+  // The weekly streak comes back with the lessons, and again when finishing something may have changed it.
   const streakBox = document.getElementById('streak');
   function showStreak(streak) {
     Streak.render(streakBox, streak, {
       send: api,
-      demoTools: demo ? async gap => { Streak.demoMiss(gap); showStreak((await api({ action: 'course' })).streak); } : null
+      demoTools: demo ? async change => { Streak.demoChange(change); showStreak((await api({ action: 'course' })).streak); } : null
     });
   }
 
@@ -594,6 +595,7 @@
     try {
       const result = await api(body);
       units = result.units;
+      if ('streak' in result && !Streak.typing(streakBox)) showStreak(result.streak);
       pending.forEach(args => markLocal(...args)); // clicks the sheet hasn't saved yet
       render();
       return result;

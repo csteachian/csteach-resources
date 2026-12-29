@@ -568,7 +568,7 @@
 .nav-right { display: flex; gap: 1.2rem; flex-wrap: wrap; }
 .nav [hidden] { display: none; }
 
-/* ── Daily streak (streak.js) ── */
+/* ── Weekly streak and activity map (streak.js) ── */
 .streak { margin-bottom: 1.2rem; }
 .streak-bar {
   display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;
@@ -576,6 +576,7 @@
   border: 1px solid rgba(var(--orange-rgb),0.45); background: rgba(var(--orange-rgb),0.08);
 }
 .streak-bar.at-risk { border-color: rgba(var(--bad-rgb),0.6); background: rgba(var(--bad-rgb),0.08); }
+.streak-bar.frozen { border-color: rgba(var(--info-rgb),0.6); background: rgba(var(--info-rgb),0.1); }
 .streak-flame { font-size: 1.5rem; }
 .streak-bar.at-risk .streak-flame { filter: grayscale(0.7); }
 .streak-count { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
@@ -612,6 +613,27 @@
 .recall-card .quiz-mark { white-space: pre-line; }
 .recall-line { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .recall-line a { color: var(--info-soft); }
+
+.activity { margin-top: 1.2rem; }
+.activity h2 { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.2rem; margin-bottom: 0.3rem; }
+.activity .subtitle { font-size: 0.85rem; margin-bottom: 0.9rem; }
+.activity-grid { display: grid; grid-template-columns: max-content repeat(var(--weeks), minmax(0, 18px)); gap: 3px; align-items: center; }
+.activity-label { font-size: 0.65rem; line-height: 1; color: var(--muted); white-space: nowrap; padding-right: 4px; }
+.activity-day { aspect-ratio: 1; border-radius: 3px; background: rgba(var(--ink-rgb),0.09); }
+.activity-day.frozen { background: repeating-linear-gradient(135deg, rgba(var(--info-rgb),0.6) 0 2px, rgba(var(--info-rgb),0.15) 2px 5px); }
+.activity-day.level-1 { background: rgba(var(--orange-rgb),0.4); }
+.activity-day.level-2 { background: rgba(var(--orange-rgb),0.6); }
+.activity-day.level-3 { background: rgba(var(--orange-rgb),0.8); }
+.activity-day.level-4 { background: rgb(var(--orange-rgb)); }
+.activity-grid .activity-day:hover { outline: 2px solid var(--heading); }
+.activity-readout { font-size: 0.78rem; color: var(--text); margin-top: 0.7rem; min-height: 1.3em; }
+.activity-key { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.72rem; color: var(--muted); }
+.activity-key .activity-day { width: 13px; }
+.activity-key .activity-day.frozen { margin-left: 0.8rem; }
+.activity-list { margin-top: 0.7rem; font-size: 0.8rem; color: var(--text); }
+.activity-list summary { cursor: pointer; color: var(--muted); }
+.activity-list ul { margin: 0.5rem 0 0 1.2rem; }
+@media (max-width: 600px) { .activity-grid { gap: 2px; } .activity-day { border-radius: 2px; } }
 
 /* ── Confidence rating on each step (learn.js confidenceBox) ── */
 .confidence { margin-top: 0.9rem; padding-top: 0.8rem; border-top: 1px solid var(--purple-border); }

@@ -1,7 +1,7 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, cleanHolidays, frozenWeek, workDays, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { studentReport, reportHighlights } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { usesEdpuzzle, badgeMark, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
@@ -336,10 +336,8 @@ assert.ok(/no items/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'task', 
 }
 
 // Streaks
-assert.strictEqual(streakDay('2026-12-21T07:59:00Z'), '2026-12-20', 'before 8am counts as the day before');
-assert.strictEqual(streakDay('2026-12-21T08:00:00Z'), '2026-12-21');
-assert.strictEqual(streakDay('2026-07-01T06:59:00Z'), '2026-06-30', '8am British Summer Time is 7am UTC');
-assert.strictEqual(streakDay('2026-07-01T07:00:00Z'), '2026-07-01');
+assert.strictEqual(streakDay('2026-07-01T22:59:00Z'), '2026-07-01');
+assert.strictEqual(streakDay('2026-07-01T23:00:00Z'), '2026-07-02', 'midnight British Summer Time is 11pm UTC');
 assert.strictEqual(daysBetween('2026-12-31', '2027-01-02'), 2);
 const sdata = {
   access: [{ email: 'sam@s.org', course: 'higher', units: 'all', groups: '' }],
@@ -350,32 +348,55 @@ const sdata = {
 };
 const spool = challengePool('sam@s.org', sdata);
 assert.deepStrictEqual(spool.map(q => q.question).sort(), ['C1', 'H1', 'H2', 'H3'], 'only finished steps, only questions for Sam');
-let st = streakCheckin(null, '2026-12-01', spool);
-assert.strictEqual(st.event, 'new'); assert.strictEqual(st.row.streak, 1);
-st = streakCheckin(st.row, '2026-12-01', spool); assert.strictEqual(st.event, 'same'); assert.strictEqual(st.changed, false);
-st = streakCheckin(st.row, '2026-12-02', spool); assert.strictEqual(st.event, 'up'); assert.strictEqual(st.row.streak, 2);
-st = streakCheckin(st.row, '2026-12-04', spool, () => 0); assert.strictEqual(st.event, 'revive', 'missed one day');
-assert.strictEqual(st.row.streak, 2, 'streak kept while reviving');
-let view = streakView(st.row, '2026-12-04', spool, st.event);
+// Weeks start on Mondays: 2, 9, 16, 23 and 30 November 2026
+const NOV = ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30'];
+const worked = (...weeks) => Object.fromEntries(weeks.map(w => [w, 1]));
+const check = (work, today, more = {}) => streakCheckin(more.row || null, today, work, more.holidays || [], more.pool || spool, () => 0);
+const streakOf = (...args) => { const r = check(...args); return [r.row.streak, r.row.best, r.event]; };
+assert.deepStrictEqual(workDays([{ completed: '2026-11-03T10:00:00Z' }, { completed: '' }], [{ time: new Date('2026-11-03T12:00:00Z') }, { time: '2026-11-08T23:59:00Z' }]), { '2026-11-03': 2, '2026-11-08': 1 });
+assert.strictEqual(check({}, NOV[0]).changed, false, 'opening a page does nothing');
+assert.deepStrictEqual(streakOf(worked('2026-11-08'), '2026-11-08'), [1, 1, 'same']);
+assert.deepStrictEqual(streakOf(worked('2026-11-08', '2026-11-09'), '2026-11-09'), [2, 2, 'same'], 'Sunday and Monday are two weeks');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1]), '2026-11-22'), [2, 2, 'same'], 'all of this week to do something');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1]), '2026-11-23'), [2, 2, 'revive'], 'missed one week');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1], NOV[3]), '2026-11-29'), [3, 3, 'revive'], 'can still save it after working this week');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1], NOV[3]), '2026-11-30'), [1, 2, 'same'], 'too late once that week has gone');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1]), '2026-11-30'), [0, 2, 'same'], 'missed two weeks');
+// Holidays
+const hols = cleanHolidays([{ start: '18/11/2026', end: '2026-11-27', name: 'Break' }, { start: '2026-12-02', end: '', name: '' }, { start: 'soon', end: '' }, { start: '2026-12-09', end: '2026-12-01' }, { start: '2026-12-09', end: 'later' }, { start: '31/02/2026', end: '' }]);
+assert.deepStrictEqual(hols, [{ start: '2026-11-18', end: '2026-11-27', name: 'Break' }, { start: '2026-12-02', end: '2026-12-02', name: 'School holidays' }]);
+assert.deepStrictEqual(NOV.map(w => frozenWeek(w, hols)), ['', '', 'Break', 'Break', ''], '3 school days off freeze a week; 1 does not');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1]), '2026-12-01', { holidays: hols }), [2, 2, 'same'], 'frozen weeks are skipped');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1], NOV[3]), '2026-12-01', { holidays: hols }), [3, 3, 'same'], 'work in the holidays counts');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[2]), '2026-12-01', { holidays: hols }), [2, 2, 'revive'], 'the week before the holidays can still be saved after them');
+let view = streakView(null, '2026-11-19', worked(NOV[1]), hols, spool);
+assert.deepStrictEqual([view.holiday, view.resumes, view.doneThisWeek, view.activity.frozen], ['Break', '2026-11-30', false, { '2026-11-16': 'Break' }]);
+assert.deepStrictEqual([view.activity.from, view.activity.days], ['2026-08-31', { '2026-11-09': 1 }], 'at least 12 weeks');
+assert.strictEqual(streakView(null, '2026-11-19', worked('2025-01-01'), [], []).activity.from, '2026-05-25', 'at most 26 weeks');
+// Saving a streak
+const two = worked(NOV[0], NOV[1]), day = '2026-11-24';
+let st = check(two, day);
+view = streakView(st.row, day, two, [], spool, st.event);
 assert.strictEqual(view.status, 'revive'); assert.ok(view.challenge.question); assert.ok(!JSON.stringify(view).includes('"answer"'), 'no answers sent');
-assert.strictEqual(streakCheckin(st.row, '2026-12-04', spool).event, 'revive', 'reloading keeps the same challenge');
-let row = st.row;
+const again = check(two, '2026-11-25', { row: st.row }); assert.strictEqual(again.event, 'revive'); assert.strictEqual(again.changed, false, 'the same questions all week');
 const answerFor = r => spool.find(q => q.key === JSON.parse(r.challenge).keys[JSON.parse(r.challenge).at]).answer.split('|')[0];
-let a = streakAnswer(row, '2026-12-04', spool, 'wrong', () => 0); assert.strictEqual(a.correct, false); assert.ok(a.accepted); assert.strictEqual(a.event, 'next'); row = a.row;
-for (let i = 0; i < 3; i++) { a = streakAnswer(row, '2026-12-04', spool, answerFor(row)); assert.ok(a.correct); row = a.row; }
-assert.strictEqual(a.event, 'revived'); assert.strictEqual(row.streak, 3, 'revived: today counts'); assert.strictEqual(row.state, '');
-assert.strictEqual(streakAnswer(row, '2026-12-04', spool, 'x').ok, false, 'no challenge now');
-// three wrong answers lose it
-st = streakCheckin(row, '2026-12-06', spool); row = st.row;
-for (let i = 0; i < 3; i++) { a = streakAnswer(row, '2026-12-06', spool, 'nope'); row = a.row; }
-assert.strictEqual(a.event, 'lost'); assert.strictEqual(a.lost, 3); assert.strictEqual(row.streak, 1);
-// not answering the challenge that day, then coming back: two days missed
-st = streakCheckin(row, '2026-12-08', spool); assert.strictEqual(st.event, 'revive');
-st = streakCheckin(st.row, '2026-12-09', spool); assert.strictEqual(st.event, 'reset'); assert.strictEqual(st.row.streak, 1);
-// missed two days straight away
-st = streakCheckin({ streak: 9, best: 9, last_day: '2026-12-01' }, '2026-12-04', spool); assert.strictEqual(st.event, 'reset'); assert.strictEqual(st.lost, 9); assert.strictEqual(st.row.best, 9);
-// nothing finished yet: a missed day is forgiven
-st = streakCheckin({ streak: 4, best: 4, last_day: '2026-12-01' }, '2026-12-03', []); assert.strictEqual(st.event, 'forgiven'); assert.strictEqual(st.row.streak, 5);
+const reply = (row, text) => streakAnswer(row, day, two, [], spool, text, () => 0);
+let a = reply(st.row, 'wrong'); assert.strictEqual(a.correct, false); assert.ok(a.accepted); assert.strictEqual(a.event, 'next');
+for (let i = 0; i < 3; i++) { a = reply(a.row, answerFor(a.row)); assert.ok(a.correct); }
+assert.deepStrictEqual([a.event, a.row.streak, a.row.state, a.row.saved_weeks], ['revived', 2, '', '2026-11-16'], 'the missed week is skipped, not counted');
+assert.strictEqual(reply(a.row, 'x').ok, false, 'no questions now');
+assert.strictEqual(check(two, day, { row: a.row }).changed, false);
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1], NOV[3]), day, { row: a.row }), [3, 3, 'same'], 'and it carries on');
+a = { row: st.row };
+for (let i = 0; i < 3; i++) a = reply(a.row, 'nope');
+assert.deepStrictEqual([a.event, a.lost, a.row.streak, a.row.best], ['lost', 2, 0, 2]);
+assert.deepStrictEqual(check(two, day, { row: a.row }).event, 'same', 'not asked again about that week');
+// Nothing finished that has questions: forgiven. A teacher can put weeks back with any date in them.
+assert.deepStrictEqual(streakOf(two, day, { pool: [] }), [2, 2, 'forgiven']);
+assert.deepStrictEqual(streakOf(two, '2026-12-01', { row: { saved_weeks: '18/11/2026, 2026-11-29' } }), [2, 2, 'same']);
+// A row from when streaks were daily
+st = check(worked(NOV[0]), NOV[0], { row: { streak: '40', best: '41', last_day: '2026-11-01', state: 'revive', challenge: '{"day":"2026-11-02","keys":[]}' } });
+assert.deepStrictEqual([st.row.streak, st.row.best, st.row.state, st.row.challenge, st.changed], [1, 1, '', '', true]);
 
 // Course names from the Courses tab
 assert.deepStrictEqual(courseNameMap([{ course: ' N4 ', title: ' National 4 ', emoji: '🧩' }, { course: 'ah', title: '', emoji: '' }, { course: '', title: 'x' }, { course: 'higher', title: 'Higher CS', emoji: '' }]),

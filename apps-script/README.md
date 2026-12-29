@@ -25,8 +25,9 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Links** | `course`, `unit`, `step`, `level`, `to_course`, `to_unit`, `to_step`, `title`, `link`, `students` | Optional links from a step to an easier or harder lesson in another course (below). The course builder fills it in, and makes the tab the first time you save a link. |
 | **Badges** | `email`, `course`, `unit`, `earned`, `how` | Written by the script when a student earns a unit's badge. `how` is what they did to show they understand it (see *Badges* below). |
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
-| **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for reviving a streak and for the weekly questions (below). |
-| **Streaks** | `email`, `streak`, `best`, `last_day`, `state`, `challenge`, `updated` | Written by the script: each student's daily streak. |
+| **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for saving a streak and for the weekly questions (below). |
+| **Streaks** | `email`, `streak`, `best`, `state`, `challenge`, `updated`, `saved_weeks` | Written by the script: each student's weekly streak (below). |
+| **Holidays** | `start`, `end`, `name` | School holidays, which freeze streaks (below). **Change these to your school's dates.** |
 | **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels, and `recall-right` / `recall-wrong` for the weekly questions (below). |
@@ -497,27 +498,41 @@ groups, as it does for items; blank means everyone.
 In the **Links** tab, `level` is `easier` or `harder`. `title` is the lesson's title (which is how the link follows it)
 or the name of the web page, and `link` is only filled in for web pages.
 
-### Daily streaks
+### Weekly streaks
 
-Students see a 🔥 streak on *My courses* and their lessons page. It goes up by one on each day
-they sign in and open either page. **A day starts at 8am UK time**, so signing in at 7.30am still
-counts for the day before (change `DAY_START_HOUR` or `TIME_ZONE` at the top of `Code.gs`).
+Students see a 🔥 streak on *My courses* and their lessons page. It goes up by one for each week
+(Monday to Sunday, UK time) in which they **finish a step, or do some practice or a quiz**. Opening a page
+doesn't count. It is worked out from the dates in **Progress** and **Scores**, so work done before
+streaks were weekly counts too.
 
-- **Missed one day:** the streak is at risk. To save it, the student answers 3 questions, chosen at
-  random, **only from steps they have finished**. A right answer moves on. A wrong answer shows the
-  right one and gives a different question. Three right answers save the streak, and today counts too.
-  Three wrong answers end it. If they don't answer that day, it ends the next day.
-- **Missed two days or more:** the streak goes back to 0, and that day counts as day 1 of a new one.
-- If a student hasn't finished any steps that have questions, a missed day is forgiven.
+- **Holidays:** a week with 3 or more holiday days from Monday to Friday is frozen (change `FREEZE_DAYS`
+  in `vle-rules.js`). Work in a frozen week still adds to the streak, but doing nothing doesn't end it.
+- **Missed one week:** the student can save the streak by answering 3 questions, chosen at random,
+  **only from steps they have finished**. A right answer moves on. A wrong answer shows the right one and
+  gives a different question. Three right answers save the streak (the missed week is skipped, not
+  counted), and three wrong answers end it. They have until the end of the next school week.
+- **Missed two school weeks in a row:** the streak ends, and the next week they work starts a new one.
+- If a student hasn't finished any steps that have questions, one missed week is forgiven.
+
+**Holiday dates** go in the **Holidays** tab, one row each: `start`, `end` (the first and last days off;
+leave `end` blank for one day) and `name`, which students see. *Set up sheets* fills an empty tab with South
+Lanarkshire's 2026-27 dates as a start, so change them to your own, and add the next year's each summer.
+
+**To put a streak back after an absence**, type any date in the missed week in the student's `saved_weeks`
+in the **Streaks** tab. Separate several with commas. The other columns are worked out by the script, so
+changing them does nothing. `streak` is only updated when the student next opens the site. A `last_day`
+column left from daily streaks isn't used and can be deleted.
 
 Questions come from the **Checks** tab and an optional **Challenges** tab, which has the same columns
 (`course, unit, step, question, answer, students`). A question is only asked once the student has
 finished that step. [`challenges-example.csv`](challenges-example.csv) has 25 example Higher questions:
-import it into Challenges. The script keeps each student's streak in the **Streaks** tab
-(`streak`, `best`, `last_day`, `state`, `challenge`). Answers are never sent to the browser. You can
-edit a streak by hand, for example to put one back after an absence.
+import it into Challenges. Answers are never sent to the browser.
 
-Try it in the demo: `courses/my.html?demo` has *Pretend I missed a day* and *Pretend I missed two days*.
+**My activity**, on *My courses*, is a map of up to 26 weeks with a square for each day, darker
+or brighter the more steps and practice were finished. Holiday weeks are striped. Only the student sees it.
+
+Try it in the demo: `courses/my.html?demo` has *Pretend I missed a week*, *Pretend I missed two weeks* and
+*Pretend it's the holidays*.
 
 ### Weekly questions on finished steps
 
@@ -642,10 +657,10 @@ don't read the sheet at all:
 
 - **Sign-in** is checked with Google once. After that the browser uses a session token the
   script signs itself, so no click asks Google again (see *Staying signed in* below).
-- **Access, Lessons, Checks and Links** are saved for up to 10 minutes.
-- **Each student's own Progress and Activity** are saved for up to 6 hours and kept up to
+- **Access, Lessons, Checks, Links and Holidays** are saved for up to 10 minutes.
+- **Each student's own Progress and Activity**, and how many scores they have for each day, are saved for up to 6 hours and kept up to
   date as the student works. When the copies are missing (the first click after a change),
-  one request reads the two tabs and saves a copy for every student in Access at once.
+  one request reads those tabs and saves a copy for every student in Access at once.
 - **Opening an item** shows ✓ straight away on the student's page; the sheet catches up
   in the background, and *I've finished this step* waits for those saves first.
 - **The admin dashboard** always reads Progress and Activity fresh, but goes through them once.
