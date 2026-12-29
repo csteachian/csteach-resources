@@ -106,6 +106,7 @@
 .b-students { flex: 0 1 170px; }
 .b-answer { flex: 0 1 200px; }
 .b-check .check-input { border-style: dashed; }
+.b-check .b-help { flex: 1 1 40%; }
 .b-sub { font-size: 0.72rem; color: var(--info-soft); margin: 0.6rem 0 0.35rem; }
 .b-tools { display: inline-flex; gap: 3px; }
 .b-tool { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--purple-border); background: var(--surface2); color: var(--muted); cursor: pointer; font-size: 0.75rem; }

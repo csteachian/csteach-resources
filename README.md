@@ -9,8 +9,8 @@ This is a static HTML/CSS/JavaScript version of the site that used to run at
 | Folder | Resource | Level | Questions file |
 | --- | --- | --- | --- |
 | `p2pc/` | Pseudocode → Python converter | N5, Higher, AH | `p2pc/questions.json` |
-| `twos/` | Two's complement | Higher | `twos/questions.json` |
-| `floatingpoint/` | Floating point | Higher | `floatingpoint/questions.json` |
+| `twos/` | Two's complement | Higher | none: questions are generated |
+| `floatingpoint/` | Floating point | Higher | none: questions are generated |
 
 The menu (`index.html`) also links to resources that are already on GitHub Pages
 (SQL Simulator, Human Binary Calculator, Encryption Challenges, Signal Room, Program Design).
@@ -21,9 +21,10 @@ data/resources.json        the list of resources shown on the menu
 assets/css/theme.css       shared colours and components
 assets/css/menu.css        menu styles
 assets/js/common.js        shared helpers (loading JSON, shuffling, ...)
+assets/js/bit-practice.js  marking, hints and worked solutions for twos/ and floatingpoint/
 assets/js/menu.js          builds the menu from data/resources.json
 assets/images/             background and logo
-p2pc/  twos/  floatingpoint/   one folder per resource: index.html, CSS, JS and questions.json
+p2pc/  twos/  floatingpoint/   one folder per resource: index.html, CSS and JS (and questions.json for p2pc/)
 ```
 
 ## Running it
@@ -63,33 +64,25 @@ Add an entry to `resources` in `data/resources.json`:
 `levels` uses the ids from the `levels` list at the top of the file (`bge`, `n5`, `higher`, `ah`).
 Set `"external": true` for links to other sites, so they open in a new tab.
 
-## Adding questions
+## Questions
 
-Each resource reads its own `questions.json`. Keep the file valid JSON (check with
-<https://jsonlint.com> if unsure). Keys starting with `_` are notes and are ignored.
+### Two's complement and floating point
 
-### Two's complement (`twos/questions.json`)
+Both pages make up 8 new questions for every round, so there is no questions file. Students must get
+each question right to move on. The first wrong answer shows a hint, and the third shows a worked
+solution, which they then enter themselves. The page says which row or section is wrong, not which
+bits. The score is the rows or sections right **first time**.
 
-```json
-{ "decimal": -45, "positive": "00101101", "flipped": "11010010", "answer": "11010011" }
-```
-
-Only `decimal` is required (−1 to −128 for 8 bits). If you leave out `positive`,
-`flipped` or `answer` they are worked out automatically. Set `"shuffle": true`
-to ask the questions in a random order.
-
-### Floating point (`floatingpoint/questions.json`)
-
-```json
-{ "binary": "-0.00011011001", "sign": "1", "mantissa": "110110010000000", "exponent": "11111101", "video": "aoXV9HE3gAM" }
-```
-
-Only `binary` is required; write it as a string in quotes. `sign`, `mantissa`
-(15 bits) and `exponent` (8 bits, two's complement) are worked out if left out.
-`video` is the YouTube video id of a worked solution and is optional; the
-*Video solution* button only appears when there is one.
+- `twos/twos.js`: `BITS` and `QUESTIONS` set the size of the numbers and the length of a round.
+  Numbers run from −1 to −127, half of them even so that adding 1 carries.
+- `floatingpoint/floatingpoint.js`: `ROUND` has one entry per question, the range of places the point
+  moves. `VIDEOS` lists the worked example videos; the closest one is offered with the worked solution.
+- `assets/js/bit-practice.js`: `WORKED_AFTER` is the number of wrong answers before the worked solution.
 
 ### Pseudocode → Python (`p2pc/questions.json`)
+
+Questions come from `questions.json`. Keep the file valid JSON (check with
+<https://jsonlint.com> if unsure). Keys starting with `_` are notes and are ignored.
 
 ```json
 {
@@ -123,6 +116,9 @@ Only `binary` is required; write it as a string in quotes. `sign`, `mantissa`
   double quote inside a line.
 - Answers are checked line by line. Spaces at the start and end of each line, and
   blank lines, are ignored; everything else must match the solution exactly.
+- The code box indents as students type: Enter keeps the indentation, adds a level after a
+  line ending in `:` and drops one after `return`, `break`, `continue` or `pass`. Tab adds a
+  level and Backspace removes one. This only helps with typing; indentation isn't marked.
 - `hints` is optional. Hint 1 is shown for line 1, hint 2 for line 2 and so on;
   lines without a hint show "This line is missing from your solution".
 

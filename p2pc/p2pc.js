@@ -228,14 +228,53 @@
     if (e.target === $('feedbackModal')) hideModal();
   });
 
-  // Let the Tab key indent inside the code box instead of leaving it.
+  // ── Indentation in the code box ────────────────────────
+  // Typing support only: check() ignores indentation, as exam marking does.
+  const INDENT = '    ';
+
+  /** Replace part of the box's text, keeping Ctrl+Z working where the browser allows it. */
+  function replaceText(box, start, end, text) {
+    box.setSelectionRange(start, end);
+    const done = document.execCommand(text ? 'insertText' : 'delete', false, text);
+    if (!done) box.setRangeText(text, start, end, 'end');
+  }
+
+  /** The indentation for a new line that follows `line`. */
+  function nextIndent(line) {
+    const indent = line.match(/^\s*/)[0];
+    // Blank out strings and drop comments, so a ':' or '#' inside them doesn't count.
+    const code = line.replace(/"[^"]*"|'[^']*'/g, '""').replace(/#.*/, '').trim();
+    if (code.endsWith(':')) return indent + INDENT;
+    const bracketsClosed = code.split(/[([{]/).length <= code.split(/[)\]}]/).length;
+    // Nothing can follow these in the same block, so step back out of it.
+    if (bracketsClosed && /^(return|break|continue|pass)\b/.test(code)) {
+      return indent.slice(0, -INDENT.length);
+    }
+    return indent;
+  }
+
   $('userCode').addEventListener('keydown', e => {
-    if (e.key !== 'Tab' || e.shiftKey) return;
-    e.preventDefault();
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     const box = e.target;
-    const { selectionStart: start, selectionEnd: end } = box;
-    box.value = box.value.slice(0, start) + '    ' + box.value.slice(end);
-    box.selectionStart = box.selectionEnd = start + 4;
+    const { selectionStart: start, selectionEnd: end, value } = box;
+    const before = value.slice(value.lastIndexOf('\n', start - 1) + 1, start);
+
+    if (e.key === 'Tab' && !e.shiftKey) {
+      // Indent instead of leaving the box. Shift+Tab still leaves it, for keyboard users.
+      e.preventDefault();
+      replaceText(box, start, end, INDENT);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      // Splitting a line: its spaces at the split would add to the new indentation.
+      const spaces = before.trim() ? value.slice(end).match(/^ */)[0].length : 0;
+      replaceText(box, start, end + spaces, '\n' + nextIndent(before));
+      // Browsers only scroll to the cursor for their own Enter key.
+      if (!value.slice(end).trim()) box.scrollTop = box.scrollHeight;
+    } else if (e.key === 'Backspace' && start === end && /^ +$/.test(before)) {
+      // In the indentation, remove a whole level at a time.
+      e.preventDefault();
+      replaceText(box, start - ((before.length - 1) % INDENT.length + 1), start, '');
+    }
   });
 
   render();

@@ -30,7 +30,7 @@
 
   <div class="score-bar">
     <div>
-      <div class="score-label">Score</div>
+      <div class="score-label">Right first time</div>
       <div class="score-value" id="scoreDisplay">0</div>
     </div>
     <div class="q-counter">
@@ -42,7 +42,7 @@
   <div class="card" id="questionCard">
     <div class="binary-label">Binary value to convert</div>
     <div class="binary-value" id="binaryDisplay">—</div>
-    <p class="hint">Enter 0 or 1 in each cell. Replace any _ with the correct bit.</p>
+    <p class="hint">Put 0 or 1 in every box, including any 0s at the end of the mantissa.</p>
 
     <div class="fp-grid">
       <div class="fp-section sign-sec">
@@ -63,7 +63,7 @@
 
     <div class="btn-row">
       <button class="btn btn-primary" id="btnCheck">Check answer</button>
-      <button class="btn btn-secondary" id="btnVid">▶ Video solution</button>
+      <button class="btn btn-secondary" id="btnVid">▶ Video</button>
       <button class="btn btn-success" id="btnNext">Next question →</button>
     </div>
   </div>
@@ -72,7 +72,7 @@
     <div class="final-score" id="finalScore"></div>
     <div class="final-label" id="finalLabel"></div>
     <div class="final-congrats" id="finalCongrats"></div>
-    <button class="btn btn-primary" id="btnRestart">Try again</button>
+    <button class="btn btn-primary" id="btnRestart">New questions</button>
   </div>
 </div>
 
@@ -80,16 +80,17 @@
 <div class="modal-backdrop" id="videoModal">
   <div class="modal-box">
     <div class="modal-header">
-      <span class="modal-title">Video solution</span>
+      <span class="modal-title">Worked example</span>
       <button class="modal-close" id="btnCloseVideo" aria-label="Close">×</button>
     </div>
-    <iframe id="videoFrame" src="" title="Video solution" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+    <iframe id="videoFrame" src="" title="Worked example" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
   </div>
 </div>
 
 <script src="../assets/js/common.js"></script>
 <script src="../courses/courses.js"></script>
 <script src="../courses/sidebar.js"></script>
+<script src="../assets/js/bit-practice.js"></script>
 <script src="floatingpoint.js"></script>
 </body>
 </html>

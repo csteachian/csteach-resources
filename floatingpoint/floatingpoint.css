@@ -51,7 +51,7 @@
 
 .fp-section.sign-sec  { flex: 0 0 auto; }
 .fp-section.mant-sec  { flex: 1 1 auto; }
-.fp-section.expo-sec  { flex: 0 0 auto; }
+.fp-section.expo-sec  { flex: 0 1 auto; }
 .fp-section.sign-sec .fp-section-label { color: var(--pink-soft); }
 .fp-section.mant-sec .fp-section-label { color: var(--teal); }
 .fp-section.expo-sec .fp-section-label { color: var(--info-soft); }
