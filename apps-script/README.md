@@ -27,7 +27,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
 | **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for saving a streak and for the weekly questions (below). |
 | **Streaks** | `email`, `streak`, `best`, `state`, `challenge`, `updated`, `saved_weeks` | Written by the script: each student's weekly streak (below). |
-| **Holidays** | `start`, `end`, `name` | School holidays, which freeze streaks (below). **Change these to your school's dates.** |
+| **Holidays** | `start`, `end`, `name` | School holidays, which freeze streaks (below). |
 | **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels, and `recall-right` / `recall-wrong` for the weekly questions (below). |
@@ -515,8 +515,8 @@ streaks were weekly counts too.
 - If a student hasn't finished any steps that have questions, one missed week is forgiven.
 
 **Holiday dates** go in the **Holidays** tab, one row each: `start`, `end` (the first and last days off;
-leave `end` blank for one day) and `name`, which students see. *Set up sheets* fills an empty tab with South
-Lanarkshire's 2026-27 dates as a start, so change them to your own, and add the next year's each summer.
+leave `end` blank for one day) and `name`, which students see. *Set up sheets* fills an empty tab with
+the school's 2026-27 dates, in-service days included. Add the next year's each summer.
 
 **To put a streak back after an absence**, type any date in the missed week in the student's `saved_weeks`
 in the **Streaks** tab. Separate several with commas. The other columns are worked out by the script, so
