@@ -1148,7 +1148,7 @@ function getBig(key) {
 
 /** Access, Lessons (with the links this school uses), Checks, Quizzes, Links, Challenges, Courses, Admins and Holidays: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared7:' + generation('static');
+  const key = 'shared9:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
@@ -1169,7 +1169,7 @@ function sharedData() {
  */
 function studentData(email, shared, haveLock) {
   const gen = generation('students');
-  const key = 'stu4:' + gen + ':' + email;
+  const key = 'stu5:' + gen + ':' + email;
   const saved = getBig(key);
   if (saved) return unpackStudent(email, gen, saved);
   // Someone who isn't in Access has no lessons, so there is nothing to read.
@@ -1195,7 +1195,7 @@ function studentData(email, shared, haveLock) {
       if (day) packs[who].s[day] = (packs[who].s[day] || 0) + 1;
     });
     const entries = {};
-    Object.keys(packs).forEach(who => addBig(entries, 'stu4:' + gen + ':' + who, packs[who]));
+    Object.keys(packs).forEach(who => addBig(entries, 'stu5:' + gen + ':' + who, packs[who]));
     putAll(entries, STUDENT_SECONDS);
     return unpackStudent(email, gen, packs[email]);
   } finally {
@@ -1229,7 +1229,7 @@ function saveStudent(mine) {
     s: mine.scoreDays
   };
   const entries = {};
-  addBig(entries, 'stu4:' + mine.gen + ':' + mine.email, pack);
+  addBig(entries, 'stu5:' + mine.gen + ':' + mine.email, pack);
   putAll(entries, STUDENT_SECONDS);
 }
 
