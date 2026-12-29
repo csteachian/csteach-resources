@@ -123,6 +123,9 @@ Only `binary` is required; write it as a string in quotes. `sign`, `mantissa`
   double quote inside a line.
 - Answers are checked line by line. Spaces at the start and end of each line, and
   blank lines, are ignored; everything else must match the solution exactly.
+- The code box indents as students type: Enter keeps the indentation, adds a level after a
+  line ending in `:` and drops one after `return`, `break`, `continue` or `pass`. Tab adds a
+  level and Backspace removes one. This only helps with typing; indentation isn't marked.
 - `hints` is optional. Hint 1 is shown for line 1, hint 2 for line 2 and so on;
   lines without a hint show "This line is missing from your solution".
 
