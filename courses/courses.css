@@ -607,7 +607,7 @@
 .recall-icon { font-size: 1.5rem; }
 .recall-words { flex: 1; min-width: 200px; font-size: 0.85rem; color: var(--text); }
 .recall-words b { display: block; font-size: 0.98rem; font-weight: 500; color: var(--heading); }
-.recall-bar .btn, .recall-line .btn { margin: 0; }
+.recall-bar .btn, .recall-line .btn { margin: 0; text-decoration: none; }
 .recall-card { margin: 0; }
 .recall-card .quiz-q { border: 0; padding: 0; background: none; }
 .recall-card .quiz-mark { white-space: pre-line; }
@@ -625,6 +625,9 @@
 .activity-day.level-2 { background: rgba(var(--orange-rgb),0.6); }
 .activity-day.level-3 { background: rgba(var(--orange-rgb),0.8); }
 .activity-day.level-4 { background: rgb(var(--orange-rgb)); }
+.activity-day.studied { box-shadow: inset 0 0 0 2px var(--teal); }
+.activity-key .activity-day.studied { margin-left: 0.8rem; }
+.activity .activity-study { font-size: 0.85rem; margin: -0.5rem 0 0.9rem; }
 .activity-grid .activity-day:hover { outline: 2px solid var(--heading); }
 .activity-readout { font-size: 0.78rem; color: var(--text); margin-top: 0.7rem; min-height: 1.3em; }
 .activity-key { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.72rem; color: var(--muted); }
@@ -800,3 +803,33 @@
 .step-known .step-marker { color: var(--teal); border-color: rgba(var(--teal-rgb),0.5); background: rgba(var(--teal-rgb),0.1); }
 .step-known .step-body { border-color: rgba(var(--teal-rgb),0.3); }
 .step-known-note { font-size: 0.8rem; color: var(--muted); margin: 0 0 0.7rem; }
+
+/* ── Study timer (study.js) ── */
+.study { padding: 1.5rem; }
+.study h2 { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.3rem; margin-bottom: 0.3rem; }
+.study h2:focus { outline: none; }
+.study form { display: grid; gap: 1rem; }
+.study .check-input { display: block; width: 100%; margin-top: 0.4rem; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 400; }
+.study-label { display: block; font-size: 0.88rem; font-weight: 500; color: var(--heading); }
+.study-label small, .study-help { font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.study fieldset { border: 0; padding: 0; min-width: 0; }
+.study-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.study-choices label { position: relative; padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--purple-border); background: var(--surface2); font-size: 0.86rem; cursor: pointer; }
+.study-choices input { position: absolute; opacity: 0; }
+.study-choices label:hover { border-color: var(--purple-light); }
+.study-choices label:has(:checked) { border-color: var(--teal); background: rgba(var(--teal-rgb),0.18); color: var(--heading); font-weight: 600; }
+.study-choices label:has(:focus-visible) { outline: 3px solid var(--purple-light); outline-offset: 2px; }
+.study-sound { display: flex; gap: 0.5rem; align-items: center; font-size: 0.84rem; cursor: pointer; }
+.study-buttons { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; }
+.study-buttons .btn { margin: 0; text-decoration: none; }
+.study-now { display: grid; justify-items: center; gap: 0.9rem; text-align: center; }
+.study-now .study-buttons { justify-content: center; }
+.study-goal { font-size: 1.05rem; color: var(--heading); max-width: 34rem; overflow-wrap: anywhere; }
+.study-ring { position: relative; width: min(240px, 70vw); aspect-ratio: 1; }
+.study-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.study-ring circle { fill: none; stroke-width: 7; stroke: rgba(var(--ink-rgb),0.12); }
+.study-ring .study-left { stroke: var(--teal); stroke-linecap: round; }
+.study-ring.paused .study-left { stroke: var(--amber); }
+.study-clock { position: absolute; inset: 0; display: grid; place-content: center; font: 500 2.9rem 'DM Mono', monospace; color: var(--heading); }
+.study-clock small { font: 400 0.8rem 'DM Sans', sans-serif; color: var(--muted); }
+#skip { padding: 0.25rem 0.8rem; font-size: 0.72rem; margin-left: 0.5rem; }

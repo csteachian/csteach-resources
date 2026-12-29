@@ -36,7 +36,8 @@
  *             written by the script: opened, watched (90% of a video), quiz (with the score), answered, attempt (wrong answer),
  *             and link-opened, link-answered, link-attempt, link-score for lessons linked from a step,
  *             and known, known-miss for "show what you know" at the start of a unit,
- *             and recall-right, recall-wrong for the weekly questions on finished steps
+ *             and recall-right, recall-wrong for the weekly questions on finished steps,
+ *             and study for a study session (item is what they studied, detail is "minutes | when they started")
  *   Scores    email | course | unit | step | item | resource | score | max | percent | detail | time
  *             written by the script: one row for each finished attempt at a practice page
  *             (two's complement, floating point, pseudocode → Python) opened from the lessons page, or a quiz
@@ -88,7 +89,7 @@ const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests'];
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
-const TEXT_COLUMNS = { Activity: ['detail'], Scores: ['detail'], Checks: ['question', 'answer', 'hint', 'explanation'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
+const TEXT_COLUMNS = { Activity: ['item', 'detail'], Scores: ['detail'], Checks: ['question', 'answer', 'hint', 'explanation'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
 
 // Put in the Holidays tab by Set up sheets when it is empty: the days pupils are off in 2026-27, in-service
 // days included. Add the next year's to the tab when they are out.
@@ -388,6 +389,7 @@ function doGet(e) {
  *   { action: 'quiz',     token, course, unit, step, item, answers, link }   marks one of the site's own quizzes
  *   { action: 'link-event' | 'link-answer' | 'link-score', token, course, unit, step, link, … }   a lesson linked from a step
  *   { action: 'practice-score', token, resource, score, max, detail }   a practice page opened on its own
+ *   { action: 'study',    token, course, item, minutes, started }   a finished study session (courses/study.html)
  *   { action: 'complete', token, course, unit, step }
  *   { action: 'show',     token, course, unit, step, answers }   "show what you know" for one step (or stop: true)
  *   { action: 'admin',    token }   every course and student, only for emails in the Admins tab
@@ -601,6 +603,7 @@ function doPost(e) {
         });
       });
       if (changed) saveStudent(mine);
+      if (request.action === 'study') return json({ ok: true, email: email, streak: streakFor(email, shared, mine, true) }); // with the session on the activity map
       if (request.action === 'recall') {
         return json({ ok: true, email: email, correct: result.correct, accepted: result.accepted, feedback: result.feedback, from: result.from, recall: recallView(email, data, Date.now()) });
       }
@@ -1310,7 +1313,7 @@ function unpackStudent(email, gen, pack) {
 /** One Activity row for a student's saved copy. Only ratings, reviews, known steps, quizzes and linked lessons need their detail. */
 function packActivity(row) {
   const packed = [row.course, row.unit, row.step, row.item, row.event];
-  if (['confidence', 'review', 'review-request', 'known', 'known-miss'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
+  if (['confidence', 'review', 'review-request', 'known', 'known-miss', 'study'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
   if (['link-opened', 'link-answered', 'link-attempt', 'quiz'].includes(norm(row.event))) packed.push(String(row.detail));
   if (['recall-right', 'recall-wrong'].includes(norm(row.event))) packed.push('', row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
   return packed;
@@ -1348,7 +1351,7 @@ function streakFor(email, shared, mine, haveLock) {
     const today = streakDay(new Date());
     const work = studentWork(mine), holidays = shared.holidays || [];
     const pool = streakPool(email, shared, mine);
-    const view = result => streakView(result.row, today, work, holidays, pool, result.event);
+    const view = result => withStudy(streakView(result.row, today, work, holidays, pool, result.event), mine.activity);
     const cacheKey = 'streak2:' + generation('streaks') + ':' + email;
     const cache = CacheService.getScriptCache();
     const cached = cache.get(cacheKey);
@@ -1385,7 +1388,7 @@ function answerStreak(email, shared, mine, answer) {
     if (!result.ok) return { ok: false, error: result.error };
     saveStreak(found, result.row, email);
     CacheService.getScriptCache().put('streak2:' + generation('streaks') + ':' + email, JSON.stringify(result.row), 21600);
-    return { correct: result.correct, accepted: result.accepted, event: result.event, streak: streakView(result.row, today, work, holidays, pool, result.event, result.lost ? { lost: result.lost } : null) };
+    return { correct: result.correct, accepted: result.accepted, event: result.event, streak: withStudy(streakView(result.row, today, work, holidays, pool, result.event, result.lost ? { lost: result.lost } : null), mine.activity) };
   } finally {
     lock.releaseLock();
   }

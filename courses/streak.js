@@ -66,6 +66,8 @@ const Streak = (function () {
 
   /* ── Activity map: one square for each day, one column for each week ── */
 
+  const time = minutes => { const h = Math.floor(minutes / 60), m = minutes % 60; return [h ? plural(h, 'hour') : '', m ? plural(m, 'minute') : ''].filter(Boolean).join(' '); };
+  const doneText = (n, minutes) => [n ? plural(n, 'thing') + ' finished' : '', minutes ? `${time(minutes)} of study` : ''].filter(Boolean).join(', ');
   const level = n => (n >= 5 ? 4 : n >= 3 ? 3 : n || 0);
 
   function activityMap(box, streak) {
@@ -73,6 +75,8 @@ const Streak = (function () {
     box.hidden = !streak;
     if (!streak) return;
     const { from, days, frozen } = streak.activity;
+    const study = streak.activity.study || {}; // a sheet whose script is older sends none
+    const studied = Object.values(study).reduce((n, s) => n + s.minutes, 0);
     const weeks = daysBetween(from, streak.week) / 7 + 1;
     const heading = el('h2', null, 'My activity');
     heading.id = 'activityTitle';
@@ -80,6 +84,7 @@ const Streak = (function () {
     box.append(heading, el('p', 'subtitle', worked
       ? `You finished steps or practice on ${plural(worked, 'day')} in the last ${weeks} weeks. Only you see this map.`
       : 'Each day you finish a step or do some practice will be coloured in here. Only you see this map.'));
+    if (studied) box.appendChild(el('p', 'activity-study', `⏱️ You studied with the timer for ${time(studied)} on ${plural(Object.keys(study).length, 'day')}.`));
 
     const grid = el('div', 'activity-grid');
     grid.style.setProperty('--weeks', weeks);
@@ -95,16 +100,18 @@ const Streak = (function () {
       const name = date(week, { month: 'short' });
       if (name !== month && w - labelled > 2 && w < weeks - 1) { place(el('span', 'activity-label', name), `${w + 2} / span 2`, 1); labelled = w; }
       month = name;
-      let total = 0;
+      let total = 0, minutes = 0;
       for (let d = 0; d < 7; d++) {
         const day = addDays(week, d), n = days[day] || 0;
         if (day > streak.today) break;
         total += n;
-        const cell = el('span', `activity-day level-${level(n)}` + (frozen[week] ? ' frozen' : ''));
-        cell.dataset.about = `${longDay(day)}: ${n ? plural(n, 'thing') + ' finished' : frozen[week] ? 'streak frozen' : 'nothing finished'}${frozen[week] ? ` (${frozen[week]})` : ''}`;
+        const s = study[day];
+        if (s) minutes += s.minutes;
+        const cell = el('span', `activity-day level-${level(n)}` + (frozen[week] ? ' frozen' : '') + (s ? ' studied' : ''));
+        cell.dataset.about = `${longDay(day)}: ${n || s ? doneText(n, s && s.minutes) + (s && s.items.length ? ` (${s.items.join(', ')})` : '') : frozen[week] ? 'streak frozen' : 'nothing finished'}${frozen[week] ? ` (${frozen[week]})` : ''}`;
         place(cell, w + 2, d + 2);
       }
-      if (total || frozen[week]) list.prepend(el('li', null, `Week of ${shortDay(week)}: ${total ? plural(total, 'thing') + ' finished' : 'streak frozen'}${frozen[week] ? ` (${frozen[week]})` : ''}`));
+      if (total || minutes || frozen[week]) list.prepend(el('li', null, `Week of ${shortDay(week)}: ${total || minutes ? doneText(total, minutes) : 'streak frozen'}${frozen[week] ? ` (${frozen[week]})` : ''}`));
     }
     const show = e => { if (e.target.dataset.about) readout.textContent = e.target.dataset.about; };
     grid.addEventListener('pointerover', show);
@@ -114,6 +121,7 @@ const Streak = (function () {
     const key = el('div', 'activity-key');
     key.setAttribute('aria-hidden', 'true');
     key.append('Less', ...[0, 1, 2, 3, 4].map(n => el('span', `activity-day level-${n}`)), 'More');
+    if (studied) key.append(el('span', 'activity-day level-0 studied'), 'Studied');
     if (Object.keys(frozen).length) key.append(el('span', 'activity-day level-0 frozen'), 'Holidays');
     readout.setAttribute('aria-hidden', 'true');
     box.append(grid, readout, key);
@@ -222,16 +230,16 @@ const Streak = (function () {
       const result = streakAnswer(saved.row, today, work, holidays, pool, body.answer);
       if (!result.ok) throw new Error(result.error);
       keep(result.row);
-      return { ok: true, correct: result.correct, accepted: result.accepted, event: result.event, streak: streakView(result.row, today, work, holidays, pool, result.event, result.lost ? { lost: result.lost } : null) };
+      return { ok: true, correct: result.correct, accepted: result.accepted, event: result.event, streak: withStudy(streakView(result.row, today, work, holidays, pool, result.event, result.lost ? { lost: result.lost } : null), demoStudy()) };
     }
     const result = streakCheckin(saved.row, today, work, holidays, pool);
     keep(result.row);
-    return streakView(result.row, today, work, holidays, pool, result.event);
+    return withStudy(streakView(result.row, today, work, holidays, pool, result.event), demoStudy());
   }
 
   /** Demo only: pretend some weeks were missed, or that it is the holidays. */
   function demoChange(change) { localStorage.setItem(DEMO_KEY, JSON.stringify(change)); }
-  function demoReset() { localStorage.removeItem(DEMO_KEY); }
+  function demoReset() { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(DEMO_STUDY_KEY); }
 
   return { render, typing, demo, demoChange, demoReset };
 })();

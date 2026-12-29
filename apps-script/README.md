@@ -30,7 +30,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Holidays** | `start`, `end`, `name` | School holidays, which freeze streaks (below). |
 | **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
-| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels, and `recall-right` / `recall-wrong` for the weekly questions (below). |
+| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels, and `recall-right` / `recall-wrong` for the weekly questions (below). `study` is a study session (below), with `minutes \| when it started` in `detail`. |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released`, `hidden` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 | **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
@@ -534,6 +534,26 @@ or brighter the more steps and practice were finished. Holiday weeks are striped
 
 Try it in the demo: `courses/my.html?demo` has *Pretend I missed a week*, *Pretend I missed two weeks* and
 *Pretend it's the holidays*.
+
+### Study sessions
+
+**Study** (`courses/study.html`, in the sidebar and on *My courses*) is a study timer. The student chooses 15, 25 or
+40 minutes and can say what they are studying. The timer shows in the menu on every page of the site, and they can pause
+or stop early. When it ends, the session is added to their activity and they are offered a break of 5 minutes (8 after
+a session of more than 25).
+
+On **My activity**, days with a study session have a green outline, and pointing at or tapping one shows the minutes and
+what they studied. Each session is also a `study` row in the **Activity** tab, so you can see it there, and it counts as the
+student being active on the dashboard. It **doesn't count** for streaks, badges or progress, because a timer that has run
+doesn't show that anything was finished. Less than half a minute isn't saved.
+
+The evidence that a Pomodoro timer helps is mixed, so 25 minutes is only the starting choice and the page doesn't claim it
+improves learning. The studies are with university students. [One](https://cris.maastrichtuniversity.nl/en/publications/understanding-effort-regulation-comparing-pomodoro-breaks-and-sel)
+(87 students) found better concentration and motivation with set breaks, and similar work done in less time.
+[Another](https://pmc.ncbi.nlm.nih.gov/articles/PMC12292963/) (94) found no difference in work done, and tiredness rising
+faster with Pomodoro. To change the lengths, edit `STUDY_LENGTHS` in `Rules.gs` and `courses/vle-rules.js`.
+
+Try it in the demo: `courses/study.html?demo` has *Skip to the last 5 seconds*.
 
 ### Weekly questions on finished steps
 
