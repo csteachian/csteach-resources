@@ -25,11 +25,11 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Links** | `course`, `unit`, `step`, `level`, `to_course`, `to_unit`, `to_step`, `title`, `link`, `students` | Optional links from a step to an easier or harder lesson in another course (below). The course builder fills it in, and makes the tab the first time you save a link. |
 | **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
-| **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for reviving a streak (below). |
+| **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for reviving a streak and for the weekly questions (below). |
 | **Streaks** | `email`, `streak`, `best`, `last_day`, `state`, `challenge`, `updated` | Written by the script: each student's daily streak. |
 | **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
-| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
+| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels, and `recall-right` / `recall-wrong` for the weekly questions (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released`, `hidden` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 | **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
@@ -426,6 +426,29 @@ import it into Challenges. The script keeps each student's streak in the **Strea
 edit a streak by hand, for example to put one back after an absence.
 
 Try it in the demo: `courses/my.html?demo` has *Pretend I missed a day* and *Pretend I missed two days*.
+
+### Weekly questions on finished steps
+
+*My courses* gives each student up to **5 questions a week on steps they have already finished**, so
+topics come back after a gap. Weeks start on Monday (UK time).
+
+| After the student… | the step comes back |
+| --- | --- |
+| finishes it, or gets its question wrong | the next week |
+| gets it right once | 3 weeks later |
+| gets it right twice or more in a row | 8 weeks later |
+
+Steps they got wrong come first, then the ones that have waited longest, with the units mixed. Each step
+gives one question at a time, starting with ones the student hasn't had. A wrong answer shows the right
+one and a link to the course. Nothing is lost by missing a week: the questions wait.
+
+Questions come from **Checks**, **Challenges** and the **Quizzes** of the step's main quiz items. A step
+with no questions there never comes back, and Edpuzzle quizzes can't be used. Each answer is saved in
+**Activity** as `recall-right` or `recall-wrong`, with what the student answered in `detail`. It doesn't
+change their progress. To change the number of questions or the gaps, edit `RECALL_COUNT` and
+`RECALL_GAPS` in `Rules.gs` (and `courses/vle-rules.js`, for the demo).
+
+Try it in the demo: `courses/my.html?demo` has *Pretend it's next week*.
 
 ### Extra support and extension tasks for particular students
 

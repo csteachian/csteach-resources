@@ -432,6 +432,17 @@ function quizTries(email, course, unit, activity) {
   return tries;
 }
 
+/** What a student gave for one question, as a list: their choices, or the one thing they typed. */
+function givenAnswers(answer) {
+  return [].concat(answer == null ? [] : answer).map(a => String(a).trim()).filter(Boolean);
+}
+
+function isRightAnswer(q, given) {
+  return q.options.length
+    ? new Set(given).size === new Set(q.answers).size && q.answers.every(a => given.includes(a))
+    : given.length === 1 && q.answers.map(normAnswer).includes(normAnswer(given[0]));
+}
+
 /** Marks a whole quiz. Says which questions were right, but not what the right answers are. */
 function markQuiz(questions, answers) {
   const changed = { ok: false, error: 'This quiz has changed since you opened it. Reload the page and try again.' };
@@ -439,10 +450,8 @@ function markQuiz(questions, answers) {
   if (questions.some((q, i) => !answers[i] || String(answers[i].question) !== q.question)) return changed;
   const wrong = [];
   const results = questions.map((q, i) => {
-    const given = [].concat(answers[i].answer == null ? [] : answers[i].answer).map(a => String(a).trim()).filter(Boolean);
-    const correct = q.options.length
-      ? new Set(given).size === new Set(q.answers).size && q.answers.every(a => given.includes(a))
-      : given.length === 1 && q.answers.map(normAnswer).includes(normAnswer(given[0]));
+    const given = givenAnswers(answers[i].answer);
+    const correct = isRightAnswer(q, given);
     if (!correct) wrong.push(`Q${i + 1}: ${given.join(', ').slice(0, 60) || 'no answer'}`);
     return { correct: correct, feedback: q.feedback };
   });
@@ -677,6 +686,14 @@ function handleRequest(email, course, request, data) {
   const activityRow = (item, event, detail) => ({ email: email, course: course, unit: unit, step: step, item: item, event: event, detail: detail || '' });
 
   if (request.action === 'course') return { ok: true, add: add };
+
+  // One of this week's questions on finished steps (My courses). It never changes progress.
+  if (request.action === 'recall') {
+    const marked = recallAnswer(email, request, data, Date.now());
+    if (!marked.ok) return { ok: false, error: marked.error, add: add };
+    add.Activity.push(marked.row);
+    return { ok: true, correct: marked.correct, accepted: marked.accepted, feedback: marked.feedback, from: marked.from, add: add };
+  }
 
   if (request.action === 'event') {
     const found = findStep(email, course, unit, step, data);
@@ -1166,6 +1183,120 @@ function streakView(row, today, pool, event, extra) {
     view.challenge = { question: q ? q.question : '', unit: q ? q.unit : '', course: q ? q.course : '', right: c.right, need: c.need, wrong: c.wrong, maxWrong: STREAK_MAX_WRONG };
   }
   return Object.assign(view, extra || {});
+}
+
+/* ── Weekly questions (spaced retrieval) ──
+ * Each week a student gets a few mixed questions on steps they have already finished, so topics come
+ * back after a gap. A step first comes back the week after it is finished. After a wrong answer it
+ * comes back the next week; after one right answer, 3 weeks later; after two or more in a row, 8 weeks.
+ * Weeks start on Monday, UK time. Each answer is an Activity row (event "recall-right" or "recall-wrong",
+ * item = the question), and everything else is worked out from those rows and Progress.
+ */
+const RECALL_COUNT = 5;          // questions a week
+const RECALL_GAPS = [1, 3, 8];   // weeks until a step comes back, after 0, 1, or 2 or more right answers in a row
+
+/** A number for the UK week a time is in, going up by one each Monday; null if it isn't a date. */
+function weekNumber(value) {
+  const day = ukDay(value);
+  return day ? Math.floor(daysBetween('1970-01-05', day) / 7) : null;
+}
+
+/** Map of "course|unit|step" → { course, unit, step, finished (week), focus, questions } for finished steps that have questions. */
+function recallSteps(email, data) {
+  const steps = new Map(), units = {}, groups = {};
+  const mayOpen = (course, unit) => {
+    if (!units[course]) { units[course] = allowedUnits(email, course, data.access || []); groups[course] = studentGroups(email, course, data.access || []); }
+    return units[course].includes('*') || units[course].includes(unit);
+  };
+  (data.progress || []).forEach(r => {
+    if (norm(r.email) !== norm(email)) return;
+    const s = { course: norm(r.course), unit: norm(r.unit), step: Number(r.step) || 1, finished: weekNumber(r.completed), focus: '', questions: [] };
+    const key = `${s.course}|${s.unit}|${s.step}`;
+    if (!steps.has(key) && mayOpen(s.course, s.unit)) steps.set(key, s);
+  });
+  const stepOf = row => {
+    const s = steps.get(`${norm(row.course)}|${norm(row.unit)}|${Number(row.step) || 1}`);
+    return s && isForStudent(row, email, groups[s.course]) ? s : null;
+  };
+  const add = (s, q) => { if (!s.questions.some(x => x.question === q.question)) s.questions.push(q); };
+  (data.checks || []).concat(data.challenges || []).forEach(row => {
+    const s = stepOf(row), question = String(row.question == null ? '' : row.question).trim();
+    const answers = String(row.answer == null ? '' : row.answer).split('|').map(a => a.trim()).filter(Boolean);
+    if (s && question && answers.length) add(s, { question: question, options: [], answers: answers, feedback: '' });
+  });
+  const quizzes = {};
+  (data.lessons || []).forEach(row => {
+    const s = stepOf(row);
+    if (!s) return;
+    if (row.focus && !s.focus) s.focus = String(row.focus).trim();
+    if (norm(row.type) !== 'quiz' || kindOf(row) !== 'core') return;
+    if (!quizzes[s.course]) quizzes[s.course] = quizzesFor(s.course, data.quizzes);
+    (quizzes[s.course].get(norm(row.title)) || []).forEach(q => add(s, q));
+  });
+  steps.forEach((s, key) => { if (!s.questions.length) steps.delete(key); });
+  return steps;
+}
+
+/** This week's questions for a student: { done, right, total, next } where next is { step, question } or null. */
+function recallPlan(email, data, now) {
+  const week = weekNumber(now);
+  const steps = recallSteps(email, data);
+  let done = 0, right = 0, lastUnit = '';
+  const unitDone = {}; // questions answered this week, by unit
+  const asked = new Map(); // "step key|question" → when it was last asked (its place in Activity)
+  steps.forEach(s => { s.inARow = 0; s.due = s.finished === null ? -Infinity : s.finished + RECALL_GAPS[0]; s.retry = false; });
+  (data.activity || []).forEach((r, i) => {
+    const event = norm(r.event);
+    if (norm(r.email) !== norm(email) || (event !== 'recall-right' && event !== 'recall-wrong')) return;
+    const correct = event === 'recall-right', on = weekNumber(r.time);
+    const key = `${norm(r.course)}|${norm(r.unit)}|${Number(r.step) || 1}`;
+    if (on === week) { done++; if (correct) right++; lastUnit = `${norm(r.course)}|${norm(r.unit)}`; unitDone[lastUnit] = (unitDone[lastUnit] || 0) + 1; }
+    asked.set(`${key}|${String(r.item).trim()}`, i);
+    const s = steps.get(key);
+    if (!s) return;
+    s.inARow = correct ? s.inARow + 1 : 0;
+    s.retry = !correct;
+    s.due = (on === null ? week : on) + RECALL_GAPS[Math.min(s.inARow, RECALL_GAPS.length - 1)];
+  });
+  // Steps they got wrong last time come first, then the ones that have waited longest, taking
+  // one from each unit in turn so the topics are mixed.
+  const unitOf = s => `${s.course}|${s.unit}`;
+  const byWait = Array.from(steps.entries()).filter(([, s]) => s.due <= week)
+    .sort(([, a], [, b]) => (b.retry - a.retry) || (a.due === b.due ? 0 : a.due - b.due));
+  byWait.forEach(([, s]) => { s.turn = unitDone[unitOf(s)] || 0; unitDone[unitOf(s)] = s.turn + 1; });
+  const waiting = byWait.sort(([, a], [, b]) => (b.retry - a.retry) || (a.turn - b.turn)).slice(0, Math.max(0, RECALL_COUNT - done));
+  // Where possible, not the same unit twice in a row.
+  const pick = waiting.find(([, s]) => unitOf(s) !== lastUnit) || waiting[0];
+  let next = null;
+  if (pick) {
+    const when = q => { const at = asked.get(`${pick[0]}|${q.question}`); return at === undefined ? -1 : at; };
+    next = { step: pick[1], question: pick[1].questions.reduce((a, b) => (when(b) < when(a) ? b : a)) };
+  }
+  return { done: done, right: right, total: done + waiting.length, next: next };
+}
+
+/** What the page is told about this week's questions (never the answer), or null if there are none. */
+function recallView(email, data, now) {
+  const plan = recallPlan(email, data, now);
+  if (!plan.total) return null;
+  const q = plan.next && plan.next.question;
+  return { done: plan.done, right: plan.right, total: plan.total,
+    next: q ? { question: q.question, options: q.options, many: q.options.length > 0 && q.answers.length > 1 } : null };
+}
+
+/** Marks the answer to the student's current weekly question. A wrong answer gets the right one back. */
+function recallAnswer(email, request, data, now) {
+  const next = recallPlan(email, data, now).next;
+  if (!next || next.question.question !== String(request.question)) return { ok: false, error: 'That question has already been answered or has changed. Reload the page to carry on.' };
+  const q = next.question, s = next.step;
+  const given = givenAnswers(request.answer);
+  if (!given.length) return { ok: false, error: 'Answer the question first.' };
+  const correct = isRightAnswer(q, given);
+  return { ok: true, correct: correct,
+    accepted: correct ? '' : q.options.length ? q.answers.join(', ') : q.answers[0],
+    feedback: correct ? '' : q.feedback,
+    from: { course: s.course, unit: s.unit, step: s.step, focus: s.focus },
+    row: { email: email, course: s.course, unit: s.unit, step: s.step, item: q.question, event: correct ? 'recall-right' : 'recall-wrong', detail: given.join(', ').slice(0, 200) } };
 }
 
 /* ── Markbook ──
@@ -2061,4 +2192,4 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView, recallView, recallAnswer, weekNumber };

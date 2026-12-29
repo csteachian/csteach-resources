@@ -191,6 +191,71 @@ assert.ok(/needs a link/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'sli
 assert.ok(/https/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'slides', title: 'A', link: 'javascript:alert(1)' }], []).error));
 assert.ok(/no items/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'task', title: 'A' }], [{ unit: 'u', step: 3, question: 'q', answer: 'a' }]).error));
 
+// Weekly questions on finished steps
+{
+  const { recallView, recallAnswer, weekNumber } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+  const who = 'sam@s.org', MON = '2026-11-02T10:00:00Z';
+  const later = weeks => new Date(Date.parse(MON) + weeks * 7 * 86400000).toISOString();
+  assert.strictEqual(weekNumber('2026-11-08T23:59:00Z'), weekNumber(MON), 'Sunday is the same week');
+  assert.strictEqual(weekNumber('2026-11-09T00:00:00Z'), weekNumber(MON) + 1, 'a new week starts on Monday');
+  assert.strictEqual(weekNumber('2026-07-05T23:30:00Z'), weekNumber('2026-07-06T12:00:00Z'), 'Monday starts at midnight UK time in summer');
+  const make = () => ({
+    access: [{ email: who, course: 'higher', units: 'cs sdd' }],
+    lessons: [{ course: 'higher', unit: 'cs', step: 1, type: 'quiz', title: 'Bits', focus: 'Binary' }, { course: 'higher', unit: 'cs', step: 2, type: 'quiz', title: 'Extra', kind: 'extension' }],
+    quizzes: [{ course: 'higher', quiz: 'Bits', question: 'Pick two', options: 'a\nb\nc', answer: 'a\nb', feedback: 'Think again' }, { course: 'higher', quiz: 'Extra', question: 'Never asked', options: '', answer: 'x' }],
+    checks: [{ course: 'higher', unit: 'cs', step: 1, question: 'C1', answer: 'one|1' }, { course: 'higher', unit: 'cs', step: 9, question: 'Not finished', answer: 'x' }],
+    challenges: [{ course: 'higher', unit: 'sdd', step: 1, question: 'S1', answer: 's' }, { course: 'higher', unit: 'wdd', step: 1, question: 'Closed unit', answer: 'x' }, { course: 'higher', unit: 'sdd', step: 1, question: 'For Ann', answer: 'x', students: 'ann@s.org' }],
+    progress: [['cs', 1], ['cs', 2], ['sdd', 1], ['wdd', 1]].map(([unit, step]) => ({ email: who, course: 'higher', unit, step, completed: MON })),
+    activity: []
+  });
+  const d = make();
+  const reply = (question, answer, at) => {
+    const m = recallAnswer(who, { question, answer }, d, at);
+    if (m.ok) d.activity.push(Object.assign(m.row, { time: at }));
+    return m;
+  };
+  assert.strictEqual(recallView(who, d, later(0)), null, 'nothing comes back in the week it was finished');
+  let v = recallView(who, d, later(1));
+  assert.strictEqual(v.total, 2, 'one question for each finished step that has any'); assert.strictEqual(v.next.question, 'C1');
+  assert.ok(!JSON.stringify(v).includes('one|1') && !('answers' in v.next), 'no answers sent');
+  assert.strictEqual(reply('S1', 's', later(1)).ok, false, 'only the current question can be answered');
+  assert.strictEqual(reply('C1', ' ', later(1)).ok, false, 'a blank answer is not marked');
+  let m = reply('C1', 'two', later(1));
+  assert.strictEqual(m.correct, false); assert.strictEqual(m.accepted, 'one'); assert.strictEqual(m.from.focus, 'Binary');
+  assert.strictEqual(reply('C1', 'one', later(1)).ok, false, 'no second go at the same question');
+  assert.ok(reply('S1', 'S', later(1)).correct);
+  v = recallView(who, d, later(1)); assert.deepStrictEqual([v.done, v.right, v.total, v.next], [2, 1, 2, null]);
+  v = recallView(who, d, later(2)); assert.strictEqual(v.total, 1, 'the wrong one is back next week, the right one is not');
+  assert.strictEqual(v.next.question, 'Pick two', 'a question they have not had yet'); assert.strictEqual(v.next.many, true);
+  assert.strictEqual(reply('Pick two', ['b', 'a'], later(2)).correct, true);
+  assert.strictEqual(recallView(who, d, later(3)), null);
+  assert.strictEqual(recallView(who, d, later(4)).next.question, 'S1', '3 weeks after a right answer');
+  assert.ok(reply('S1', 's', later(4)).correct);
+  assert.strictEqual(recallView(who, d, later(11)).next.question, 'C1', 'the binary step has waited since week 5');
+  assert.strictEqual(recallView(who, d, later(11)).total, 1, 'two right in a row waits 8 weeks');
+  assert.strictEqual(recallView(who, d, later(12)).total, 2);
+  // No more than five a week, wrong ones first, and units mixed.
+  const many = make();
+  many.checks = []; many.quizzes = []; many.challenges = []; many.progress = [];
+  for (let step = 1; step <= 8; step++) ['cs', 'sdd'].forEach(unit => {
+    many.challenges.push({ course: 'higher', unit, step, question: unit + step, answer: 'y' });
+    many.progress.push({ email: who, course: 'higher', unit, step, completed: MON });
+  });
+  many.progress.sort((a, b) => a.unit.localeCompare(b.unit));
+  many.activity = [{ email: who, course: 'higher', unit: 'sdd', step: 8, item: 'sdd8', event: 'recall-wrong', time: later(1) }];
+  const seen = [];
+  for (;;) {
+    const now = recallView(who, many, later(2));
+    assert.strictEqual(now.total, 5);
+    if (!now.next) break;
+    seen.push(now.next.question);
+    const a = handleRequest(who, '', { action: 'recall', question: now.next.question, answer: 'y' }, Object.assign({}, many, { progress: [] }));
+    assert.strictEqual(a.ok, false, 'needs a finished step');
+    many.activity.push(Object.assign(recallAnswer(who, { question: now.next.question, answer: 'y' }, many, later(2)).row, { time: later(2) }));
+  }
+  assert.deepStrictEqual(seen, ['sdd8', 'cs1', 'sdd1', 'cs2', 'cs3'], 'the wrong one first, then the units take turns');
+}
+
 // Streaks
 assert.strictEqual(streakDay('2026-12-21T07:59:00Z'), '2026-12-20', 'before 8am counts as the day before');
 assert.strictEqual(streakDay('2026-12-21T08:00:00Z'), '2026-12-21');
