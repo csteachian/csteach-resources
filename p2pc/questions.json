@@ -1,878 +1,2378 @@
 {
-  "_help": "Each problem needs a 'level' (an id from 'levels'), a 'topic', the 'pseudocode' as a list of lines, the model 'solution' as a list of Python lines, and optional 'hints'. Lines are compared after trimming spaces at each end, and blank lines are ignored. Hint 1 is shown for line 1, hint 2 for line 2, and so on.",
-  "levels": [
-    { "id": "N5", "label": "National 5", "points": 5, "tagClass": "n5" },
-    { "id": "Higher", "label": "Higher", "points": 20, "tagClass": "higher" },
-    { "id": "Advanced Higher", "label": "Advanced Higher", "points": 50, "tagClass": "advanced" }
+  "_help": "See 'Pseudocode to Python' in README.md for how to change or add questions. Run 'node p2pc/test.js' afterwards.",
+  "stages": [
+    { "id": "choose", "title": "Choose", "about": "Pick the Python that does the job." },
+    { "id": "blanks", "title": "Fill in the blanks", "about": "Finish the Python program." },
+    { "id": "write", "title": "Write it yourself", "about": "Turn all of the pseudocode into Python." }
   ],
-  "problems": [
+  "levels": [
     {
-      "level": "N5",
-      "topic": "Traversing a 1-D array",
-      "pseudocode": [
-        "DECLARE numbers INITIALLY [10, 20, 30, 40, 50]",
-        "SET sum TO 0",
-        "FOR EACH number FROM numbers",
-        "    SET sum TO sum + number",
-        "ENDFOR",
-        "DISPLAY \"The sum is\", sum"
+      "id": "n5",
+      "label": "National 5",
+      "choose": [
+        {
+          "skill": "Get a number from the user",
+          "task": "The user types a whole number. Which line of Python does the job of the marked line?",
+          "pseudocode": [
+            "RECEIVE age (INTEGER) FROM KEYBOARD",
+            "SET nextYear TO age + 1",
+            "DISPLAY \"Next year you will be\", nextYear"
+          ],
+          "code": [
+            "____",
+            "nextYear = age + 1",
+            "print(\"Next year you will be\", nextYear)"
+          ],
+          "options": [
+            "age = int(input())",
+            "age = input()",
+            "age = int()",
+            "age = input(int)"
+          ],
+          "hints": [
+            "`input( )` always gives text, even if the user types digits. What has to happen before you can add 1 to it?",
+            "`int( )` changes text into a whole number. It goes around the outside: first get the input, then change it."
+          ],
+          "steps": [
+            "`input( )` waits for the user to type something, and gives it back as text.",
+            "`int( )` changes that text into a whole number, so 1 can be added to it.",
+            "The number is stored in `age`: `age = int(input())`"
+          ],
+          "tests": [{"inputs": ["14"]}]
+        },
+        {
+          "skill": "Display text and a variable",
+          "task": "Which line greets the user by name?",
+          "pseudocode": [
+            "RECEIVE name (STRING) FROM KEYBOARD",
+            "DISPLAY \"Hello\", name"
+          ],
+          "code": [
+            "name = input()",
+            "____"
+          ],
+          "options": [
+            "print(\"Hello\", name)",
+            "print(\"Hello, name\")",
+            "print(Hello, name)",
+            "print \"Hello\", name"
+          ],
+          "hints": [
+            "Look at the quotes. Anything inside quotes is displayed exactly as it is written.",
+            "Hello is text, so it needs quotes. `name` is a variable, so it doesn't. Both go inside the brackets of `print( )`."
+          ],
+          "steps": [
+            "`DISPLAY` becomes `print( )`, with brackets.",
+            "\"Hello\" is text, so it goes in quotes.",
+            "`name` is a variable. Without quotes, Python displays what is stored in it."
+          ],
+          "tests": [{"inputs": ["Isla"]}]
+        },
+        {
+          "skill": "Make a decision with IF",
+          "task": "A score of 50 is a pass. Which line starts the selection?",
+          "pseudocode": [
+            "RECEIVE score (INTEGER) FROM KEYBOARD",
+            "IF score >= 50 THEN",
+            "    DISPLAY \"Pass\"",
+            "ELSE",
+            "    DISPLAY \"Fail\"",
+            "ENDIF"
+          ],
+          "code": [
+            "score = int(input())",
+            "____",
+            "    print(\"Pass\")",
+            "else:",
+            "    print(\"Fail\")"
+          ],
+          "options": [
+            "if score >= 50:",
+            "if score >= 50",
+            "if score => 50:",
+            "if score > 50:"
+          ],
+          "hints": [
+            "There are two things to check: the comparison sign, and what goes at the end of the line instead of THEN.",
+            "\"Greater than or equal to\" is written in the order you say it: `>` then `=`. Every line that starts a block ends with a colon."
+          ],
+          "steps": [
+            "`IF` becomes `if`, in small letters.",
+            "`>=` is the same in Python. `>` on its own would fail a score of exactly 50.",
+            "`THEN` becomes a colon: `if score >= 50:`"
+          ],
+          "tests": [{"inputs": ["50"]}, {"inputs": ["49"]}]
+        },
+        {
+          "skill": "Count with a fixed loop",
+          "task": "Which line repeats the code with `counter` going from 1 to 5?",
+          "pseudocode": [
+            "FOR counter FROM 1 TO 5",
+            "    DISPLAY counter",
+            "ENDFOR"
+          ],
+          "code": [
+            "____",
+            "    print(counter)"
+          ],
+          "options": [
+            "for counter in range(1, 6):",
+            "for counter in range(1, 5):",
+            "for counter in range(5):",
+            "for counter from 1 to 5:"
+          ],
+          "hints": [
+            "`range( )` stops just before its second number.",
+            "The first number is where to start. The second has to be one more than the last number you want."
+          ],
+          "steps": [
+            "`range(1, 6)` gives 1, 2, 3, 4 and 5. It stops before 6.",
+            "`range(5)` would start at 0 and stop at 4.",
+            "The line ends with a colon, and the code to repeat is indented below it."
+          ]
+        },
+        {
+          "skill": "Go through an array",
+          "task": "Which line repeats the code once for each name in the array?",
+          "pseudocode": [
+            "DECLARE names INITIALLY [\"Ali\", \"Beth\", \"Cara\"]",
+            "FOR EACH name FROM names",
+            "    DISPLAY \"Welcome\", name",
+            "ENDFOR"
+          ],
+          "code": [
+            "names = [\"Ali\", \"Beth\", \"Cara\"]",
+            "____",
+            "    print(\"Welcome\", name)"
+          ],
+          "options": [
+            "for name in names:",
+            "for names in name:",
+            "for name in range(names):",
+            "for each name in names:"
+          ],
+          "hints": [
+            "Python has no word for EACH. The line reads: for (one item) in (the whole list).",
+            "`name` holds one name at a time. `names` is the whole list. Which one comes after `in`?"
+          ],
+          "steps": [
+            "`for` ... `in` goes through a list one item at a time.",
+            "The variable for one item comes first: `name`.",
+            "The list to go through comes after `in`: `for name in names:`"
+          ]
+        },
+        {
+          "skill": "Repeat until the input is valid",
+          "task": "Which line keeps asking until the number is from 1 to 10?",
+          "pseudocode": [
+            "RECEIVE number (INTEGER) FROM KEYBOARD",
+            "WHILE number < 1 OR number > 10",
+            "    DISPLAY \"Enter a number from 1 to 10\"",
+            "    RECEIVE number (INTEGER) FROM KEYBOARD",
+            "ENDWHILE",
+            "DISPLAY \"Accepted:\", number"
+          ],
+          "code": [
+            "number = int(input())",
+            "____",
+            "    print(\"Enter a number from 1 to 10\")",
+            "    number = int(input())",
+            "print(\"Accepted:\", number)"
+          ],
+          "options": [
+            "while number < 1 or number > 10:",
+            "while number < 1 and number > 10:",
+            "if number < 1 or number > 10:",
+            "while number >= 1 and number <= 10:"
+          ],
+          "hints": [
+            "The loop should run while the number is wrong. When is a number outside 1 to 10?",
+            "A number is wrong if it is too small or too big. It can never be both at once. An `if` only checks once."
+          ],
+          "steps": [
+            "The code may have to repeat many times, so it needs `while`, not `if`.",
+            "The condition describes a wrong number: less than 1, or more than 10.",
+            "No number is both, so `and` would never be true. `OR` becomes `or`."
+          ],
+          "tests": [{"inputs": ["15", "0", "7"]}]
+        }
       ],
-      "solution": [
-        "numbers = [10, 20, 30, 40, 50]",
-        "sum = 0",
-        "for number in numbers:",
-        "    sum = sum + number",
-        "print(\"The sum is\", sum)"
+      "blanks": [
+        {
+          "skill": "Running total in a loop",
+          "task": "The user types five numbers. Fill in the blanks to add them up.",
+          "pseudocode": [
+            "SET total TO 0",
+            "FOR counter FROM 1 TO 5",
+            "    RECEIVE number (INTEGER) FROM KEYBOARD",
+            "    SET total TO total + number",
+            "ENDFOR",
+            "DISPLAY \"Total:\", total"
+          ],
+          "code": [
+            "total = ____",
+            "for counter in range(____):",
+            "    number = int(input())",
+            "    total = ____",
+            "print(\"Total:\", total)"
+          ],
+          "blanks": [
+            { "answers": ["0"], "hint": "What should the total be before any numbers are added?" },
+            {
+              "answers": [
+                "1, 6",
+                "5"
+              ],
+              "hint": "`range( )` stops before its second number, so to finish at 5 it needs one more than 5."
+            },
+            {
+              "answers": ["total + number"],
+              "hint": "The new total is the old total with this number added on."
+            }
+          ],
+          "steps": [
+            "`total` starts at 0, so nothing is counted before the loop.",
+            "`range(1, 6)` gives 1, 2, 3, 4, 5, so the loop runs five times.",
+            "Each time round, the number is added to what is already in `total`."
+          ],
+          "tests": [{"inputs": ["4", "8", "15", "16", "23"]}, {"inputs": ["1", "1", "1", "1", "10"]}]
+        },
+        {
+          "skill": "Selection with more than two choices",
+          "task": "Fill in the blanks to choose the right ticket.",
+          "pseudocode": [
+            "RECEIVE age (INTEGER) FROM KEYBOARD",
+            "IF age < 5 THEN",
+            "    DISPLAY \"Free\"",
+            "ELSE IF age < 16 THEN",
+            "    DISPLAY \"Child ticket\"",
+            "ELSE",
+            "    DISPLAY \"Adult ticket\"",
+            "ENDIF"
+          ],
+          "code": [
+            "age = int(input())",
+            "if ____:",
+            "    print(\"Free\")",
+            "____ age < 16:",
+            "    print(\"Child ticket\")",
+            "____",
+            "    print(\"Adult ticket\")"
+          ],
+          "blanks": [
+            {
+              "answers": ["age < 5"],
+              "hint": "Copy the condition from the IF line. The colon is already there."
+            },
+            { "answers": ["elif"], "hint": "Python squashes ELSE IF into one short word." },
+            {
+              "answers": ["else:"],
+              "hint": "This runs when nothing above was true. It has no condition, but it still needs its colon."
+            }
+          ],
+          "steps": [
+            "The first condition is the same as in the pseudocode: `age < 5`.",
+            "`ELSE IF` becomes `elif`.",
+            "`ELSE` becomes `else:` with a colon and no condition."
+          ],
+          "tests": [{"inputs": ["12"]}, {"inputs": ["4"]}, {"inputs": ["16"]}, {"inputs": ["5"]}]
+        },
+        {
+          "skill": "Two conditions joined by AND",
+          "task": "The youth club is for ages 12 to 17. Fill in the blanks.",
+          "pseudocode": [
+            "RECEIVE age (INTEGER) FROM KEYBOARD",
+            "IF age >= 12 AND age <= 17 THEN",
+            "    DISPLAY \"You can join\"",
+            "ELSE",
+            "    DISPLAY \"Sorry, you can't join\"",
+            "ENDIF"
+          ],
+          "code": [
+            "age = ____",
+            "if age >= 12 ____ age ____ 17:",
+            "    print(\"You can join\")",
+            "else:",
+            "    print(\"Sorry, you can't join\")"
+          ],
+          "blanks": [
+            {
+              "answers": ["int(input())"],
+              "hint": "`input( )` gives text. It has to be changed into a whole number before it can be compared with 12."
+            },
+            {
+              "answers": ["and"],
+              "hint": "The same word as in the pseudocode, but Python keywords are in small letters."
+            },
+            { "answers": ["<="], "hint": "17 is allowed, so this is \"less than or equal to\"." }
+          ],
+          "steps": [
+            "`int(input())` gets a whole number from the user.",
+            "`AND` becomes `and`: both sides must be true.",
+            "`<=` lets in someone who is exactly 17."
+          ],
+          "tests": [{"inputs": ["17"]}, {"inputs": ["12"]}, {"inputs": ["11"]}, {"inputs": ["18"]}]
+        },
+        {
+          "skill": "Input validation",
+          "task": "Fill in the blanks so that only a percentage from 0 to 100 is accepted.",
+          "pseudocode": [
+            "RECEIVE mark (INTEGER) FROM KEYBOARD",
+            "WHILE mark < 0 OR mark > 100",
+            "    DISPLAY \"Error: enter a mark from 0 to 100\"",
+            "    RECEIVE mark (INTEGER) FROM KEYBOARD",
+            "ENDWHILE",
+            "DISPLAY \"Mark saved:\", mark"
+          ],
+          "code": [
+            "mark = int(input())",
+            "____ mark < 0 ____ mark > 100:",
+            "    print(\"Error: enter a mark from 0 to 100\")",
+            "    ____",
+            "print(\"Mark saved:\", mark)"
+          ],
+          "blanks": [
+            {
+              "answers": ["while"],
+              "hint": "The user might get it wrong more than once, so this has to repeat."
+            },
+            { "answers": ["or"], "hint": "A mark is wrong if either side is true." },
+            {
+              "answers": ["mark = int(input())"],
+              "hint": "Without this line the mark would never change, and the loop would never end. Look at the first line."
+            }
+          ],
+          "steps": [
+            "`WHILE` becomes `while`, so the code repeats as long as the mark is wrong.",
+            "`OR` becomes `or`: too small or too big.",
+            "Inside the loop, the user is asked again: `mark = int(input())`"
+          ],
+          "tests": [{"inputs": ["120", "-5", "64"]}, {"inputs": ["100"]}, {"inputs": ["0"]}]
+        },
+        {
+          "skill": "Use an index with an array",
+          "task": "Fill in the blanks to display each temperature with its position.",
+          "pseudocode": [
+            "DECLARE temps INITIALLY [12, 15, 9, 18]",
+            "FOR index FROM 0 TO LENGTH(temps) - 1",
+            "    DISPLAY index, temps[index]",
+            "ENDFOR"
+          ],
+          "code": [
+            "temps = [12, 15, 9, 18]",
+            "for index in range(____):",
+            "    print(index, ____)"
+          ],
+          "blanks": [
+            {
+              "answers": [
+                "len(temps)",
+                "0, len(temps)"
+              ],
+              "hint": "Python's word for LENGTH is `len`. `range( )` already stops one before its number, so there is no need to take 1 away."
+            },
+            { "answers": ["temps[index]"], "hint": "The list's name, then the position in square brackets." }
+          ],
+          "steps": [
+            "`LENGTH(temps)` becomes `len(temps)`, which is 4.",
+            "`range(4)` gives 0, 1, 2, 3. It stops before 4, so the \"- 1\" isn't needed.",
+            "`temps[index]` is the item at that position."
+          ],
+          "tests": [{}, {"swap": [["[12, 15, 9, 18]", "[3, 20, 7, 1, 5, 6]"]]}]
+        },
+        {
+          "skill": "Real numbers and rounding",
+          "task": "The user types three times in seconds. Fill in the blanks to display the average to 1 decimal place.",
+          "pseudocode": [
+            "SET total TO 0",
+            "FOR EACH lap FROM [1, 2, 3]",
+            "    RECEIVE time (REAL) FROM KEYBOARD",
+            "    SET total TO total + time",
+            "ENDFOR",
+            "SET average TO ROUND(total / 3, 1)",
+            "DISPLAY \"Average time:\", average"
+          ],
+          "code": [
+            "total = 0",
+            "for lap in [1, 2, 3]:",
+            "    time = ____(input())",
+            "    total = total + time",
+            "average = ____(total / 3, ____)",
+            "print(\"Average time:\", average)"
+          ],
+          "blanks": [
+            {
+              "answers": ["float"],
+              "hint": "The times have decimal places, so `int` won't work. A real number is called a ... in Python."
+            },
+            {
+              "answers": ["round"],
+              "hint": "This predefined function has the same name as in the pseudocode, in small letters."
+            },
+            { "answers": ["1"], "hint": "How many decimal places are wanted?" }
+          ],
+          "steps": [
+            "`float( )` changes text into a real number, such as 12.4.",
+            "`round( )` takes the number to round, then how many decimal places to keep.",
+            "So the average is `round(total / 3, 1)`."
+          ],
+          "tests": [{"inputs": ["12.4", "13.1", "11.9"]}, {"inputs": ["10.25", "10.5", "11.0"]}]
+        }
       ],
-      "hints": [
-        "Create a list with the given values",
-        "Initialize sum to 0",
-        "Use a for-each loop to iterate through the list",
-        "Add each number to the sum",
-        "Use print() to display the result"
+      "write": [
+        {
+          "skill": "Add up an array",
+          "task": "Write this program in Python.",
+          "pseudocode": [
+            "DECLARE numbers INITIALLY [10, 20, 30, 40, 50]",
+            "SET sum TO 0",
+            "FOR EACH number FROM numbers",
+            "    SET sum TO sum + number",
+            "ENDFOR",
+            "DISPLAY \"The sum is\", sum"
+          ],
+          "solution": [
+            "numbers = [10, 20, 30, 40, 50]",
+            "sum = 0",
+            "for number in numbers:",
+            "    sum = sum + number",
+            "print(\"The sum is\", sum)"
+          ],
+          "hints": [
+            "Work down the pseudocode one line at a time. `DECLARE ... INITIALLY` and `SET ... TO` both become an = sign.",
+            "The loop is `for number in numbers:` and the line inside it is indented. ENDFOR isn't needed, but the last line must not be indented."
+          ],
+          "steps": [
+            "The array becomes a list in square brackets.",
+            "`sum` starts at 0, and the loop adds each number to it.",
+            "`print( )` is not indented, so it runs once, after the loop."
+          ],
+          "tests": [{}, {"swap": [["[10, 20, 30, 40, 50]", "[3, 8, 1]"]]}],
+          "needs": [{"use": "loop", "say": "the pseudocode uses a loop, so use one here too."}]
+        },
+        {
+          "skill": "Average of five numbers",
+          "task": "The user types five whole numbers. Write this program in Python.",
+          "pseudocode": [
+            "SET total TO 0",
+            "FOR counter FROM 1 TO 5",
+            "    RECEIVE number (INTEGER) FROM KEYBOARD",
+            "    SET total TO total + number",
+            "ENDFOR",
+            "SET average TO total / 5",
+            "DISPLAY average"
+          ],
+          "solution": [
+            "total = 0",
+            "for counter in range(1, 6):",
+            "    number = int(input())",
+            "    total = total + number",
+            "average = total / 5",
+            "print(average)"
+          ],
+          "hints": [
+            "Use `range( )` for the loop, and remember that it stops before its second number. The two lines inside the loop are indented.",
+            "The loop is `for counter in range(1, 6):` and the user's number comes from `int(input())`."
+          ],
+          "steps": [
+            "`total` starts at 0.",
+            "`range(1, 6)` repeats five times. Each time, a number is typed in and added.",
+            "After the loop, the total is divided by 5 and displayed."
+          ],
+          "tests": [{"inputs": ["6", "7", "3", "9", "5"]}, {"inputs": ["1", "2", "2", "2", "2"]}],
+          "needs": [{"use": "loop", "say": "the pseudocode uses a loop, so use one here too."}]
+        },
+        {
+          "skill": "Find the highest score",
+          "task": "Write this program in Python.",
+          "pseudocode": [
+            "DECLARE scores INITIALLY [75, 82, 93, 65, 78]",
+            "SET highestScore TO scores[0]",
+            "FOR index FROM 1 TO LENGTH(scores) - 1",
+            "    IF scores[index] > highestScore THEN",
+            "        SET highestScore TO scores[index]",
+            "    ENDIF",
+            "ENDFOR",
+            "DISPLAY \"The highest score is\", highestScore"
+          ],
+          "solution": [
+            "scores = [75, 82, 93, 65, 78]",
+            "highestScore = scores[0]",
+            "for index in range(1, len(scores)):",
+            "    if scores[index] > highestScore:",
+            "        highestScore = scores[index]",
+            "print(\"The highest score is\", highestScore)"
+          ],
+          "hints": [
+            "The `if` is inside the loop, and the line under it is inside the `if`, so that line is indented twice.",
+            "The loop is `for index in range(1, len(scores)):` because `range( )` stops one before the length."
+          ],
+          "steps": [
+            "The first score is the highest so far.",
+            "The loop looks at every other score, from index 1 to the end.",
+            "If a score beats the highest so far, it becomes the new highest."
+          ],
+          "tests": [
+            {},
+            { "swap": [["[75, 82, 93, 65, 78]", "[31, 12, 8, 44]"]] },
+            { "swap": [["[75, 82, 93, 65, 78]", "[99, 12, 8]"]] }
+          ],
+          "needs": [{"use": "loop", "say": "the pseudocode uses a loop, so use one here too."}]
+        },
+        {
+          "skill": "Nested selection",
+          "task": "The user types a temperature. Write this program in Python.",
+          "pseudocode": [
+            "RECEIVE temperature (INTEGER) FROM KEYBOARD",
+            "IF temperature <= 0 THEN",
+            "    DISPLAY \"Freezing\"",
+            "ELSE IF temperature <= 10 THEN",
+            "    DISPLAY \"Cold\"",
+            "ELSE IF temperature <= 20 THEN",
+            "    DISPLAY \"Cool\"",
+            "ELSE IF temperature <= 30 THEN",
+            "    DISPLAY \"Warm\"",
+            "ELSE",
+            "    DISPLAY \"Hot\"",
+            "ENDIF"
+          ],
+          "solution": [
+            "temperature = int(input())",
+            "if temperature <= 0:",
+            "    print(\"Freezing\")",
+            "elif temperature <= 10:",
+            "    print(\"Cold\")",
+            "elif temperature <= 20:",
+            "    print(\"Cool\")",
+            "elif temperature <= 30:",
+            "    print(\"Warm\")",
+            "else:",
+            "    print(\"Hot\")"
+          ],
+          "hints": [
+            "ELSE IF is one word in Python. Every `if`, `elif` and `else` line ends with a colon.",
+            "Start with `temperature = int(input())`, then `if temperature <= 0:`. The next condition starts with `elif`."
+          ],
+          "steps": [
+            "`int(input())` gets a whole number.",
+            "The conditions are checked from the top, and only the first true one runs.",
+            "`else:` catches everything above 30."
+          ],
+          "tests": [{"inputs": ["17"]}, {"inputs": ["0"]}, {"inputs": ["10"]}, {"inputs": ["25"]}, {"inputs": ["31"]}]
+        },
+        {
+          "skill": "A simple calculator",
+          "task": "The user types two numbers, then a sign: + - * or / . Write this program in Python.",
+          "pseudocode": [
+            "RECEIVE num1 (REAL) FROM KEYBOARD",
+            "RECEIVE num2 (REAL) FROM KEYBOARD",
+            "RECEIVE operation (STRING) FROM KEYBOARD",
+            "IF operation = \"+\" THEN",
+            "    SET result TO num1 + num2",
+            "ELSE IF operation = \"-\" THEN",
+            "    SET result TO num1 - num2",
+            "ELSE IF operation = \"*\" THEN",
+            "    SET result TO num1 * num2",
+            "ELSE IF operation = \"/\" AND num2 <> 0 THEN",
+            "    SET result TO num1 / num2",
+            "ELSE",
+            "    DISPLAY \"Invalid operation or division by zero\"",
+            "    SET result TO 0",
+            "ENDIF",
+            "DISPLAY \"Result:\", result"
+          ],
+          "solution": [
+            "num1 = float(input())",
+            "num2 = float(input())",
+            "operation = input()",
+            "if operation == \"+\":",
+            "    result = num1 + num2",
+            "elif operation == \"-\":",
+            "    result = num1 - num2",
+            "elif operation == \"*\":",
+            "    result = num1 * num2",
+            "elif operation == \"/\" and num2 != 0:",
+            "    result = num1 / num2",
+            "else:",
+            "    print(\"Invalid operation or division by zero\")",
+            "    result = 0",
+            "print(\"Result:\", result)"
+          ],
+          "hints": [
+            "Three signs change in Python: = in a condition becomes `==`, <> becomes `!=`, and the numbers are REAL, so they need `float( )`.",
+            "The operation is text, so it is just `input()`. The first condition is `if operation == \"+\":`"
+          ],
+          "steps": [
+            "`float(input())` gets each real number. The sign is text, so it stays as `input()`.",
+            "To compare, Python uses `==`. One `=` would store a value.",
+            "`<>` (not equal to) becomes `!=`, and `AND` becomes `and`."
+          ],
+          "tests": [
+            { "inputs": ["7.5", "2.5", "/"] },
+            { "inputs": ["4.5", "2", "+"] },
+            { "inputs": ["3", "4", "-"] },
+            { "inputs": ["1.5", "4", "*"] },
+            { "inputs": ["5", "0", "/"] },
+            { "inputs": ["5", "1", "?"] }
+          ]
+        },
+        {
+          "skill": "Check the user's input",
+          "task": "Keep asking until the number is from 1 to 10. Write this program in Python.",
+          "pseudocode": [
+            "RECEIVE userInput (INTEGER) FROM KEYBOARD",
+            "WHILE userInput < 1 OR userInput > 10",
+            "    DISPLAY \"Error: Please enter a number between 1 and 10\"",
+            "    RECEIVE userInput (INTEGER) FROM KEYBOARD",
+            "ENDWHILE",
+            "DISPLAY \"Valid input received:\", userInput"
+          ],
+          "solution": [
+            "userInput = int(input())",
+            "while userInput < 1 or userInput > 10:",
+            "    print(\"Error: Please enter a number between 1 and 10\")",
+            "    userInput = int(input())",
+            "print(\"Valid input received:\", userInput)"
+          ],
+          "hints": [
+            "The user is asked twice in the code: once before the loop, and once inside it.",
+            "The loop is `while userInput < 1 or userInput > 10:` and it has two indented lines: the error message, then `userInput = int(input())`."
+          ],
+          "steps": [
+            "The first input comes before the loop.",
+            "While the number is wrong, the loop shows the error and asks again.",
+            "When the number is right, the loop ends and the last line runs."
+          ],
+          "tests": [{"inputs": ["14", "0", "6"]}, {"inputs": ["1"]}, {"inputs": ["10"]}, {"inputs": ["11", "10"]}],
+          "needs": [{"use": "loop", "say": "the pseudocode uses a loop, so use one here too."}]
+        }
       ]
     },
     {
-      "level": "N5",
-      "topic": "Selection with complex conditions",
-      "pseudocode": [
-        "RECEIVE num1 (REAL) FROM KEYBOARD",
-        "RECEIVE num2 (REAL) FROM KEYBOARD",
-        "RECEIVE operation FROM KEYBOARD",
-        "IF operation = \"+\" THEN",
-        "    SET result TO num1 + num2",
-        "ELSE IF operation = \"-\" THEN",
-        "    SET result TO num1 - num2",
-        "ELSE IF operation = \"*\" THEN",
-        "    SET result TO num1 * num2",
-        "ELSE IF operation = \"/\" AND num2 <> 0 THEN",
-        "    SET result TO num1 / num2",
-        "ELSE",
-        "    DISPLAY \"Invalid operation or division by zero\"",
-        "    SET result TO 0",
-        "ENDIF",
-        "DISPLAY \"Result:\", result"
+      "id": "higher",
+      "label": "Higher",
+      "choose": [
+        {
+          "skill": "Start a function",
+          "task": "Which line starts the function?",
+          "pseudocode": [
+            "FUNCTION calculateArea(length, width)",
+            "    RETURN length * width",
+            "ENDFUNCTION",
+            "",
+            "SET area TO calculateArea(4, 5)",
+            "DISPLAY \"Area:\", area"
+          ],
+          "code": [
+            "____",
+            "    return length * width",
+            "",
+            "area = calculateArea(4, 5)",
+            "print(\"Area:\", area)"
+          ],
+          "options": [
+            "def calculateArea(length, width):",
+            "function calculateArea(length, width):",
+            "def calculateArea():",
+            "def calculateArea(4, 5):"
+          ],
+          "hints": [
+            "Python has its own short word for making a function. Then look at what goes in the brackets.",
+            "The brackets hold the formal parameters, which are the names the function uses inside. The 4 and 5 are only passed in when it is called."
+          ],
+          "steps": [
+            "`FUNCTION` becomes `def`, short for define.",
+            "The formal parameters go in the brackets: `length` and `width`.",
+            "The line ends with a colon, and the body is indented below it."
+          ]
+        },
+        {
+          "skill": "Call a function and keep the result",
+          "task": "Which line passes the array to the function and stores what comes back?",
+          "pseudocode": [
+            "FUNCTION findTotal(marks)",
+            "    SET total TO 0",
+            "    FOR EACH mark FROM marks",
+            "        SET total TO total + mark",
+            "    ENDFOR",
+            "    RETURN total",
+            "ENDFUNCTION",
+            "",
+            "DECLARE classMarks INITIALLY [12, 18, 15]",
+            "SET answer TO findTotal(classMarks)",
+            "DISPLAY \"Total:\", answer"
+          ],
+          "code": [
+            "def findTotal(marks):",
+            "    total = 0",
+            "    for mark in marks:",
+            "        total = total + mark",
+            "    return total",
+            "",
+            "classMarks = [12, 18, 15]",
+            "____",
+            "print(\"Total:\", answer)"
+          ],
+          "options": [
+            "answer = findTotal(classMarks)",
+            "findTotal(classMarks)",
+            "answer = findTotal()",
+            "answer = findTotal(marks)"
+          ],
+          "hints": [
+            "The next line displays `answer`, so something must be stored in it. What should be passed in?",
+            "`marks` only exists inside the function. The main program's array is called `classMarks`."
+          ],
+          "steps": [
+            "The actual parameter goes in the brackets: the array `classMarks`.",
+            "The function returns a total, so it has to be stored: `answer = ...`",
+            "Outside the function, the name `marks` doesn't exist."
+          ]
+        },
+        {
+          "skill": "Compare with the target in a linear search",
+          "task": "Which line checks whether this item is the one being looked for?",
+          "pseudocode": [
+            "FUNCTION linearSearch(names, target)",
+            "    SET position TO -1",
+            "    FOR index FROM 0 TO LENGTH(names) - 1",
+            "        IF names[index] = target THEN",
+            "            SET position TO index",
+            "        ENDIF",
+            "    ENDFOR",
+            "    RETURN position",
+            "ENDFUNCTION",
+            "",
+            "DISPLAY linearSearch([\"Ivy\", \"Jon\", \"Kim\"], \"Jon\")"
+          ],
+          "code": [
+            "def linearSearch(names, target):",
+            "    position = -1",
+            "    for index in range(len(names)):",
+            "        ____",
+            "            position = index",
+            "    return position",
+            "",
+            "print(linearSearch([\"Ivy\", \"Jon\", \"Kim\"], \"Jon\"))"
+          ],
+          "options": [
+            "if names[index] == target:",
+            "if names[index] = target:",
+            "if names == target:",
+            "if index == target:"
+          ],
+          "hints": [
+            "One item has to be compared with the target. `names` is the whole array, and `index` is only a position.",
+            "In Python, one = stores a value. Comparing needs a different sign."
+          ],
+          "steps": [
+            "`names[index]` is the item at this position.",
+            "`=` in the pseudocode's condition becomes `==` in Python.",
+            "So the line is `if names[index] == target:`"
+          ]
+        },
+        {
+          "skill": "Add to a counter",
+          "task": "Which line counts each mark that is a pass?",
+          "pseudocode": [
+            "FUNCTION countPasses(marks)",
+            "    SET count TO 0",
+            "    FOR EACH mark FROM marks",
+            "        IF mark >= 50 THEN",
+            "            SET count TO count + 1",
+            "        ENDIF",
+            "    ENDFOR",
+            "    RETURN count",
+            "ENDFUNCTION",
+            "",
+            "DISPLAY \"Passes:\", countPasses([45, 72, 50, 38, 91])"
+          ],
+          "code": [
+            "def countPasses(marks):",
+            "    count = 0",
+            "    for mark in marks:",
+            "        if mark >= 50:",
+            "            ____",
+            "    return count",
+            "",
+            "print(\"Passes:\", countPasses([45, 72, 50, 38, 91]))"
+          ],
+          "options": [
+            "count = count + 1",
+            "count = 1",
+            "count + 1",
+            "count = count + mark"
+          ],
+          "hints": [
+            "Counting means going up by one each time. The new value also has to be stored.",
+            "`count + 1` works out the answer but doesn't keep it. Which line stores it back in `count`?"
+          ],
+          "steps": [
+            "`count + 1` is one more than the count so far.",
+            "It has to be stored back in `count`, or it is lost.",
+            "Adding `mark` would give a total, not a count."
+          ]
+        },
+        {
+          "skill": "Take part of a string",
+          "task": "A username is the first three letters of the surname, then the year. What goes in the gap?",
+          "pseudocode": [
+            "RECEIVE surname (STRING) FROM KEYBOARD",
+            "SET firstThree TO SUBSTRING(surname, first 3 characters)",
+            "SET username TO firstThree + \"26\"",
+            "DISPLAY username"
+          ],
+          "code": [
+            "surname = input()",
+            "firstThree = ____",
+            "username = firstThree + \"26\"",
+            "print(username)"
+          ],
+          "options": ["surname[0:3]", "surname[1:3]", "surname[0:2]", "surname(0:3)"],
+          "hints": [
+            "Positions in a string start at 0, and the second number is where to stop.",
+            "It works like `range( )`: the character at the stop position isn't included. To get 0, 1 and 2, where should it stop?"
+          ],
+          "steps": [
+            "A substring uses square brackets with a colon: [start:stop].",
+            "The first character is at position 0.",
+            "It stops before the second number, so 0:3 gives positions 0, 1 and 2."
+          ],
+          "tests": [{"inputs": ["Campbell"]}]
+        },
+        {
+          "skill": "Use an array of records",
+          "task": "Each player is a record. Which line displays the name of a player who scored over 50?",
+          "pseudocode": [
+            "RECORD Player",
+            "    PROPERTY name AS STRING",
+            "    PROPERTY score AS INTEGER",
+            "ENDRECORD",
+            "",
+            "DECLARE players INITIALLY [Player(\"Ava\", 62), Player(\"Ben\", 48), Player(\"Cal\", 71)]",
+            "FOR EACH player FROM players",
+            "    IF player.score > 50 THEN",
+            "        DISPLAY player.name",
+            "    ENDIF",
+            "ENDFOR"
+          ],
+          "code": [
+            "from dataclasses import dataclass",
+            "",
+            "@dataclass",
+            "class Player:",
+            "    name: str",
+            "    score: int",
+            "",
+            "players = [Player(\"Ava\", 62), Player(\"Ben\", 48), Player(\"Cal\", 71)]",
+            "for player in players:",
+            "    if player.score > 50:",
+            "        ____"
+          ],
+          "options": ["print(player.name)", "print(players.name)", "print(player[name])", "print(name)"],
+          "hints": [
+            "Which variable holds one record, and which holds the whole array?",
+            "The field of a record comes after a dot, as in the condition on the line above."
+          ],
+          "steps": [
+            "`players` is the array. `player` is the record the loop has reached.",
+            "A dot gets one field from a record: `player.name`",
+            "Square brackets are for a position in an array, not a field."
+          ]
+        }
       ],
-      "solution": [
-        "num1 = float(input())",
-        "num2 = float(input())",
-        "operation = input()",
-        "if operation == \"+\":",
-        "    result = num1 + num2",
-        "elif operation == \"-\":",
-        "    result = num1 - num2",
-        "elif operation == \"*\":",
-        "    result = num1 * num2",
-        "elif operation == \"/\" and num2 != 0:",
-        "    result = num1 / num2",
-        "else:",
-        "    print(\"Invalid operation or division by zero\")",
-        "    result = 0",
-        "print(\"Result:\", result)"
+      "blanks": [
+        {
+          "skill": "Arithmetic with real numbers",
+          "task": "The user types a price, then a percentage discount. Fill in the blanks.",
+          "pseudocode": [
+            "FUNCTION applyDiscount(price, discount)",
+            "    RETURN price - (price * discount / 100)",
+            "ENDFUNCTION",
+            "",
+            "RECEIVE price (REAL) FROM KEYBOARD",
+            "RECEIVE discount (REAL) FROM KEYBOARD",
+            "SET finalPrice TO applyDiscount(price, discount)",
+            "DISPLAY \"Final price:\", finalPrice"
+          ],
+          "code": [
+            "____ applyDiscount(price, discount):",
+            "    ____ price - (price * discount / 100)",
+            "",
+            "price = ____",
+            "discount = float(input())",
+            "finalPrice = applyDiscount(____)",
+            "print(\"Final price:\", finalPrice)"
+          ],
+          "blanks": [
+            { "answers": ["def"], "hint": "The Python word that starts a function." },
+            { "answers": ["return"], "hint": "The same word as in the pseudocode, in small letters." },
+            {
+              "answers": ["float(input())"],
+              "hint": "A price can have pence, so it is a real number. Look at the line below."
+            },
+            {
+              "answers": ["price, discount"],
+              "hint": "Pass both values, in the order the function expects them."
+            }
+          ],
+          "steps": [
+            "`def` starts the function, and `return` sends the answer back.",
+            "`float(input())` gets a real number from the user.",
+            "The call passes the price first, then the discount, to match the parameters."
+          ],
+          "tests": [{"inputs": ["40.00", "25"]}, {"inputs": ["12.50", "10"]}]
+        },
+        {
+          "skill": "Find the maximum",
+          "task": "Fill in the blanks to find the highest temperature.",
+          "pseudocode": [
+            "FUNCTION findMaximum(temps)",
+            "    SET maximum TO temps[0]",
+            "    FOR index FROM 1 TO LENGTH(temps) - 1",
+            "        IF temps[index] > maximum THEN",
+            "            SET maximum TO temps[index]",
+            "        ENDIF",
+            "    ENDFOR",
+            "    RETURN maximum",
+            "ENDFUNCTION",
+            "",
+            "DECLARE readings INITIALLY [14, 9, 21, 17]",
+            "DISPLAY \"Maximum:\", findMaximum(readings)"
+          ],
+          "code": [
+            "def findMaximum(temps):",
+            "    maximum = ____",
+            "    for index in range(1, ____):",
+            "        if temps[index] ____ maximum:",
+            "            maximum = ____",
+            "    return maximum",
+            "",
+            "readings = [14, 9, 21, 17]",
+            "print(\"Maximum:\", findMaximum(readings))"
+          ],
+          "blanks": [
+            {
+              "answers": ["temps[0]"],
+              "hint": "Start by taking the first item in the array as the maximum so far."
+            },
+            {
+              "answers": ["len(temps)"],
+              "hint": "Python's word for LENGTH is `len`. `range( )` already stops one before this."
+            },
+            { "answers": [">"], "hint": "Which sign means \"is bigger than\"?" },
+            { "answers": ["temps[index]"], "hint": "The item that beat the old maximum becomes the new one." }
+          ],
+          "steps": [
+            "The first item, `temps[0]`, is the maximum so far.",
+            "The loop goes from index 1 to the end: `range(1, len(temps))`.",
+            "When an item is bigger, it replaces the maximum."
+          ],
+          "tests": [
+            {},
+            { "swap": [["[14, 9, 21, 17]", "[-8, -3, -5]"]] },
+            { "swap": [["[14, 9, 21, 17]", "[30, 2, 11, 25, 6]"]] }
+          ]
+        },
+        {
+          "skill": "Reverse an array",
+          "task": "Two positions start at each end and move towards the middle, swapping as they go. Fill in the blanks.",
+          "pseudocode": [
+            "FUNCTION reverseArray(arr)",
+            "    SET start TO 0",
+            "    SET end TO LENGTH(arr) - 1",
+            "    WHILE start < end",
+            "        SWAP arr[start] WITH arr[end]",
+            "        SET start TO start + 1",
+            "        SET end TO end - 1",
+            "    ENDWHILE",
+            "    RETURN arr",
+            "ENDFUNCTION",
+            "",
+            "DECLARE numbers INITIALLY [10, 20, 30, 40, 50]",
+            "DISPLAY \"Reversed array:\", reverseArray(numbers)"
+          ],
+          "code": [
+            "def reverseArray(arr):",
+            "    start = 0",
+            "    end = ____",
+            "    while ____:",
+            "        arr[start], arr[end] = ____",
+            "        start = start + 1",
+            "        end = ____",
+            "    return arr",
+            "",
+            "numbers = [10, 20, 30, 40, 50]",
+            "print(\"Reversed array:\", reverseArray(numbers))"
+          ],
+          "blanks": [
+            {
+              "answers": ["len(arr) - 1"],
+              "hint": "Positions start at 0, so the last one is one less than the length."
+            },
+            {
+              "answers": ["start < end"],
+              "hint": "Keep going until the two positions meet in the middle. The colon is already there."
+            },
+            {
+              "answers": ["arr[end], arr[start]"],
+              "hint": "Python can swap in one line. Write the same two items as on the left, the other way round."
+            },
+            { "answers": ["end - 1"], "hint": "This position moves back towards the middle." }
+          ],
+          "steps": [
+            "The last position is `len(arr) - 1`.",
+            "The loop runs while the two positions haven't met: `start < end`.",
+            "`a, b = b, a` swaps two values in Python.",
+            "Then `start` moves up by 1 and `end` moves down by 1."
+          ],
+          "tests": [{}, {"swap": [["[10, 20, 30, 40, 50]", "[1, 2, 3, 4]"]]}]
+        },
+        {
+          "skill": "Recursion: the Fibonacci sequence",
+          "task": "This function calls itself. Fill in the blanks.",
+          "pseudocode": [
+            "FUNCTION fibonacci(n)",
+            "    IF n <= 1 THEN",
+            "        RETURN n",
+            "    ELSE",
+            "        RETURN fibonacci(n - 1) + fibonacci(n - 2)",
+            "    ENDIF",
+            "ENDFUNCTION",
+            "",
+            "RECEIVE number (INTEGER) FROM KEYBOARD",
+            "DISPLAY \"Fibonacci:\", fibonacci(number)"
+          ],
+          "code": [
+            "def fibonacci(n):",
+            "    if ____:",
+            "        return ____",
+            "    else:",
+            "        return fibonacci(n - 1) + ____",
+            "",
+            "number = int(input())",
+            "print(\"Fibonacci:\", ____)"
+          ],
+          "blanks": [
+            {
+              "answers": ["n <= 1"],
+              "hint": "This is when the function can stop calling itself. Copy the condition."
+            },
+            {
+              "answers": ["n"],
+              "hint": "The first two numbers in the sequence are 0 and 1, the same as their positions."
+            },
+            {
+              "answers": ["fibonacci(n - 2)"],
+              "hint": "Each number is the sum of the two before it. One of them is already there."
+            },
+            { "answers": ["fibonacci(number)"], "hint": "Call the function with the number the user typed." }
+          ],
+          "steps": [
+            "When `n` is 0 or 1, the answer is `n`. This stops the function calling itself forever.",
+            "Otherwise, the answer is the sum of the two numbers before it.",
+            "The main program calls `fibonacci(number)` and displays what comes back."
+          ],
+          "tests": [{"inputs": ["7"]}, {"inputs": ["0"]}, {"inputs": ["10"]}]
+        },
+        {
+          "skill": "Modulus and whole numbers",
+          "task": "MOD gives the remainder and DIV divides without a remainder. Fill in the blanks to change minutes into hours and minutes.",
+          "pseudocode": [
+            "RECEIVE totalMinutes (INTEGER) FROM KEYBOARD",
+            "SET hours TO totalMinutes DIV 60",
+            "SET minutes TO totalMinutes MOD 60",
+            "IF minutes = 0 THEN",
+            "    DISPLAY hours, \"hours exactly\"",
+            "ELSE",
+            "    DISPLAY hours, \"hours and\", minutes, \"minutes\"",
+            "ENDIF"
+          ],
+          "code": [
+            "totalMinutes = int(input())",
+            "hours = ____",
+            "minutes = totalMinutes ____ 60",
+            "if minutes ____ 0:",
+            "    print(hours, \"hours exactly\")",
+            "else:",
+            "    print(hours, \"hours and\", minutes, \"minutes\")"
+          ],
+          "blanks": [
+            {
+              "answers": [
+                "totalMinutes // 60",
+                "int(totalMinutes / 60)"
+              ],
+              "hint": "One / would give a decimal, such as 2.25. Use the sign for whole number division, or put `int( )` around the calculation."
+            },
+            { "answers": ["%"], "hint": "The sign for the remainder is on the 5 key." },
+            { "answers": ["=="], "hint": "This compares two values. It doesn't store one." }
+          ],
+          "steps": [
+            "`//` divides and keeps only the whole number part.",
+            "`%` gives what is left over.",
+            "`==` checks whether nothing is left over."
+          ],
+          "tests": [{"inputs": ["135"]}, {"inputs": ["120"]}, {"inputs": ["59"]}]
+        },
+        {
+          "skill": "Characters and ASCII codes",
+          "task": "Fill in the blanks to move each letter one place on, so A becomes B.",
+          "pseudocode": [
+            "FUNCTION encrypt(word)",
+            "    SET coded TO \"\"",
+            "    FOR EACH letter FROM word",
+            "        SET code TO ASCII(letter) + 1",
+            "        SET coded TO coded + CHARACTER(code)",
+            "    ENDFOR",
+            "    RETURN coded",
+            "ENDFUNCTION",
+            "",
+            "RECEIVE message (STRING) FROM KEYBOARD",
+            "DISPLAY encrypt(message)"
+          ],
+          "code": [
+            "def encrypt(word):",
+            "    coded = ____",
+            "    for letter in word:",
+            "        code = ____(letter) + 1",
+            "        coded = coded + ____(code)",
+            "    return ____",
+            "",
+            "message = input()",
+            "print(encrypt(message))"
+          ],
+          "blanks": [
+            { "answers": ["\"\""], "hint": "Start with empty text: two quotes with nothing between them." },
+            {
+              "answers": ["ord"],
+              "hint": "This predefined function turns a character into its code. Its name is short for ordinal."
+            },
+            {
+              "answers": ["chr"],
+              "hint": "This predefined function turns a code back into a character. Its name is short for character."
+            },
+            { "answers": ["coded"], "hint": "Send back the whole new word." }
+          ],
+          "steps": [
+            "`coded` starts as empty text, `\"\"`.",
+            "`ord( )` gives the code of a character: `ord(\"A\")` is 65.",
+            "`chr( )` goes the other way: `chr(66)` is \"B\".",
+            "The function returns the finished word."
+          ],
+          "tests": [{"inputs": ["HAL"]}, {"inputs": ["CAT"]}]
+        }
       ],
-      "hints": [
-        "Use input() to get user input and float() for numbers",
-        "Use if-elif-else structure for multiple conditions",
-        "Check for division by zero to avoid errors",
-        "Use the correct comparison operators (== for equality, != for inequality)",
-        "Use print() to display the result"
+      "write": [
+        {
+          "skill": "Find the minimum",
+          "task": "Write this program in Python, with a function.",
+          "pseudocode": [
+            "FUNCTION findMinimum(arr)",
+            "    SET minimum TO arr[0]",
+            "    FOR index FROM 1 TO LENGTH(arr) - 1",
+            "        IF arr[index] < minimum THEN",
+            "            SET minimum TO arr[index]",
+            "        ENDIF",
+            "    ENDFOR",
+            "    RETURN minimum",
+            "ENDFUNCTION",
+            "",
+            "DECLARE numbers INITIALLY [45, 12, 89, 2, 34, 67]",
+            "SET minValue TO findMinimum(numbers)",
+            "DISPLAY \"Minimum value:\", minValue"
+          ],
+          "solution": [
+            "def findMinimum(arr):",
+            "    minimum = arr[0]",
+            "    for index in range(1, len(arr)):",
+            "        if arr[index] < minimum:",
+            "            minimum = arr[index]",
+            "    return minimum",
+            "",
+            "numbers = [45, 12, 89, 2, 34, 67]",
+            "minValue = findMinimum(numbers)",
+            "print(\"Minimum value:\", minValue)"
+          ],
+          "hints": [
+            "Start with `def findMinimum(arr):` and indent everything in the function. The last three lines aren't in the function, so they aren't indented.",
+            "The loop is `for index in range(1, len(arr)):`. Line `return` up with the word `for`, so it runs after the loop has finished."
+          ],
+          "steps": [
+            "The first item is the minimum so far.",
+            "The loop checks the rest, and keeps any that are smaller.",
+            "`return` is after the loop. The main program stores what comes back and displays it."
+          ],
+          "tests": [
+            {},
+            { "swap": [["[45, 12, 89, 2, 34, 67]", "[8, 30, 11]"]] },
+            { "swap": [["[45, 12, 89, 2, 34, 67]", "[5, -4, 3, 0, 9, 7, 1]"]] }
+          ],
+          "needs": [
+            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "call", "say": "the function is never called." },
+            { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
+          ]
+        },
+        {
+          "skill": "Average of an array",
+          "task": "Write this program in Python, with a function.",
+          "pseudocode": [
+            "FUNCTION calculateAverage(scores)",
+            "    SET total TO 0",
+            "    FOR EACH score FROM scores",
+            "        SET total TO total + score",
+            "    ENDFOR",
+            "    RETURN total / LENGTH(scores)",
+            "ENDFUNCTION",
+            "",
+            "DECLARE testScores INITIALLY [78, 85, 62, 90, 74]",
+            "SET average TO calculateAverage(testScores)",
+            "DISPLAY \"Average score:\", average"
+          ],
+          "solution": [
+            "def calculateAverage(scores):",
+            "    total = 0",
+            "    for score in scores:",
+            "        total = total + score",
+            "    return total / len(scores)",
+            "",
+            "testScores = [78, 85, 62, 90, 74]",
+            "average = calculateAverage(testScores)",
+            "print(\"Average score:\", average)"
+          ],
+          "hints": [
+            "The function needs a running total. Python's word for LENGTH is `len`.",
+            "`total = 0` goes before the loop, and `return total / len(scores)` goes after it, both indented once."
+          ],
+          "steps": [
+            "The loop adds every score to `total`.",
+            "`len(scores)` is how many there are, so the average is `total / len(scores)`.",
+            "The main program passes in the array and displays what comes back."
+          ],
+          "tests": [{}, {"swap": [["[78, 85, 62, 90, 74]", "[10, 15]"]]}],
+          "needs": [
+            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "call", "say": "the function is never called." },
+            { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
+          ]
+        },
+        {
+          "skill": "Count occurrences",
+          "task": "The user types a number to look for. Write this program in Python, with a function.",
+          "pseudocode": [
+            "FUNCTION countOccurrences(arr, value)",
+            "    SET count TO 0",
+            "    FOR EACH item FROM arr",
+            "        IF item = value THEN",
+            "            SET count TO count + 1",
+            "        ENDIF",
+            "    ENDFOR",
+            "    RETURN count",
+            "ENDFUNCTION",
+            "",
+            "DECLARE numbers INITIALLY [1, 3, 5, 3, 7, 3, 9]",
+            "RECEIVE target (INTEGER) FROM KEYBOARD",
+            "SET occurrences TO countOccurrences(numbers, target)",
+            "DISPLAY \"Occurrences:\", occurrences"
+          ],
+          "solution": [
+            "def countOccurrences(arr, value):",
+            "    count = 0",
+            "    for item in arr:",
+            "        if item == value:",
+            "            count = count + 1",
+            "    return count",
+            "",
+            "numbers = [1, 3, 5, 3, 7, 3, 9]",
+            "target = int(input())",
+            "occurrences = countOccurrences(numbers, target)",
+            "print(\"Occurrences:\", occurrences)"
+          ],
+          "hints": [
+            "The = in the IF line compares two values, so it is `==` in Python. The numbers in the array aren't text, so the user's number can't be text either.",
+            "Get the target with `int(input())`, then call the function with two values: the array and the target."
+          ],
+          "steps": [
+            "`count` starts at 0 and goes up by 1 for each match.",
+            "`==` compares the item with the value.",
+            "The target is changed to a whole number, or it would never match."
+          ],
+          "tests": [
+            { "inputs": ["3"] },
+            { "inputs": ["9"] },
+            { "inputs": ["4"] },
+            { "inputs": ["3"], "swap": [["[1, 3, 5, 3, 7, 3, 9]", "[3, 3, 8]"]] }
+          ],
+          "needs": [
+            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "call", "say": "the function is never called." },
+            { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
+          ]
+        },
+        {
+          "skill": "Linear search",
+          "task": "The user types a number to find. Write this program in Python, with a function.",
+          "pseudocode": [
+            "FUNCTION linearSearch(arr, target)",
+            "    FOR index FROM 0 TO LENGTH(arr) - 1",
+            "        IF arr[index] = target THEN",
+            "            RETURN index",
+            "        ENDIF",
+            "    ENDFOR",
+            "    RETURN -1",
+            "ENDFUNCTION",
+            "",
+            "DECLARE numbers INITIALLY [3, 7, 11, 19, 23, 29, 31]",
+            "RECEIVE searchValue (INTEGER) FROM KEYBOARD",
+            "SET result TO linearSearch(numbers, searchValue)",
+            "IF result = -1 THEN",
+            "    DISPLAY \"Value not found\"",
+            "ELSE",
+            "    DISPLAY \"Value found at index\", result",
+            "ENDIF"
+          ],
+          "solution": [
+            "def linearSearch(arr, target):",
+            "    for index in range(len(arr)):",
+            "        if arr[index] == target:",
+            "            return index",
+            "    return -1",
+            "",
+            "numbers = [3, 7, 11, 19, 23, 29, 31]",
+            "searchValue = int(input())",
+            "result = linearSearch(numbers, searchValue)",
+            "if result == -1:",
+            "    print(\"Value not found\")",
+            "else:",
+            "    print(\"Value found at index\", result)"
+          ],
+          "hints": [
+            "There are two returns. The first is inside the `if`. Where should the second be, so that it only runs if nothing matched?",
+            "`return -1` lines up with the `for`, so it runs after the whole array has been checked. The loop is `for index in range(len(arr)):`"
+          ],
+          "steps": [
+            "The loop goes through every position in the array.",
+            "If the item matches, `return index` sends the position back and ends the function.",
+            "`return -1` is after the loop, so it only runs if there was no match."
+          ],
+          "tests": [{"inputs": ["19"]}, {"inputs": ["3"]}, {"inputs": ["31"]}, {"inputs": ["8"]}],
+          "needs": [
+            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "call", "say": "the function is never called." },
+            { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
+          ]
+        },
+        {
+          "skill": "Palindrome check",
+          "task": "A palindrome reads the same backwards. Write this program in Python, with a function.",
+          "pseudocode": [
+            "FUNCTION isPalindrome(word)",
+            "    SET backwards TO \"\"",
+            "    FOR EACH letter FROM word",
+            "        SET backwards TO letter + backwards",
+            "    ENDFOR",
+            "    IF word = backwards THEN",
+            "        RETURN True",
+            "    ELSE",
+            "        RETURN False",
+            "    ENDIF",
+            "ENDFUNCTION",
+            "",
+            "RECEIVE inputWord (STRING) FROM KEYBOARD",
+            "DISPLAY \"Is palindrome:\", isPalindrome(inputWord)"
+          ],
+          "solution": [
+            "def isPalindrome(word):",
+            "    backwards = \"\"",
+            "    for letter in word:",
+            "        backwards = letter + backwards",
+            "    if word == backwards:",
+            "        return True",
+            "    else:",
+            "        return False",
+            "",
+            "inputWord = input()",
+            "print(\"Is palindrome:\", isPalindrome(inputWord))"
+          ],
+          "hints": [
+            "A `for` loop can go through the letters of a word, just as it goes through an array. The order of the + matters.",
+            "`backwards = letter + backwards` puts each new letter on the front. `True` and `False` have capital letters and no quotes."
+          ],
+          "steps": [
+            "`backwards` starts as empty text.",
+            "Each letter goes on the front, so the word is built up in reverse.",
+            "`==` compares the two words, and the function returns `True` or `False`."
+          ],
+          "tests": [{"inputs": ["level"]}, {"inputs": ["python"]}, {"inputs": ["noon"]}],
+          "needs": [
+            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "call", "say": "the function is never called." }
+          ]
+        },
+        {
+          "skill": "The longest surname",
+          "task": "Write this program in Python. It displays how many characters are in the longest surname.",
+          "pseudocode": [
+            "DECLARE surnames INITIALLY [\"Allan\", \"Brown\", \"Crawford\", \"Donaldson\", \"Evans\"]",
+            "SET maxChars TO LENGTH(surnames[0])",
+            "FOR index FROM 1 TO LENGTH(surnames) - 1",
+            "    IF LENGTH(surnames[index]) > maxChars THEN",
+            "        SET maxChars TO LENGTH(surnames[index])",
+            "    ENDIF",
+            "ENDFOR",
+            "DISPLAY \"Characters in the longest surname:\", maxChars"
+          ],
+          "solution": [
+            "surnames = [\"Allan\", \"Brown\", \"Crawford\", \"Donaldson\", \"Evans\"]",
+            "maxChars = len(surnames[0])",
+            "for index in range(1, len(surnames)):",
+            "    if len(surnames[index]) > maxChars:",
+            "        maxChars = len(surnames[index])",
+            "print(\"Characters in the longest surname:\", maxChars)"
+          ],
+          "hints": [
+            "`len( )` does two jobs here: `len(surnames)` is how many names there are, and `len(surnames[0])` is how many letters are in the first one.",
+            "The condition is `if len(surnames[index]) > maxChars:`. Count the brackets: each one that opens has to close."
+          ],
+          "steps": [
+            "The first surname's length is the longest so far.",
+            "The loop goes through the other surnames.",
+            "If one is longer, its length is stored in `maxChars`."
+          ],
+          "tests": [
+            {},
+            {
+              "swap": [
+                [
+                  "[\"Allan\", \"Brown\", \"Crawford\", \"Donaldson\", \"Evans\"]",
+                  "[\"Mackintosh\", \"Orr\", \"Reid\"]"
+                ]
+              ]
+            },
+            {
+              "swap": [["[\"Allan\", \"Brown\", \"Crawford\", \"Donaldson\", \"Evans\"]", "[\"Orr\", \"Reid\"]"]]
+            }
+          ],
+          "needs": [{"use": "loop", "say": "the pseudocode uses a loop, so use one here too."}]
+        }
       ]
     },
     {
-      "level": "N5",
-      "topic": "Traversing a 1-D array",
-      "pseudocode": [
-        "DECLARE scores INITIALLY [75, 82, 93, 65, 78]",
-        "SET highestScore TO scores[0]",
-        "FOR index FROM 1 TO LENGTH(scores) - 1",
-        "    IF scores[index] > highestScore THEN",
-        "        SET highestScore TO scores[index]",
-        "    ENDIF",
-        "ENDFOR",
-        "DISPLAY \"The highest score is\", highestScore"
+      "id": "ah",
+      "label": "Advanced Higher",
+      "choose": [
+        {
+          "skill": "Write a constructor",
+          "task": "The constructor sets up each new object. Which line starts it?",
+          "pseudocode": [
+            "CLASS Vehicle",
+            "    PROPERTY model AS STRING",
+            "    PROPERTY year AS INTEGER",
+            "    CONSTRUCTOR(model, year)",
+            "        SET this.model TO model",
+            "        SET this.year TO year",
+            "    ENDCONSTRUCTOR",
+            "ENDCLASS",
+            "",
+            "DECLARE car INITIALLY Vehicle(\"Corsa\", 2021)",
+            "DISPLAY car.model, car.year"
+          ],
+          "code": [
+            "class Vehicle:",
+            "    ____",
+            "        self.model = model",
+            "        self.year = year",
+            "",
+            "car = Vehicle(\"Corsa\", 2021)",
+            "print(car.model, car.year)"
+          ],
+          "options": [
+            "def __init__(self, model, year):",
+            "def __init__(model, year):",
+            "def Vehicle(self, model, year):",
+            "def init(self, model, year):"
+          ],
+          "hints": [
+            "Python's constructor has a special name, with two underscores on each side.",
+            "Every method in a class needs one extra parameter at the start, which is the object itself."
+          ],
+          "steps": [
+            "The constructor is always called `__init__`.",
+            "Its first parameter is `self`, the new object. The pseudocode calls this `this`.",
+            "Then come the values passed in: `model` and `year`."
+          ]
+        },
+        {
+          "skill": "Create an object",
+          "task": "Which line makes an object of the class?",
+          "pseudocode": [
+            "CLASS Counter",
+            "    PROPERTY value AS INTEGER",
+            "    CONSTRUCTOR(start)",
+            "        SET this.value TO start",
+            "    ENDCONSTRUCTOR",
+            "    METHOD increase()",
+            "        SET this.value TO this.value + 1",
+            "    ENDMETHOD",
+            "ENDCLASS",
+            "",
+            "DECLARE clicks INITIALLY Counter(5)",
+            "clicks.increase()",
+            "DISPLAY clicks.value"
+          ],
+          "code": [
+            "class Counter:",
+            "    def __init__(self, start):",
+            "        self.value = start",
+            "    def increase(self):",
+            "        self.value = self.value + 1",
+            "",
+            "____",
+            "clicks.increase()",
+            "print(clicks.value)"
+          ],
+          "options": [
+            "clicks = Counter(5)",
+            "clicks = Counter",
+            "clicks = Counter(self, 5)",
+            "clicks = Counter.__init__(5)"
+          ],
+          "hints": [
+            "The class name is used like a function. What does the constructor need to be given?",
+            "Python fills in `self` by itself, so only the other parameters are passed."
+          ],
+          "steps": [
+            "`Counter(...)` makes a new object and runs `__init__`.",
+            "`self` is passed automatically, so only `start` needs a value.",
+            "So the line is `clicks = Counter(5)`"
+          ]
+        },
+        {
+          "skill": "Inherit from another class",
+          "task": "An electric car is a kind of vehicle. Which line makes it a subclass?",
+          "pseudocode": [
+            "CLASS Vehicle",
+            "    PROPERTY model AS STRING",
+            "    CONSTRUCTOR(model)",
+            "        SET this.model TO model",
+            "    ENDCONSTRUCTOR",
+            "    METHOD describe()",
+            "        DISPLAY \"Model:\", this.model",
+            "    ENDMETHOD",
+            "ENDCLASS",
+            "",
+            "CLASS ElectricCar INHERITS Vehicle",
+            "    METHOD charge()",
+            "        DISPLAY this.model, \"is charging\"",
+            "    ENDMETHOD",
+            "ENDCLASS",
+            "",
+            "DECLARE car INITIALLY ElectricCar(\"Leaf\")",
+            "car.describe()",
+            "car.charge()"
+          ],
+          "code": [
+            "class Vehicle:",
+            "    def __init__(self, model):",
+            "        self.model = model",
+            "    def describe(self):",
+            "        print(\"Model:\", self.model)",
+            "",
+            "____",
+            "    def charge(self):",
+            "        print(self.model, \"is charging\")",
+            "",
+            "car = ElectricCar(\"Leaf\")",
+            "car.describe()",
+            "car.charge()"
+          ],
+          "options": [
+            "class ElectricCar(Vehicle):",
+            "class ElectricCar:",
+            "class Vehicle(ElectricCar):",
+            "class ElectricCar inherits Vehicle:"
+          ],
+          "hints": [
+            "The new class has to say which class it gets its properties and methods from.",
+            "The superclass goes in brackets after the name of the new class."
+          ],
+          "steps": [
+            "The subclass is the new class, `ElectricCar`.",
+            "The superclass goes in the brackets: `Vehicle`.",
+            "`ElectricCar` now has `Vehicle`'s constructor and its `describe` method too."
+          ]
+        },
+        {
+          "skill": "Find an item in a 2-D array",
+          "task": "Which line displays the item at this row and column?",
+          "pseudocode": [
+            "DECLARE seats INITIALLY [[\"A1\", \"A2\", \"A3\"], [\"B1\", \"B2\", \"B3\"]]",
+            "FOR row FROM 0 TO 1",
+            "    FOR column FROM 0 TO 2",
+            "        DISPLAY seats[row][column]",
+            "    ENDFOR",
+            "ENDFOR"
+          ],
+          "code": [
+            "seats = [[\"A1\", \"A2\", \"A3\"], [\"B1\", \"B2\", \"B3\"]]",
+            "for row in range(2):",
+            "    for column in range(3):",
+            "        ____"
+          ],
+          "options": [
+            "print(seats[row][column])",
+            "print(seats[column][row])",
+            "print(seats[row, column])",
+            "print(seats[row])"
+          ],
+          "hints": [
+            "A 2-D array in Python is a list of lists. Which list do you choose first?",
+            "`seats[row]` is a whole row. The column then picks one item from it, in its own square brackets."
+          ],
+          "steps": [
+            "`seats[row]` is one of the inner lists.",
+            "`[column]` then picks one item from that row.",
+            "Each index has its own brackets: `seats[row][column]`"
+          ]
+        },
+        {
+          "skill": "Add an object to an array",
+          "task": "Which line adds a new pupil to the array of objects?",
+          "pseudocode": [
+            "CLASS Pupil",
+            "    PROPERTY name AS STRING",
+            "    CONSTRUCTOR(name)",
+            "        SET this.name TO name",
+            "    ENDCONSTRUCTOR",
+            "ENDCLASS",
+            "",
+            "DECLARE register INITIALLY []",
+            "FOR EACH name FROM [\"Rory\", \"Skye\"]",
+            "    register.APPEND(Pupil(name))",
+            "ENDFOR",
+            "FOR EACH pupil FROM register",
+            "    DISPLAY pupil.name",
+            "ENDFOR"
+          ],
+          "code": [
+            "class Pupil:",
+            "    def __init__(self, name):",
+            "        self.name = name",
+            "",
+            "register = []",
+            "for name in [\"Rory\", \"Skye\"]:",
+            "    ____",
+            "for pupil in register:",
+            "    print(pupil.name)"
+          ],
+          "options": [
+            "register.append(Pupil(name))",
+            "register = Pupil(name)",
+            "register.append(name)",
+            "Pupil(name).append(register)"
+          ],
+          "hints": [
+            "Two things happen on this line: an object is made, and it is added to the array.",
+            "The last loop uses `pupil.name`, so the array must hold objects, not plain text."
+          ],
+          "steps": [
+            "`Pupil(name)` makes the object.",
+            "`register.append( )` adds one item to the end of the list.",
+            "Together: `register.append(Pupil(name))`"
+          ]
+        }
       ],
-      "solution": [
-        "scores = [75, 82, 93, 65, 78]",
-        "highestScore = scores[0]",
-        "for index in range(1, len(scores)):",
-        "    if scores[index] > highestScore:",
-        "        highestScore = scores[index]",
-        "print(\"The highest score is\", highestScore)"
+      "blanks": [
+        {
+          "skill": "Bubble sort",
+          "task": "Fill in the blanks to sort the array into ascending order.",
+          "pseudocode": [
+            "FUNCTION bubbleSort(arr)",
+            "    SET n TO LENGTH(arr)",
+            "    SET swapped TO True",
+            "    WHILE swapped = True AND n > 1",
+            "        SET swapped TO False",
+            "        FOR i FROM 0 TO n - 2",
+            "            IF arr[i] > arr[i + 1] THEN",
+            "                SWAP arr[i] WITH arr[i + 1]",
+            "                SET swapped TO True",
+            "            ENDIF",
+            "        ENDFOR",
+            "        SET n TO n - 1",
+            "    ENDWHILE",
+            "    RETURN arr",
+            "ENDFUNCTION",
+            "",
+            "DECLARE numbers INITIALLY [29, 10, 14, 37, 13]",
+            "DISPLAY bubbleSort(numbers)"
+          ],
+          "code": [
+            "def bubbleSort(arr):",
+            "    n = len(arr)",
+            "    swapped = True",
+            "    while swapped == True and n > 1:",
+            "        swapped = ____",
+            "        for i in range(____):",
+            "            if arr[i] ____ arr[i + 1]:",
+            "                arr[i], arr[i + 1] = ____",
+            "                swapped = True",
+            "        n = n - 1",
+            "    return arr",
+            "",
+            "numbers = [29, 10, 14, 37, 13]",
+            "print(bubbleSort(numbers))"
+          ],
+          "blanks": [
+            { "answers": ["False"], "hint": "At the start of each pass, nothing has been swapped yet." },
+            {
+              "answers": [
+                "n - 1",
+                "0, n - 1"
+              ],
+              "hint": "The last value of `i` should be n - 2, and `range( )` stops one before its number."
+            },
+            {
+              "answers": [">"],
+              "hint": "Ascending order means smallest first, so swap when the left item is bigger."
+            },
+            {
+              "answers": ["arr[i + 1], arr[i]"],
+              "hint": "To swap in one line, write the same two items the other way round."
+            }
+          ],
+          "steps": [
+            "`swapped` is reset to `False` at the start of each pass. If it stays `False`, the array is sorted.",
+            "`range(n - 1)` gives 0 to n - 2, so `arr[i + 1]` never goes past the end.",
+            "If two neighbours are in the wrong order, `a, b = b, a` swaps them."
+          ],
+          "tests": [
+            {},
+            { "swap": [["[29, 10, 14, 37, 13]", "[5, 4, 3, 2, 1, 0]"]] },
+            { "swap": [["[29, 10, 14, 37, 13]", "[1, 2, 2, 9, 3, 8]"]] }
+          ]
+        },
+        {
+          "skill": "Binary search",
+          "task": "The array is sorted. Fill in the blanks to find the target by halving the search each time.",
+          "pseudocode": [
+            "FUNCTION binarySearch(arr, target)",
+            "    SET low TO 0",
+            "    SET high TO LENGTH(arr) - 1",
+            "    WHILE low <= high",
+            "        SET mid TO (low + high) DIV 2",
+            "        IF arr[mid] = target THEN",
+            "            RETURN mid",
+            "        ELSE IF arr[mid] < target THEN",
+            "            SET low TO mid + 1",
+            "        ELSE",
+            "            SET high TO mid - 1",
+            "        ENDIF",
+            "    ENDWHILE",
+            "    RETURN -1",
+            "ENDFUNCTION",
+            "",
+            "DECLARE numbers INITIALLY [4, 8, 15, 16, 23, 42, 57]",
+            "RECEIVE target (INTEGER) FROM KEYBOARD",
+            "DISPLAY \"Position:\", binarySearch(numbers, target)"
+          ],
+          "code": [
+            "def binarySearch(arr, target):",
+            "    low = 0",
+            "    high = len(arr) - 1",
+            "    while ____:",
+            "        mid = ____",
+            "        if arr[mid] == target:",
+            "            return mid",
+            "        elif arr[mid] < target:",
+            "            low = ____",
+            "        else:",
+            "            high = ____",
+            "    return -1",
+            "",
+            "numbers = [4, 8, 15, 16, 23, 42, 57]",
+            "target = int(input())",
+            "print(\"Position:\", binarySearch(numbers, target))"
+          ],
+          "blanks": [
+            {
+              "answers": ["low <= high"],
+              "hint": "Keep going while there is still something left to search. When only one item is left, `low` and `high` are the same."
+            },
+            {
+              "answers": [
+                "(low + high) // 2",
+                "int((low + high) / 2)"
+              ],
+              "hint": "The middle has to be a whole number, because it is a position. Which sign is whole number division?"
+            },
+            {
+              "answers": ["mid + 1"],
+              "hint": "The middle item was too small, so the target is above it. The middle itself has been checked."
+            },
+            { "answers": ["mid - 1"], "hint": "The middle item was too big, so the target is below it." }
+          ],
+          "steps": [
+            "The search goes on while `low` hasn't passed `high`.",
+            "`//` gives a whole number for the middle position.",
+            "If the middle item is too small, search above it. If it is too big, search below it."
+          ],
+          "tests": [{"inputs": ["42"]}, {"inputs": ["4"]}, {"inputs": ["57"]}, {"inputs": ["16"]}, {"inputs": ["20"]}]
+        },
+        {
+          "skill": "Override a method",
+          "task": "A savings account is a kind of bank account that also pays interest. Fill in the blanks.",
+          "pseudocode": [
+            "CLASS Account",
+            "    PROPERTY owner AS STRING",
+            "    PROPERTY balance AS REAL",
+            "    CONSTRUCTOR(owner, balance)",
+            "        SET this.owner TO owner",
+            "        SET this.balance TO balance",
+            "    ENDCONSTRUCTOR",
+            "    METHOD describe()",
+            "        DISPLAY this.owner, \"has\", this.balance",
+            "    ENDMETHOD",
+            "ENDCLASS",
+            "",
+            "CLASS SavingsAccount INHERITS Account",
+            "    PROPERTY rate AS REAL",
+            "    CONSTRUCTOR(owner, balance, rate)",
+            "        SUPER(owner, balance)",
+            "        SET this.rate TO rate",
+            "    ENDCONSTRUCTOR",
+            "    OVERRIDE METHOD describe()",
+            "        DISPLAY this.owner, \"saves\", this.balance, \"at\", this.rate, \"percent\"",
+            "    ENDMETHOD",
+            "ENDCLASS",
+            "",
+            "DECLARE saver INITIALLY SavingsAccount(\"Morag\", 250, 3)",
+            "saver.describe()"
+          ],
+          "code": [
+            "class Account:",
+            "    def __init__(self, owner, balance):",
+            "        self.owner = owner",
+            "        self.balance = balance",
+            "    def describe(self):",
+            "        print(self.owner, \"has\", self.balance)",
+            "",
+            "class SavingsAccount(____):",
+            "    def __init__(self, owner, balance, rate):",
+            "        super().____(owner, balance)",
+            "        ____ = rate",
+            "    def ____(self):",
+            "        print(self.owner, \"saves\", self.balance, \"at\", self.rate, \"percent\")",
+            "",
+            "saver = SavingsAccount(\"Morag\", 250, 3)",
+            "saver.describe()"
+          ],
+          "blanks": [
+            { "answers": ["Account"], "hint": "The superclass goes in the brackets." },
+            {
+              "answers": ["__init__"],
+              "hint": "This runs the superclass's constructor. What is a constructor always called in Python?"
+            },
+            {
+              "answers": ["self.rate"],
+              "hint": "A property of the object needs `self` and a dot in front of it."
+            },
+            {
+              "answers": ["describe"],
+              "hint": "To replace a method from the superclass, the new one needs exactly the same name."
+            }
+          ],
+          "steps": [
+            "`class SavingsAccount(Account):` inherits from `Account`.",
+            "`super().__init__(owner, balance)` lets the superclass set up its own properties.",
+            "`self.rate` is the extra property.",
+            "A method with the same name, `describe`, replaces the one that was inherited."
+          ]
+        },
+        {
+          "skill": "Stack: push and pop",
+          "task": "The last item in is the first one out. Fill in the blanks.",
+          "pseudocode": [
+            "CLASS Stack",
+            "    PROPERTY items AS ARRAY",
+            "    CONSTRUCTOR()",
+            "        SET this.items TO []",
+            "    ENDCONSTRUCTOR",
+            "    METHOD push(item)",
+            "        this.items.APPEND(item)",
+            "    ENDMETHOD",
+            "    METHOD pop()",
+            "        IF LENGTH(this.items) = 0 THEN",
+            "            RETURN \"Stack is empty\"",
+            "        ELSE",
+            "            RETURN this.items.POP()",
+            "        ENDIF",
+            "    ENDMETHOD",
+            "ENDCLASS",
+            "",
+            "DECLARE pages INITIALLY Stack()",
+            "pages.push(\"Home\")",
+            "pages.push(\"News\")",
+            "DISPLAY pages.pop()",
+            "DISPLAY pages.pop()",
+            "DISPLAY pages.pop()"
+          ],
+          "code": [
+            "class Stack:",
+            "    def __init__(self):",
+            "        self.items = ____",
+            "    def push(____):",
+            "        self.items.____(item)",
+            "    def pop(self):",
+            "        if ____ == 0:",
+            "            return \"Stack is empty\"",
+            "        else:",
+            "            return self.items.pop()",
+            "",
+            "pages = Stack()",
+            "pages.push(\"Home\")",
+            "pages.push(\"News\")",
+            "print(pages.pop())",
+            "print(pages.pop())",
+            "print(pages.pop())"
+          ],
+          "blanks": [
+            { "answers": ["[]"], "hint": "A new stack has nothing in it, so this is an empty list." },
+            {
+              "answers": ["self, item"],
+              "hint": "Every method's first parameter is the object itself. Then comes the item to add."
+            },
+            { "answers": ["append"], "hint": "The list method that adds one item to the end." },
+            {
+              "answers": ["len(self.items)"],
+              "hint": "How many items are in the object's list? Remember `self`."
+            }
+          ],
+          "steps": [
+            "The stack starts as an empty list, `[]`.",
+            "`push` takes the object and the item: `self, item`.",
+            "`append( )` adds to the end, and `pop( )` takes from the end, so the last in is the first out.",
+            "`len(self.items)` is 0 when the stack is empty."
+          ]
+        },
+        {
+          "skill": "Doubly linked list: insert at the end",
+          "task": "Each node links to the next one and the previous one. Fill in the blanks.",
+          "pseudocode": [
+            "CLASS Node",
+            "    PROPERTY data",
+            "    PROPERTY next",
+            "    PROPERTY previous",
+            "    CONSTRUCTOR(data)",
+            "        SET this.data TO data",
+            "        SET this.next TO NULL",
+            "        SET this.previous TO NULL",
+            "    ENDCONSTRUCTOR",
+            "ENDCLASS",
+            "",
+            "CLASS DoublyLinkedList",
+            "    PROPERTY head",
+            "    PROPERTY tail",
+            "    CONSTRUCTOR()",
+            "        SET this.head TO NULL",
+            "        SET this.tail TO NULL",
+            "    ENDCONSTRUCTOR",
+            "    METHOD insertAtEnd(data)",
+            "        SET newNode TO Node(data)",
+            "        IF this.head = NULL THEN",
+            "            SET this.head TO newNode",
+            "            SET this.tail TO newNode",
+            "        ELSE",
+            "            SET newNode.previous TO this.tail",
+            "            SET this.tail.next TO newNode",
+            "            SET this.tail TO newNode",
+            "        ENDIF",
+            "    ENDMETHOD",
+            "ENDCLASS",
+            "",
+            "DECLARE songs INITIALLY DoublyLinkedList()",
+            "songs.insertAtEnd(\"Intro\")",
+            "songs.insertAtEnd(\"Verse\")",
+            "songs.insertAtEnd(\"Chorus\")",
+            "DISPLAY songs.head.data, songs.head.next.data, songs.tail.data",
+            "DISPLAY songs.tail.previous.data"
+          ],
+          "code": [
+            "class Node:",
+            "    def __init__(self, data):",
+            "        self.data = data",
+            "        self.next = None",
+            "        self.previous = None",
+            "",
+            "class DoublyLinkedList:",
+            "    def __init__(self):",
+            "        self.head = None",
+            "        self.tail = None",
+            "    def insertAtEnd(self, data):",
+            "        newNode = ____",
+            "        if self.head == ____:",
+            "            self.head = newNode",
+            "            self.tail = newNode",
+            "        else:",
+            "            newNode.previous = ____",
+            "            self.tail.next = ____",
+            "            self.tail = newNode",
+            "",
+            "songs = DoublyLinkedList()",
+            "songs.insertAtEnd(\"Intro\")",
+            "songs.insertAtEnd(\"Verse\")",
+            "songs.insertAtEnd(\"Chorus\")",
+            "print(songs.head.data, songs.head.next.data, songs.tail.data)",
+            "print(songs.tail.previous.data)"
+          ],
+          "blanks": [
+            { "answers": ["Node(data)"], "hint": "Make a new object of the `Node` class, holding the data." },
+            { "answers": ["None"], "hint": "This is Python's word for NULL, with a capital letter." },
+            {
+              "answers": ["self.tail"],
+              "hint": "The node before the new one is the one that is last at the moment."
+            },
+            { "answers": ["newNode"], "hint": "The old last node now links forward to the new one." }
+          ],
+          "steps": [
+            "`Node(data)` makes a new node with no links yet.",
+            "If the list is empty (`self.head` is `None`), the new node is both the head and the tail.",
+            "Otherwise, the new node links back to the old tail, and the old tail links forward to the new node.",
+            "Then the new node becomes the tail."
+          ]
+        }
       ],
-      "hints": [
-        "Create a list with the given values",
-        "Initialize highestScore with the first element",
-        "Use range(1, len(scores)) to iterate from index 1 to the end",
-        "Compare each element with the current highestScore",
-        "Update highestScore if a larger value is found",
-        "Use print() to display the result"
-      ]
-    },
-    {
-      "level": "N5",
-      "topic": "Running total within loop",
-      "pseudocode": [
-        "SET total TO 0",
-        "FOR counter FROM 1 TO 5",
-        "    RECEIVE number FROM KEYBOARD",
-        "    SET total TO total + number",
-        "ENDFOR",
-        "SET average TO total / 5",
-        "DISPLAY average"
-      ],
-      "solution": [
-        "total = 0",
-        "for counter in range(1, 6):",
-        "    number = int(input())",
-        "    total = total + number",
-        "average = total / 5",
-        "print(average)"
-      ],
-      "hints": [
-        "Initialize a variable to 0",
-        "In Python, range(1, 6) goes from 1 to 5",
-        "Use input() to get user input and int() to convert to integer",
-        "Add the current value to total",
-        "Calculate the average by dividing total by 5",
-        "Use print() to display the result"
-      ]
-    },
-    {
-      "level": "N5",
-      "topic": "Selection constructs",
-      "pseudocode": [
-        "RECEIVE temperature FROM KEYBOARD",
-        "IF temperature <= 0 THEN",
-        "    DISPLAY \"Freezing\"",
-        "ELSE",
-        "    IF temperature <= 10 THEN",
-        "        DISPLAY \"Cold\"",
-        "    ELSE",
-        "        IF temperature <= 20 THEN",
-        "            DISPLAY \"Cool\"",
-        "        ELSE",
-        "            IF temperature <= 30 THEN",
-        "                DISPLAY \"Warm\"",
-        "            ELSE",
-        "                DISPLAY \"Hot\"",
-        "            ENDIF",
-        "        ENDIF",
-        "    ENDIF",
-        "ENDIF"
-      ],
-      "solution": [
-        "temperature = int(input())",
-        "if temperature <= 0:",
-        "    print(\"Freezing\")",
-        "else:",
-        "    if temperature <= 10:",
-        "        print(\"Cold\")",
-        "    else:",
-        "        if temperature <= 20:",
-        "            print(\"Cool\")",
-        "        else:",
-        "            if temperature <= 30:",
-        "                print(\"Warm\")",
-        "            else:",
-        "                print(\"Hot\")"
-      ],
-      "hints": [
-        "Use input() to get user input and int() to convert to integer",
-        "Use nested if-else statements for multiple conditions",
-        "Check from coldest to hottest temperature ranges",
-        "Remember to use proper indentation for nested statements",
-        "Use print() to display the appropriate message"
-      ]
-    },
-    {
-      "level": "N5",
-      "topic": "Input validation",
-      "pseudocode": [
-        "RECEIVE userInput FROM KEYBOARD",
-        "WHILE userInput < 1 OR userInput > 10 DO",
-        "    DISPLAY \"Error: Please enter a number between 1 and 10\"",
-        "    RECEIVE userInput FROM KEYBOARD",
-        "ENDWHILE",
-        "DISPLAY \"Valid input received:\", userInput"
-      ],
-      "solution": [
-        "userInput = int(input())",
-        "while userInput < 1 or userInput > 10:",
-        "    print(\"Error: Please enter a number between 1 and 10\")",
-        "    userInput = int(input())",
-        "print(\"Valid input received:\", userInput)"
-      ],
-      "hints": [
-        "Use input() to get user input and int() to convert to integer",
-        "Use a while loop to continue until valid input is received. The OR operator checks if either condition is true.",
-        "Inside the loop, display an error message",
-        "Get new input from the user inside the loop",
-        "Once valid input is received, display a confirmation message"
-      ]
-    },
-    {
-      "level": "Higher",
-      "topic": "Find Minimum Value",
-      "pseudocode": [
-        "FUNCTION findMinimum(arr)",
-        "    SET min TO arr[0]",
-        "    FOR i FROM 1 TO LENGTH(arr) - 1",
-        "        IF arr[i] < min THEN",
-        "            SET min TO arr[i]",
-        "        ENDIF",
-        "    ENDFOR",
-        "    RETURN min",
-        "ENDFUNCTION",
-        "",
-        "DECLARE numbers INITIALLY [45, 12, 89, 2, 34, 67]",
-        "SET minValue TO findMinimum(numbers)",
-        "DISPLAY \"Minimum value:\", minValue"
-      ],
-      "solution": [
-        "def find_minimum(arr):",
-        "    min_val = arr[0]",
-        "    for num in arr[1:]:",
-        "        if num < min_val:",
-        "            min_val = num",
-        "    return min_val",
-        "",
-        "numbers = [45, 12, 89, 2, 34, 67]",
-        "min_value = find_minimum(numbers)",
-        "print(\"Minimum value: \"+ str(min_value))"
-      ],
-      "hints": [
-        "Use a loop to iterate through the list",
-        "Compare each element to the current minimum",
-        "Update the minimum if a smaller value is found"
-      ]
-    },
-    {
-      "level": "Higher",
-      "topic": "Averaging Values",
-      "pseudocode": [
-        "FUNCTION calculateAverage(scores)",
-        "    SET total TO 0",
-        "    FOR EACH score IN scores",
-        "        total = total + score",
-        "    ENDFOR",
-        "    RETURN total / LENGTH(scores)",
-        "ENDFUNCTION",
-        "",
-        "DECLARE scores INITIALLY [78, 85, 62, 90, 74]",
-        "SET average TO calculateAverage(scores)",
-        "DISPLAY \"Average score:\", average"
-      ],
-      "solution": [
-        "def calculate_average(scores):",
-        "    total = sum(scores)",
-        "    return total / len(scores)",
-        "",
-        "scores = [78, 85, 62, 90, 74]",
-        "average = calculate_average(scores)",
-        "print(\"Average score: \" + str(average))"
-      ],
-      "hints": [
-        "Define a function to calculate the average of a list",
-        "Use a loop or sum() to add up the scores",
-        "Divide the total by the length of the list"
-      ]
-    },
-    {
-      "level": "Higher",
-      "topic": "Reverse Array",
-      "pseudocode": [
-        "FUNCTION reverseArray(arr)",
-        "    SET start TO 0",
-        "    SET end TO LENGTH(arr) - 1",
-        "    WHILE start < end",
-        "        SWAP arr[start] WITH arr[end]",
-        "        INCREMENT start",
-        "        DECREMENT end",
-        "    ENDWHILE",
-        "    RETURN arr",
-        "ENDFUNCTION",
-        "",
-        "DECLARE numbers INITIALLY [10, 20, 30, 40, 50]",
-        "SET reversedArray TO reverseArray(numbers)",
-        "DISPLAY \"Reversed array:\", reversedArray"
-      ],
-      "solution": [
-        "def reverse_array(arr):",
-        "    start, end = 0, len(arr) - 1",
-        "    while start < end:",
-        "        arr[start], arr[end] = arr[end], arr[start]",
-        "        start += 1",
-        "        end -= 1",
-        "    return arr",
-        "",
-        "numbers = [10, 20, 30, 40, 50]",
-        "reversed_array = reverse_array(numbers)",
-        "print(\"Reversed array: \" + reversed_array)"
-      ],
-      "hints": [
-        "Use two pointers (start and end)",
-        "Swap elements at start and end",
-        "Move the pointers inward"
-      ]
-    },
-    {
-      "level": "Higher",
-      "topic": "Count Occurrences",
-      "pseudocode": [
-        "FUNCTION countOccurrences(arr, value)",
-        "    SET count TO 0",
-        "    FOR EACH item IN arr",
-        "        IF item = value THEN",
-        "            INCREMENT count",
-        "        ENDIF",
-        "    ENDFOR",
-        "    RETURN count",
-        "ENDFUNCTION",
-        "",
-        "DECLARE numbers INITIALLY [1, 3, 5, 3, 7, 3, 9]",
-        "RECEIVE target FROM KEYBOARD",
-        "SET occurrences TO countOccurrences(numbers, target)",
-        "DISPLAY \"Occurrences:\", occurrences"
-      ],
-      "solution": [
-        "def count_occurrences(arr, value):",
-        "    count = 0",
-        "    for item in arr:",
-        "        if item == value:",
-        "            count += 1",
-        "    return count",
-        "",
-        "numbers = [1, 3, 5, 3, 7, 3, 9]",
-        "target = int(input(\"Enter value to count: \"))",
-        "occurrences = count_occurrences(numbers, target)",
-        "print(\"Occurrences: \"+ str(occurrences))"
-      ],
-      "hints": [
-        "Use a loop to iterate through the list",
-        "Compare each element with the target value",
-        "Increase the counter if a match is found"
-      ]
-    },
-    {
-      "level": "Higher",
-      "topic": "Palindrome Check",
-      "pseudocode": [
-        "FUNCTION isPalindrome(word)",
-        "    SET reversed TO REVERSE(word)",
-        "    IF word = reversed THEN",
-        "        RETURN True",
-        "    ELSE",
-        "        RETURN False",
-        "    ENDIF",
-        "ENDFUNCTION",
-        "",
-        "RECEIVE inputWord FROM KEYBOARD",
-        "SET result TO isPalindrome(inputWord)",
-        "DISPLAY \"Is palindrome:\", result"
-      ],
-      "solution": [
-        "def is_palindrome(word):",
-        "    return word == word[::-1]",
-        "",
-        "input_word = input(\"Enter a word: \")",
-        "result = is_palindrome(input_word)",
-        "print(\"Is palindrome: \" + result)"
-      ],
-      "hints": [
-        "Reverse the string using slicing",
-        "Compare the original and reversed strings"
-      ]
-    },
-    {
-      "level": "Higher",
-      "topic": "Linear Search Algorithm",
-      "pseudocode": [
-        "FUNCTION linearSearch(arr, target)",
-        "    FOR i FROM 0 TO LENGTH(arr) - 1",
-        "        IF arr[i] = target THEN",
-        "            RETURN i",
-        "        ENDIF",
-        "    ENDFOR",
-        "    RETURN -1",
-        "ENDFUNCTION",
-        "",
-        "DECLARE numbers INITIALLY [3, 7, 11, 19, 23, 29, 31]",
-        "RECEIVE searchValue FROM KEYBOARD",
-        "SET result TO linearSearch(numbers, searchValue)",
-        "IF result = -1 THEN",
-        "    DISPLAY \"Value not found\"",
-        "ELSE",
-        "    DISPLAY \"Value found at index\", result",
-        "ENDIF"
-      ],
-      "solution": [
-        "def linear_search(arr, target):",
-        "    for i in range(len(arr)):",
-        "        if arr[i] == target:",
-        "            return i",
-        "    return -1",
-        "",
-        "numbers = [3, 7, 11, 19, 23, 29, 31]",
-        "search_value = int(input(\"Enter value to search: \"))",
-        "result = linear_search(numbers, search_value)",
-        "if result == -1:",
-        "    print(\"Value not found\")",
-        "else:",
-        "    print(\"Value found at index \" + str(result))"
-      ],
-      "hints": [
-        "Use a loop to iterate through the array",
-        "Compare each element with the target value",
-        "Return the index if found, otherwise return -1",
-        "Get user input and convert it to integer",
-        "Call the linear search function and display the result"
-      ]
-    },
-    {
-      "level": "Higher",
-      "topic": "Basic Arithmetic Operations",
-      "pseudocode": [
-        "DECLARE price, discount, finalPrice",
-        "RECEIVE price FROM KEYBOARD",
-        "RECEIVE discount FROM KEYBOARD",
-        "SET finalPrice TO price - (price * discount / 100)",
-        "DISPLAY \"Final price:\", finalPrice"
-      ],
-      "solution": [
-        "price = float(input(\"Enter the price: \"))",
-        "discount = float(input(\"Enter the discount percentage: \"))",
-        "final_price = price - (price * discount / 100)",
-        "print(\"Final price: \" + str(final_price))"
-      ],
-      "hints": [
-        "Prompt the user for the price and discount percentage",
-        "Calculate the final price using the formula: price - (price * discount / 100)",
-        "Display the result"
-      ]
-    },
-    {
-      "level": "Higher",
-      "topic": "Fibonacci Sequence",
-      "pseudocode": [
-        "FUNCTION fibonacci(n)",
-        "    IF n <= 1 THEN",
-        "        RETURN n",
-        "    ELSE",
-        "        RETURN fibonacci(n - 1) + fibonacci(n - 2)",
-        "    ENDIF",
-        "ENDFUNCTION",
-        "",
-        "RECEIVE number FROM KEYBOARD",
-        "DISPLAY \"Fibonacci:\", fibonacci(number)"
-      ],
-      "solution": [
-        "def fibonacci(n):",
-        "    if n <= 1:",
-        "        return n",
-        "    else:",
-        "        return fibonacci(n - 1) + fibonacci(n - 2)",
-        "",
-        "number = int(input(\"Enter Fibonacci position: \"))",
-        "print(\"Fibonacci: \" + str(fibonacci(number)))"
-      ],
-      "hints": [
-        "Use recursion with base cases for 0 and 1",
-        "Return the sum of the two previous Fibonacci numbers"
-      ]
-    },
-    {
-      "level": "Higher",
-      "topic": "Find the number of characters in the longest surname",
-      "pseudocode": [
-        "SET surnames TO ['Allan', 'Brown', 'Crawford', 'Donaldson', 'Evans']",
-        "SET maxChars TO LENGTH OF surnames[0]",
-        "FOR index = 1 TO LENGTH OF surnames -1 DO",
-        "    IF LENGTH OF surnames[index] > maxChars THEN",
-        "        SET maxChars TO LENGTH OF surnames[index]",
-        "    END IF",
-        "END LOOP",
-        "DISPLAY \"The number of characters in the longest surname is: \" + str(maxChars))"
-      ],
-      "solution": [
-        "surnames = ['Allan', 'Brown', 'Crawford', 'Donaldson', 'Evans']",
-        "maxChars = len(surnames[0])",
-        "for index in range(1,len(surnames)):",
-        "    if len(surnames[index]) > maxChars:",
-        "        maxChars = len(surnames[index])",
-        "",
-        "print(\"The number of characters in the longest surname is: \" + str(maxChars))"
-      ],
-      "hints": [
-        "Set up the surnames array with the correct values",
-        "Set the maxChars value to the length of the first surname in the array",
-        "Loop for all other items in the array",
-        "If length of current surname is greater than the value of maxChars",
-        "Adjust the value of maxChars",
-        "Remember to concatenate the value correctly (converting it to a string helps)"
-      ]
-    },
-    {
-      "level": "Advanced Higher",
-      "topic": "2D Array Weather Data Analysis",
-      "pseudocode": [
-        "DECLARE weatherData AS 2D ARRAY OF FLOAT",
-        "",
-        "METHOD recordTemperature(city, month, temperature)",
-        "    SET weatherData[city][month] TO temperature",
-        "ENDMETHOD",
-        "",
-        "METHOD calculateAnnualAverageTemperature(city)",
-        "    DECLARE totalTemperature INITIALLY 0",
-        "    DECLARE monthCount INITIALLY 12",
-        "    ",
-        "    FOR month FROM 0 TO 11",
-        "        totalTemperature += weatherData[city][month]",
-        "    ENDFOR",
-        "    ",
-        "    RETURN totalTemperature / monthCount",
-        "ENDMETHOD",
-        "",
-        "METHOD findHottestMonth(city)",
-        "    DECLARE hottestTemperature INITIALLY -99999",
-        "    DECLARE hottestMonth INITIALLY -1",
-        "    ",
-        "    FOR month FROM 0 TO 11",
-        "        IF weatherData[city][month] > hottestTemperature THEN",
-        "            SET hottestTemperature TO weatherData[city][month]",
-        "            SET hottestMonth TO month",
-        "        ENDIF",
-        "    ENDFOR",
-        "    ",
-        "    RETURN hottestMonth",
-        "ENDMETHOD"
-      ],
-      "solution": [
-        "import numpy as np",
-        "",
-        "class WeatherTracker:",
-        "    def __init__(self, num_cities):",
-        "        self.weather_data = np.zeros((num_cities, 12))",
-        "    ",
-        "    def record_temperature(self, city, month, temperature):",
-        "        self.weather_data[city][month] = temperature",
-        "    ",
-        "    def calculate_annual_average_temperature(self, city):",
-        "        return np.mean(self.weather_data[city])",
-        "    ",
-        "    def find_hottest_month(self, city):",
-        "        return np.argmax(self.weather_data[city])"
-      ],
-      "hints": [
-        "Use a 2D array to store temperature data for multiple cities and months",
-        "Demonstrate working with multidimensional arrays",
-        "Include methods for calculating averages and finding extreme values"
-      ]
-    },
-    {
-      "level": "Advanced Higher",
-      "topic": "Records and Arrays of Records Product Inventory",
-      "pseudocode": [
-        "RECORD Product",
-        "    PROPERTY productID AS INTEGER",
-        "    PROPERTY name AS STRING",
-        "    PROPERTY price AS FLOAT",
-        "    PROPERTY quantity AS INTEGER",
-        "ENDRECORD",
-        "",
-        "DECLARE inventory AS ARRAY OF Product",
-        "",
-        "METHOD addProduct(productID, name, price, quantity)",
-        "    DECLARE newProduct AS Product",
-        "    SET newProduct.productID TO productID",
-        "    SET newProduct.name TO name",
-        "    SET newProduct.price TO price",
-        "    SET newProduct.quantity TO quantity",
-        "    ",
-        "    inventory.APPEND(newProduct)",
-        "ENDMETHOD",
-        "",
-        "METHOD calculateTotalInventoryValue()",
-        "    DECLARE totalValue INITIALLY 0",
-        "    ",
-        "    FOR EACH product IN inventory",
-        "        totalValue += product.price * product.quantity",
-        "    ENDFOR",
-        "    ",
-        "    RETURN totalValue",
-        "ENDMETHOD"
-      ],
-      "solution": [
-        "from dataclasses import dataclass",
-        "",
-        "@dataclass",
-        "class Product:",
-        "    product_id: int",
-        "    name: str",
-        "    price: float",
-        "    quantity: int",
-        "",
-        "class Inventory:",
-        "    def __init__(self):",
-        "        self.inventory = []",
-        "    ",
-        "    def add_product(self, product_id, name, price, quantity):",
-        "        new_product = Product(product_id, name, price, quantity)",
-        "        self.inventory.append(new_product)",
-        "    ",
-        "    def calculate_total_inventory_value(self):",
-        "        return sum(product.price * product.quantity ",
-        "                  for product in self.inventory)"
-      ],
-      "hints": [
-        "Create a record (class) to represent a product",
-        "Implement methods to add products and calculate total inventory value",
-        "Demonstrate working with structured data"
-      ]
-    },
-    {
-      "level": "Advanced Higher",
-      "topic": "Parallel Arrays Student Grade Tracker",
-      "pseudocode": [
-        "DECLARE studentNames AS ARRAY OF STRING",
-        "DECLARE studentGrades AS ARRAY OF FLOAT",
-        "DECLARE studentClasses AS ARRAY OF STRING",
-        "",
-        "METHOD addStudent(name, grade, className)",
-        "    studentNames.APPEND(name)",
-        "    studentGrades.APPEND(grade)",
-        "    studentClasses.APPEND(className)",
-        "ENDMETHOD",
-        "",
-        "METHOD calculateClassAverage(className)",
-        "    DECLARE totalGrade INITIALLY 0",
-        "    DECLARE studentCount INITIALLY 0",
-        "    ",
-        "    FOR i FROM 0 TO LENGTH(studentClasses) - 1",
-        "        IF studentClasses[i] = className THEN",
-        "            totalGrade += studentGrades[i]",
-        "            studentCount += 1",
-        "        ENDIF",
-        "    ENDFOR",
-        "    ",
-        "    IF studentCount > 0 THEN",
-        "        RETURN totalGrade / studentCount",
-        "    ELSE",
-        "        RETURN 0",
-        "    ENDIF",
-        "ENDMETHOD"
-      ],
-      "solution": [
-        "class StudentTracker:",
-        "    def __init__(self):",
-        "        self.student_names = []",
-        "        self.student_grades = []",
-        "        self.student_classes = []",
-        "    ",
-        "    def add_student(self, name, grade, class_name):",
-        "        self.student_names.append(name)",
-        "        self.student_grades.append(grade)",
-        "        self.student_classes.append(class_name)",
-        "    ",
-        "    def calculate_class_average(self, class_name):",
-        "        total_grade = 0",
-        "        student_count = 0",
-        "        ",
-        "        for i in range(len(self.student_classes)):",
-        "            if self.student_classes[i] == class_name:",
-        "                total_grade += self.student_grades[i]",
-        "                student_count += 1",
-        "        ",
-        "        return total_grade / student_count if student_count > 0 else 0"
-      ],
-      "hints": [
-        "Use parallel 1-D arrays to store related student information",
-        "Implement methods to add students and calculate class averages",
-        "Demonstrate synchronization between parallel arrays",
-        "Handle edge cases like empty class lists"
-      ]
-    },
-    {
-      "level": "Advanced Higher",
-      "topic": "Linked List Implementation",
-      "pseudocode": [
-        "CLASS Node",
-        "    PROPERTY data",
-        "    PROPERTY next",
-        "    PROPERTY previous",
-        "    ",
-        "    CONSTRUCTOR(data)",
-        "        SET this.data TO data",
-        "        SET this.next TO NULL",
-        "        SET this.previous TO NULL",
-        "    ENDCONSTRUCTOR",
-        "ENDCLASS",
-        "",
-        "CLASS DoublyLinkedList",
-        "    PROPERTY head",
-        "    PROPERTY tail",
-        "    ",
-        "    CONSTRUCTOR()",
-        "        SET this.head TO NULL",
-        "        SET this.tail TO NULL",
-        "    ENDCONSTRUCTOR",
-        "    ",
-        "    METHOD insertAtEnd(data)",
-        "        DECLARE newNode TO NEW Node(data)",
-        "        ",
-        "        IF this.head IS NULL THEN",
-        "            SET this.head TO newNode",
-        "            SET this.tail TO newNode",
-        "        ELSE",
-        "            SET newNode.previous TO this.tail",
-        "            SET this.tail.next TO newNode",
-        "            SET this.tail TO newNode",
-        "        ENDIF",
-        "    ENDMETHOD",
-        "    ",
-        "    METHOD deleteNode(data)",
-        "        DECLARE currentNode TO this.head",
-        "        ",
-        "        WHILE currentNode IS NOT NULL",
-        "            IF currentNode.data = data THEN",
-        "                IF currentNode.previous IS NOT NULL THEN",
-        "                    SET currentNode.previous.next TO currentNode.next",
-        "                ELSE",
-        "                    SET this.head TO currentNode.next",
-        "                ENDIF",
-        "                ",
-        "                IF currentNode.next IS NOT NULL THEN",
-        "                    SET currentNode.next.previous TO currentNode.previous",
-        "                ELSE",
-        "                    SET this.tail TO currentNode.previous",
-        "                ENDIF",
-        "                ",
-        "                RETURN",
-        "            ENDIF",
-        "            ",
-        "            SET currentNode TO currentNode.next",
-        "        ENDWHILE",
-        "    ENDMETHOD"
-      ],
-      "solution": [
-        "class Node:",
-        "    def __init__(self, data):",
-        "        self.data = data",
-        "        self.next = None",
-        "        self.previous = None",
-        "",
-        "class DoublyLinkedList:",
-        "    def __init__(self):",
-        "        self.head = None",
-        "        self.tail = None",
-        "    ",
-        "    def insert_at_end(self, data):",
-        "        new_node = Node(data)",
-        "        ",
-        "        if self.head is None:",
-        "            self.head = new_node",
-        "            self.tail = new_node",
-        "        else:",
-        "            new_node.previous = self.tail",
-        "            self.tail.next = new_node",
-        "            self.tail = new_node",
-        "    ",
-        "    def delete_node(self, data):",
-        "        current_node = self.head",
-        "        ",
-        "        while current_node is not None:",
-        "            if current_node.data == data:",
-        "                if current_node.previous is not None:",
-        "                    current_node.previous.next = current_node.next",
-        "                else:",
-        "                    self.head = current_node.next",
-        "                ",
-        "                if current_node.next is not None:",
-        "                    current_node.next.previous = current_node.previous",
-        "                else:",
-        "                    self.tail = current_node.previous",
-        "                ",
-        "                return",
-        "            ",
-        "            current_node = current_node.next"
-      ],
-      "hints": [
-        "Implement a doubly linked list with forward and backward links",
-        "Create Node class with data and link properties",
-        "Implement methods to insert and delete nodes",
-        "Handle edge cases like empty list and first/last node deletion",
-        "Demonstrate understanding of linked list operations"
-      ]
-    },
-    {
-      "level": "Advanced Higher",
-      "topic": "Array of Objects Vehicle Management System",
-      "pseudocode": [
-        "CLASS Vehicle",
-        "    PROPERTY registrationNumber",
-        "    PROPERTY model",
-        "    PROPERTY year",
-        "    PROPERTY mileage",
-        "    ",
-        "    CONSTRUCTOR(registrationNumber, model, year, mileage)",
-        "        SET this.registrationNumber TO registrationNumber",
-        "        SET this.model TO model",
-        "        SET this.year TO year",
-        "        SET this.mileage TO mileage",
-        "    ENDCONSTRUCTOR",
-        "    ",
-        "    METHOD calculateMaintenanceCost()",
-        "        RETURN (this.year * 10) + (this.mileage / 1000)",
-        "    ENDMETHOD",
-        "ENDCLASS",
-        "",
-        "DECLARE vehicleFleet AS ARRAY OF Vehicle",
-        "",
-        "METHOD addVehicle(registrationNumber, model, year, mileage)",
-        "    DECLARE newVehicle AS NEW Vehicle(registrationNumber, model, year, mileage)",
-        "    vehicleFleet.APPEND(newVehicle)",
-        "ENDMETHOD",
-        "",
-        "METHOD findOldestVehicle()",
-        "    DECLARE oldestVehicle AS NULL",
-        "    DECLARE oldestYear INITIALLY 9999",
-        "    ",
-        "    FOR EACH vehicle IN vehicleFleet",
-        "        IF vehicle.year < oldestYear THEN",
-        "            SET oldestVehicle TO vehicle",
-        "            SET oldestYear TO vehicle.year",
-        "        ENDIF",
-        "    ENDFOR",
-        "    ",
-        "    RETURN oldestVehicle",
-        "ENDMETHOD"
-      ],
-      "solution": [
-        "class Vehicle:",
-        "    def __init__(self, registration_number, model, year, mileage):",
-        "        self.registration_number = registration_number",
-        "        self.model = model",
-        "        self.year = year",
-        "        self.mileage = mileage",
-        "    ",
-        "    def calculate_maintenance_cost(self):",
-        "        return (self.year * 10) + (self.mileage / 1000)",
-        "",
-        "class VehicleFleet:",
-        "    def __init__(self):",
-        "        self.vehicle_fleet = []",
-        "    ",
-        "    def add_vehicle(self, registration_number, model, year, mileage):",
-        "        new_vehicle = Vehicle(registration_number, model, year, mileage)",
-        "        self.vehicle_fleet.append(new_vehicle)",
-        "    ",
-        "    def find_oldest_vehicle(self):",
-        "        return min(self.vehicle_fleet, key=lambda x: x.year)"
-      ],
-      "hints": [
-        "Create a Vehicle class with object-oriented principles",
-        "Use an array of objects to manage a vehicle fleet",
-        "Implement methods to add vehicles and find the oldest vehicle",
-        "Demonstrate object creation and manipulation"
+      "write": [
+        {
+          "skill": "2-D array: weather data",
+          "task": "Each row is a city and each column is a season. Write this program in Python.",
+          "pseudocode": [
+            "FUNCTION averageTemperature(weatherData, city)",
+            "    SET total TO 0",
+            "    FOR season FROM 0 TO 3",
+            "        SET total TO total + weatherData[city][season]",
+            "    ENDFOR",
+            "    RETURN total / 4",
+            "ENDFUNCTION",
+            "",
+            "FUNCTION hottestSeason(weatherData, city)",
+            "    SET hottest TO 0",
+            "    FOR season FROM 1 TO 3",
+            "        IF weatherData[city][season] > weatherData[city][hottest] THEN",
+            "            SET hottest TO season",
+            "        ENDIF",
+            "    ENDFOR",
+            "    RETURN hottest",
+            "ENDFUNCTION",
+            "",
+            "DECLARE weatherData INITIALLY [[4, 9, 15, 8], [7, 14, 22, 13]]",
+            "DISPLAY \"Average:\", averageTemperature(weatherData, 1)",
+            "DISPLAY \"Hottest season:\", hottestSeason(weatherData, 1)"
+          ],
+          "solution": [
+            "def averageTemperature(weatherData, city):",
+            "    total = 0",
+            "    for season in range(4):",
+            "        total = total + weatherData[city][season]",
+            "    return total / 4",
+            "",
+            "def hottestSeason(weatherData, city):",
+            "    hottest = 0",
+            "    for season in range(1, 4):",
+            "        if weatherData[city][season] > weatherData[city][hottest]:",
+            "            hottest = season",
+            "    return hottest",
+            "",
+            "weatherData = [[4, 9, 15, 8], [7, 14, 22, 13]]",
+            "print(\"Average:\", averageTemperature(weatherData, 1))",
+            "print(\"Hottest season:\", hottestSeason(weatherData, 1))"
+          ],
+          "hints": [
+            "Write and test one function at a time. Each index has its own square brackets: `weatherData[city][season]`.",
+            "`hottest` holds a season number, not a temperature, so the comparison is with `weatherData[city][hottest]`. The second loop is `range(1, 4)`."
+          ],
+          "steps": [
+            "`weatherData[city]` is one row, and `[season]` picks one temperature from it.",
+            "The first function adds up four temperatures and divides by 4.",
+            "The second keeps the position of the hottest season so far, and returns that position."
+          ],
+          "tests": [{}, {"swap": [["[[4, 9, 15, 8], [7, 14, 22, 13]]", "[[1, 2, 3, 4], [30, 6, 5, 19]]"]]}],
+          "needs": [
+            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
+          ]
+        },
+        {
+          "skill": "Records: product inventory",
+          "task": "Write this program in Python, using a class for the record.",
+          "pseudocode": [
+            "RECORD Product",
+            "    PROPERTY name AS STRING",
+            "    PROPERTY price AS REAL",
+            "    PROPERTY quantity AS INTEGER",
+            "ENDRECORD",
+            "",
+            "FUNCTION totalValue(inventory)",
+            "    SET total TO 0",
+            "    FOR EACH product FROM inventory",
+            "        SET total TO total + product.price * product.quantity",
+            "    ENDFOR",
+            "    RETURN total",
+            "ENDFUNCTION",
+            "",
+            "DECLARE inventory INITIALLY []",
+            "inventory.APPEND(Product(\"Pen\", 1.5, 40))",
+            "inventory.APPEND(Product(\"Pad\", 2.25, 12))",
+            "DISPLAY \"Total value:\", totalValue(inventory)"
+          ],
+          "solution": [
+            "from dataclasses import dataclass",
+            "",
+            "@dataclass",
+            "class Product:",
+            "    name: str",
+            "    price: float",
+            "    quantity: int",
+            "",
+            "def totalValue(inventory):",
+            "    total = 0",
+            "    for product in inventory:",
+            "        total = total + product.price * product.quantity",
+            "    return total",
+            "",
+            "inventory = []",
+            "inventory.append(Product(\"Pen\", 1.5, 40))",
+            "inventory.append(Product(\"Pad\", 2.25, 12))",
+            "print(\"Total value:\", totalValue(inventory))"
+          ],
+          "hints": [
+            "A record is a class with `@dataclass` on the line above it, and `from dataclasses import dataclass` at the top. Each field is a name, a colon and a type.",
+            "The fields are `name: str`, `price: float` and `quantity: int`. Add each product with `inventory.append(Product(...))`."
+          ],
+          "steps": [
+            "`@dataclass` makes a class that only holds fields, which is a record.",
+            "The loop multiplies the price by the quantity for each product, and adds it to the total.",
+            "`append( )` adds each new record to the array."
+          ],
+          "tests": [{}, {"swap": [["1.5", "3.0"], ["12", "20"]]}],
+          "needs": [
+            { "use": "class", "say": "the pseudocode has a class, so write one too." },
+            { "use": "object", "say": "no objects are made from the class." },
+            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
+          ]
+        },
+        {
+          "skill": "Parallel arrays: class averages",
+          "task": "The two arrays match by position. Write this program in Python.",
+          "pseudocode": [
+            "FUNCTION classAverage(classes, grades, className)",
+            "    SET total TO 0",
+            "    SET count TO 0",
+            "    FOR i FROM 0 TO LENGTH(classes) - 1",
+            "        IF classes[i] = className THEN",
+            "            SET total TO total + grades[i]",
+            "            SET count TO count + 1",
+            "        ENDIF",
+            "    ENDFOR",
+            "    IF count > 0 THEN",
+            "        RETURN total / count",
+            "    ELSE",
+            "        RETURN 0",
+            "    ENDIF",
+            "ENDFUNCTION",
+            "",
+            "DECLARE classes INITIALLY [\"6A\", \"6B\", \"6A\", \"6B\", \"6A\"]",
+            "DECLARE grades INITIALLY [70, 55, 82, 61, 64]",
+            "RECEIVE className (STRING) FROM KEYBOARD",
+            "DISPLAY \"Average:\", classAverage(classes, grades, className)"
+          ],
+          "solution": [
+            "def classAverage(classes, grades, className):",
+            "    total = 0",
+            "    count = 0",
+            "    for i in range(len(classes)):",
+            "        if classes[i] == className:",
+            "            total = total + grades[i]",
+            "            count = count + 1",
+            "    if count > 0:",
+            "        return total / count",
+            "    else:",
+            "        return 0",
+            "",
+            "classes = [\"6A\", \"6B\", \"6A\", \"6B\", \"6A\"]",
+            "grades = [70, 55, 82, 61, 64]",
+            "className = input()",
+            "print(\"Average:\", classAverage(classes, grades, className))"
+          ],
+          "hints": [
+            "The loop needs a position, `i`, because the same position is used in both arrays.",
+            "The loop is `for i in range(len(classes)):`. The second `if` lines up with the `for`, so it runs after the loop."
+          ],
+          "steps": [
+            "`classes[i]` and `grades[i]` belong to the same student.",
+            "When the class matches, the grade is added and the count goes up by 1.",
+            "The `if` after the loop avoids dividing by zero when no student matches."
+          ],
+          "tests": [{"inputs": ["6A"]}, {"inputs": ["6B"]}, {"inputs": ["5C"]}],
+          "needs": [
+            { "use": "def", "say": "the pseudocode has a function, so write one with `def`." },
+            { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
+          ]
+        },
+        {
+          "skill": "Array of objects: vehicles",
+          "task": "Write this program in Python, with a class.",
+          "pseudocode": [
+            "CLASS Vehicle",
+            "    PROPERTY registration AS STRING",
+            "    PROPERTY year AS INTEGER",
+            "    CONSTRUCTOR(registration, year)",
+            "        SET this.registration TO registration",
+            "        SET this.year TO year",
+            "    ENDCONSTRUCTOR",
+            "    METHOD getYear()",
+            "        RETURN this.year",
+            "    ENDMETHOD",
+            "ENDCLASS",
+            "",
+            "FUNCTION findOldest(fleet)",
+            "    SET oldest TO fleet[0]",
+            "    FOR EACH vehicle FROM fleet",
+            "        IF vehicle.getYear() < oldest.getYear() THEN",
+            "            SET oldest TO vehicle",
+            "        ENDIF",
+            "    ENDFOR",
+            "    RETURN oldest",
+            "ENDFUNCTION",
+            "",
+            "DECLARE fleet INITIALLY [Vehicle(\"SF21 ABC\", 2021), Vehicle(\"SK16 XYZ\", 2016), Vehicle(\"SN19 JKL\", 2019)]",
+            "SET result TO findOldest(fleet)",
+            "DISPLAY \"Oldest:\", result.registration"
+          ],
+          "solution": [
+            "class Vehicle:",
+            "    def __init__(self, registration, year):",
+            "        self.registration = registration",
+            "        self.year = year",
+            "    def getYear(self):",
+            "        return self.year",
+            "",
+            "def findOldest(fleet):",
+            "    oldest = fleet[0]",
+            "    for vehicle in fleet:",
+            "        if vehicle.getYear() < oldest.getYear():",
+            "            oldest = vehicle",
+            "    return oldest",
+            "",
+            "fleet = [Vehicle(\"SF21 ABC\", 2021), Vehicle(\"SK16 XYZ\", 2016), Vehicle(\"SN19 JKL\", 2019)]",
+            "result = findOldest(fleet)",
+            "print(\"Oldest:\", result.registration)"
+          ],
+          "hints": [
+            "The constructor is `def __init__(self, registration, year):` and `this` becomes `self`. The function isn't part of the class, so it isn't indented.",
+            "`oldest` holds a whole object, not a year. Compare `vehicle.getYear()` with `oldest.getYear()`."
+          ],
+          "steps": [
+            "The class has a constructor and one method. Both have `self` as their first parameter.",
+            "`findOldest` starts with the first vehicle and swaps to any that is older.",
+            "It returns an object, so the main program can display `result.registration`."
+          ],
+          "tests": [{}, {"swap": [["2021", "2008"]]}, {"swap": [["2019", "2001"]]}],
+          "needs": [
+            { "use": "class", "say": "the pseudocode has a class, so write one too." },
+            { "use": "object", "say": "no objects are made from the class." },
+            { "use": "loop", "say": "the pseudocode uses a loop, so use one here too." }
+          ]
+        },
+        {
+          "skill": "Linked list: insert and count",
+          "task": "New nodes go at the front of the list. Write this program in Python.",
+          "pseudocode": [
+            "CLASS Node",
+            "    PROPERTY data",
+            "    PROPERTY next",
+            "    CONSTRUCTOR(data)",
+            "        SET this.data TO data",
+            "        SET this.next TO NULL",
+            "    ENDCONSTRUCTOR",
+            "ENDCLASS",
+            "",
+            "CLASS LinkedList",
+            "    PROPERTY head",
+            "    CONSTRUCTOR()",
+            "        SET this.head TO NULL",
+            "    ENDCONSTRUCTOR",
+            "    METHOD insertAtStart(data)",
+            "        SET newNode TO Node(data)",
+            "        SET newNode.next TO this.head",
+            "        SET this.head TO newNode",
+            "    ENDMETHOD",
+            "    METHOD count()",
+            "        SET total TO 0",
+            "        SET current TO this.head",
+            "        WHILE current <> NULL",
+            "            SET total TO total + 1",
+            "            SET current TO current.next",
+            "        ENDWHILE",
+            "        RETURN total",
+            "    ENDMETHOD",
+            "ENDCLASS",
+            "",
+            "DECLARE names INITIALLY LinkedList()",
+            "FOR EACH name FROM [\"Eilidh\", \"Finn\", \"Grace\"]",
+            "    names.insertAtStart(name)",
+            "ENDFOR",
+            "DISPLAY \"First:\", names.head.data",
+            "DISPLAY \"Nodes:\", names.count()"
+          ],
+          "solution": [
+            "class Node:",
+            "    def __init__(self, data):",
+            "        self.data = data",
+            "        self.next = None",
+            "",
+            "class LinkedList:",
+            "    def __init__(self):",
+            "        self.head = None",
+            "    def insertAtStart(self, data):",
+            "        newNode = Node(data)",
+            "        newNode.next = self.head",
+            "        self.head = newNode",
+            "    def count(self):",
+            "        total = 0",
+            "        current = self.head",
+            "        while current != None:",
+            "            total = total + 1",
+            "            current = current.next",
+            "        return total",
+            "",
+            "names = LinkedList()",
+            "for name in [\"Eilidh\", \"Finn\", \"Grace\"]:",
+            "    names.insertAtStart(name)",
+            "print(\"First:\", names.head.data)",
+            "print(\"Nodes:\", names.count())"
+          ],
+          "hints": [
+            "`this` becomes `self`, `NULL` becomes `None`, and every method needs `self` as its first parameter.",
+            "The order matters in `insertAtStart`: link the new node to the old head first, then move the head. `count` follows the links with `current = current.next`."
+          ],
+          "steps": [
+            "Each node holds its data and a link to the next node, which starts as `None`.",
+            "To insert at the start, the new node links to the old head and then becomes the head.",
+            "To count, follow `next` from the head until there is no node left."
+          ],
+          "tests": [
+            {},
+            {
+              "swap": [["[\"Eilidh\", \"Finn\", \"Grace\"]", "[\"Ada\", \"Alan\", \"Tim\", \"Mary\", \"Dennis\"]"]]
+            }
+          ],
+          "needs": [
+            { "use": "class", "say": "the pseudocode has a class, so write one too." },
+            { "use": "object", "say": "no objects are made from the class." }
+          ]
+        }
       ]
     }
   ]

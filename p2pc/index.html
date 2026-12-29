@@ -1,82 +1,108 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="has-sidebar">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../assets/js/gate.js"></script>
-<title>Pseudocode to Python Converter</title>
+<title>Pseudocode to Python Practice</title>
 <link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="../php/php.css">
 <link rel="stylesheet" href="p2pc.css">
+<link rel="stylesheet" href="../courses/sidebar.css">
+<link rel="stylesheet" href="../assets/css/a11y.css">
+<script src="../assets/js/a11y.js"></script>
 </head>
 <body data-page="practice">
 
-<div class="header" id="page">
-  <div class="back">
-    <a href="../">← Back to menu</a>
-  </div>
-  <h1>Pseudocode to Python Converter</h1>
+<div class="bg"></div>
 
-  <div class="score-display" id="scoreDisplay">Score: 0 | Attempts: 0 | Skipped: 0</div>
+<div class="wrap" id="page">
+  <nav class="nav">
+    <a class="back-link" href="../">← Back to menu</a>
+    <span class="nav-title">Computing Science</span>
+  </nav>
 
-  <div class="points-info" id="pointsInfo"></div>
+  <h1>Pseudocode to Python</h1>
+  <p class="subtitle">Turn a design in pseudocode into a Python program that works.</p>
 
-  <!-- Level buttons are built from questions.json -->
-  <div class="difficulty-selector" id="difficultySelector"></div>
-</div>
+  <div class="levels" id="levels" role="group" aria-label="Level"></div>
+  <div class="stages" id="stages" role="group" aria-label="Stages"></div>
 
-<div class="container">
-  <div class="problem-section">
-    <h2>Pseudocode:</h2>
-    <div class="topic">
-      <span id="topicText">Topic: …</span>
-      <span class="difficulty-tag" id="difficultyTag"></span>
-    </div>
-    <div class="pseudocode" id="pseudocode"></div>
-  </div>
-
-  <div class="answer-section">
-    <h2>Your Python Solution:</h2>
-    <form id="answerForm">
-      <textarea class="code-input" id="userCode" placeholder="Enter your Python code here..." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-      <div class="buttons">
-        <button type="submit" class="submit-button">Check Solution</button>
-        <button type="button" class="skip-button" id="btnSkip">Skip Problem</button>
+  <div class="work" id="work" hidden>
+    <main>
+      <div class="score-bar">
+        <div>
+          <div class="score-label">Right first time</div>
+          <div class="score-value" id="scoreDisplay">0</div>
+        </div>
+        <div class="q-counter">
+          Question
+          <span id="qCounter">– / –</span>
+        </div>
       </div>
-    </form>
-  </div>
-</div>
 
-<div class="buttons">
-  <button class="reset-button" id="btnReset">Start Over</button>
-</div>
-
-<!-- Feedback Modal -->
-<div id="feedbackModal" class="modal">
-  <div class="modal-content">
-    <span class="close" id="btnClose">&times;</span>
-    <h2 class="modal-title" id="modalTitle">Let's review your solution</h2>
-
-    <div class="comparison-container">
-      <div class="user-code" id="userCodeView">
-        <h3 class="section-title">Your Code:</h3>
+      <div class="card" id="questionCard">
+        <h2 class="skill" id="skill" tabindex="-1"></h2>
+        <p class="task" id="task"></p>
+        <p class="given" id="given" hidden></p>
+        <div id="answerArea"></div>
+        <div class="feedback-msg" id="feedbackMsg" role="status"></div>
+        <div class="help-box" id="helpBox" role="note" hidden></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnCheck">Check answer</button>
+          <button class="btn btn-secondary" id="btnRun">▶ Run without checking</button>
+          <button class="btn btn-success" id="btnNext">Next question →</button>
+          <button class="btn btn-secondary" id="btnSteps" aria-expanded="false" aria-controls="stepper">Step through the code</button>
+        </div>
       </div>
-      <div class="correct-code" id="correctCodeView">
-        <h3 class="section-title">Correct Solution:</h3>
+
+      <section class="card" id="stepper" aria-label="Step through the code" hidden>
+        <div class="stepper-bar">
+          <button class="btn btn-secondary" id="btnBack">← Back</button>
+          <span id="stepCount" role="status"></span>
+          <button class="btn btn-primary" id="btnStep">Next step →</button>
+        </div>
+        <div class="listing" id="stepCode" tabindex="0" role="region" aria-label="Code, with the current line marked"></div>
+        <h3 class="panel-title" id="varsTitle">Variables</h3>
+        <dl class="vars" id="stepVars"></dl>
+      </section>
+
+      <div class="final" id="finalScreen" tabindex="-1">
+        <div class="final-score" id="finalScore"></div>
+        <div class="final-label" id="finalLabel"></div>
+        <div class="final-congrats" id="finalCongrats"></div>
+        <button class="btn btn-primary" id="btnNextStage"></button>
+        <button class="btn btn-secondary" id="btnRestart">Do this stage again</button>
       </div>
-    </div>
+    </main>
 
-    <div class="feedback" id="feedbackList">
-      <h3>Feedback:</h3>
-    </div>
-
-    <div class="modal-buttons">
-      <button id="nextBtn" class="next-button">Next Problem</button>
-      <button id="tryAgainBtn" class="try-again-button">Try Again</button>
-    </div>
+    <aside>
+      <section class="card panel" id="pseudoPanel">
+        <h2 class="panel-title">Pseudocode</h2>
+        <div class="listing pseudocode" id="pseudocode" tabindex="0" role="region" aria-label="Pseudocode"></div>
+        <p class="panel-note" id="pseudoNote"></p>
+      </section>
+      <section class="card panel" id="screenPanel" hidden>
+        <h2 class="panel-title" id="screenTitle">Your screen</h2>
+        <div class="screen" id="screen"></div>
+        <p class="php-error" id="codeError" hidden></p>
+      </section>
+      <section class="card panel" id="goalPanel" hidden>
+        <h2 class="panel-title" id="goalTitle">What it should show</h2>
+        <div class="screen" id="goalScreen"></div>
+      </section>
+    </aside>
   </div>
 </div>
 
 <script src="../assets/js/common.js"></script>
+<script src="../courses/courses.js"></script>
+<script src="../courses/sidebar.js"></script>
+<script src="engine.js"></script>
 <script src="p2pc.js"></script>
 </body>
 </html>
