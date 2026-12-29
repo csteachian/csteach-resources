@@ -57,10 +57,12 @@
     const codes = [{ code: 'AH-DEMO-2026', course: 'ah', units: '', groups: '', email: DEMO_EMAIL, used_by: saved.used ? DEMO_EMAIL : '' }];
     const access = [{ email: DEMO_EMAIL, course: 'higher', units: 'all' }];
     if (saved.used) access.push({ email: DEMO_EMAIL, course: 'ah', units: 'all' });
-    const data = () => ({ access, lessons: demoLessons, checks: [], progress: demoSaved('higher').progress.concat(demoSaved('ah').progress),
+    const data = () => ({ access, lessons: demoLessons, checks: [], quizzes: DEMO_QUIZZES, marks: demoStudentMarks(),
+      badges: demoSaved('higher').badges.concat(demoSaved('ah').badges), progress: demoSaved('higher').progress.concat(demoSaved('ah').progress),
       activity: demoSaved('higher').activity.concat(demoSaved('ah').activity) });
     await new Promise(resolve => setTimeout(resolve, 400)); // feel like a real request
-    if (body.action === 'streak-answer') return Streak.demo(DEMO_EMAIL, data().progress, body, '');
+    if (body.action === 'streak-answer') return Streak.demo(DEMO_EMAIL, body, '');
+    if (body.action === 'recall') return Recall.demo(DEMO_EMAIL, data(), body, '');
     if (body.action === 'reflect') {
       const made = reflectionRow(DEMO_EMAIL, body.course, body, demoMyMarks(access.map(a => a.course)));
       if (!made.ok) throw new Error(made.error);
@@ -89,7 +91,7 @@
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
     const marks = demoMyMarks(access.map(a => a.course));
-    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), marks, streak: await Streak.demo(DEMO_EMAIL, data().progress, body, '') };
+    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), marks, streak: await Streak.demo(DEMO_EMAIL, body, ''), recall: await Recall.demo(DEMO_EMAIL, data(), body, '') };
     keepSession(reply);
     return reply;
   }
@@ -149,8 +151,10 @@
   });
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
+    Streak.demoReset();
     localStorage.removeItem(DEMO_REFLECTIONS_KEY);
     localStorage.removeItem(DEMO_HIDDEN_KEY);
+    Recall.demoReset();
     load();
   });
 
@@ -175,7 +179,17 @@
   function showStreak(streak) {
     Streak.render(document.getElementById('streak'), streak, {
       send: api,
-      demoTools: demo ? async gap => { Streak.demoMiss(gap); showStreak((await api({ action: 'mycourses' })).streak); } : null
+      activity: document.getElementById('activity'),
+      demoTools: demo ? async change => { Streak.demoChange(change); showStreak((await api({ action: 'mycourses' })).streak); } : null
+    });
+  }
+
+  function showRecall(recall) {
+    Recall.render(document.getElementById('recall'), recall, {
+      send: api,
+      lesson: from => `learn.html?c=${encodeURIComponent(from.course)}${demo ? '&demo' : ''}#${encodeURIComponent(from.unit)}`,
+      courseTitle: id => info(id).title,
+      demoTools: demo ? async () => { Recall.demoNextWeek(); showRecall((await api({ action: 'mycourses' })).recall); } : null
     });
   }
 
@@ -369,6 +383,7 @@
     mineBox.hidden = false;
     if ('marks' in result) showMarks(result.marks);
     if ('streak' in result) showStreak(result.streak);
+    if ('recall' in result) showRecall(result.recall);
     document.getElementById('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${result.email}`;
     document.getElementById('resetDemo').hidden = !demo;
     document.getElementById('demoBanner').hidden = !demo;

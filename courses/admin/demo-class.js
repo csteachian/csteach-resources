@@ -26,6 +26,9 @@ function demoClass(course) {
       if (rand() < 0.3) for (let a = 0; a < 1 + Math.floor(rand() * 4); a++) activity.push({ email, course: 'higher', unit, step: done + 1, item: 'An example check question', event: 'attempt', detail: 'an example wrong answer', time: new Date(Date.now() - daysAgo * day).toISOString() });
     });
   });
+  // One student has done "show what you know" at the start of a unit.
+  [[1, 'known', '3/3'], [2, 'known', '2/2'], [3, 'known-miss', '1/2 · Wrong: Q2: an example wrong answer']].forEach(([step, event, detail]) =>
+    activity.push({ email: 'lewis.m@demo-school.org', course: 'higher', unit: 'sdd', step, item: SHOW_ITEM, event, detail, time: new Date(Date.now() - 2 * day).toISOString() }));
   // Two made-up rounds of reviews: one last week (in the archive), one this week.
   const at = days => new Date(Date.now() - days * day).toISOString();
   const row = (who, event, detail, days) => activity.push({ email: who + '@demo-school.org', course: 'higher', unit: 'cs', step: 1, item: event === 'confidence' ? 'Confidence' : 'Review', event, detail, time: at(days) });
@@ -54,6 +57,12 @@ function demoClass(course) {
   typed('amy.b', 2, ['10000101', '11111010', '11111011'], 6);
   typed('ben.c', 1, ['128', '255'], 10);
   typed('chloe.d', 1, ['255'], 9);
+  // Three students are below the pass mark in the first quiz of Software Design.
+  [['daniel.e', [1, 1]], ['erin.f', [1, 2, 2]], ['grace.h', [0, 2]]].forEach(([who, tries]) => {
+    const email = who + '@demo-school.org';
+    for (let i = progress.length - 1; i >= 0; i--) if (progress[i].email === email && progress[i].unit === 'sdd') progress.splice(i, 1);
+    tries.forEach((n, i) => activity.push({ email, course: 'higher', unit: 'sdd', step: 1, item: 'Waterfall quiz', event: 'quiz', detail: `${n}/3`, time: at(3 - i) }));
+  });
   // Amy has finished the first steps, so there is always one full report to look at.
   [1, 2, 3].forEach(step => {
     const had = progress.find(p => p.email === 'amy.b@demo-school.org' && p.unit === 'cs' && p.step === step);
@@ -61,5 +70,5 @@ function demoClass(course) {
     else progress.push({ email: 'amy.b@demo-school.org', course: 'higher', unit: 'cs', step, completed: at(15 - step * 3) });
   });
   const scores = [score('amy.b', 56, 6), score('amy.b', 89, 2), score('ben.c', 33, 5)];
-  return { access, lessons, progress, activity, checks, marks: demoMarks(), reflections: demoClassReflections(), scores };
+  return { access, lessons, progress, activity, checks, quizzes: DEMO_QUIZZES, passMarks: DEMO_PASS_MARKS, marks: demoMarks(), reflections: demoClassReflections(), scores };
 }

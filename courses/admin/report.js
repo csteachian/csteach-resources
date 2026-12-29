@@ -228,7 +228,7 @@
       checks: parts.has('checks') ? s.checks : [],
       ratings: parts.has('ratings') ? s.ratings : [],
       reviews: parts.has('reviews') ? s.reviews : []
-    })).filter(s => s.inRange || s.marks.length || s.scores.length || s.checks.length || s.ratings.length || s.reviews.length) })).filter(u => u.steps.length);
+    })).filter(s => s.inRange || s.knew || s.marks.length || s.scores.length || s.checks.length || s.ratings.length || s.reviews.length) })).filter(u => u.steps.length);
     return Object.assign({}, report, { units, marks: marks(report.marks), scores: parts.has('marks') ? report.scores : [] });
   }
 
@@ -290,6 +290,8 @@
     const box = el('div', 'r-stats');
     const stat = (value, label) => { const d = el('div'); d.append(el('b', null, value), label); box.appendChild(d); };
     stat(String(r.units.reduce((n, u) => n + u.steps.filter(s => s.inRange).length, 0)), 'steps completed between these dates');
+    const knew = r.units.reduce((n, u) => n + u.steps.filter(s => s.knew && !s.inRange).length, 0);
+    if (knew) stat(String(knew), `${knew === 1 ? 'step' : 'steps'} they showed they already knew`);
     if (withMarks) {
       const marks = everyMark(r);
       stat(marks.length ? Math.round(marks.reduce((n, m) => n + m.percent, 0) / marks.length) + '%' : '–', marks.length ? `average of ${plural(marks.length, 'mark')}` : 'no marks for these dates');
@@ -325,6 +327,7 @@
     const head = el('div', 'r-step-head');
     head.appendChild(el('h4', null, `Step ${s.step}${s.name ? ': ' + s.name : ''}`));
     head.appendChild(s.inRange ? el('span', 'r-done', `✓ Completed ${showDate(s.completed)}`)
+      : s.knew ? el('span', 'r-done', `✓ Showed they already knew this ${showDate(s.knew)}`)
       : el('span', null, !s.completed ? 'Not completed yet' : `Completed ${showDate(s.completed)}`));
     box.appendChild(head);
 

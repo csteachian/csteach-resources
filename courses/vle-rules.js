@@ -54,9 +54,10 @@ function completedSteps(email, course, unit, progress) {
   return done;
 }
 
-/** When the student finished their most recent step in a unit (ISO date), or ''. */
-function badgeDate(email, course, unit, progress) {
+/** When the student finished (or showed they knew) their most recent step in a unit (ISO date), or ''. */
+function badgeDate(email, course, unit, progress, knew) {
   let latest = 0;
+  (knew || new Map()).forEach(time => { latest = Math.max(latest, new Date(time).getTime() || 0); });
   progress.forEach(row => {
     if (norm(row.email) !== norm(email) || norm(row.course) !== norm(course) || norm(row.unit) !== norm(unit)) return;
     const time = new Date(row.completed).getTime();
@@ -65,9 +66,143 @@ function badgeDate(email, course, unit, progress) {
   return latest ? new Date(latest).toISOString() : '';
 }
 
+/* ── Badges for showing understanding ──
+ * A unit's badge needs every step finished and one of these:
+ *   - the badge mark (80% unless Settings says otherwise) or more, on their best try, in every main quiz on the site in the unit
+ *   - the badge mark or more in one of the unit's check tests, once its marks are shown to students
+ * A step they showed they know ("show what you know") counts as finished, but its quizzes still need the badge mark.
+ * Opening items, check questions (any number of tries) and practice scores (worked out in the browser)
+ * don't show enough on their own. The Badges tab keeps each badge once it is earned: "how" says what
+ * the student did. A row with no "how" is from when badges were for finishing a unit; it still counts
+ * while every step is done.
+ */
+const BADGE_MARK = 80;
+
+/** The percentage a badge needs, from the Settings rows (badge_mark, 1 to 100). */
+function badgeMark(settings) {
+  const row = (settings || []).find(r => norm(r.setting) === 'badge_mark');
+  return (row && percentOf(row.value)) || BADGE_MARK;
+}
+
+/** A percentage typed in the sheet, as a whole number from 1 to 100, or 0 if it isn't one. */
+function percentOf(cell) {
+  // A cell formatted as a percentage holds 0.8 for 80%.
+  const value = typeof cell === 'number' && cell > 0 && cell <= 1 ? cell * 100 : Number(norm(cell).replace(/%$/, '') || NaN);
+  return value >= 1 && value <= 100 ? Math.round(value) : 0;
+}
+
+/* ── Pass marks ──
+ * A unit can have a pass mark, set in the course builder and kept in Settings (setting "pass_mark higher/cs",
+ * value 80). A student then needs that percentage, on their best try, in each main quiz on the site to finish
+ * its step. Units without one work as before: any try will do. Steps already finished stay finished.
+ *
+ * After a try below the mark they open some support before the next one: the step's support items or easier
+ * lessons, or its main items if it has neither. Activity is in the order things happened, so that is
+ * anything opened since the try ("revisited" is written for an item they had opened before).
+ * After STUCK_TRIES tries they are listed for the teacher, who can let them through ("let-through").
+ */
+const STUCK_TRIES = 2;
+const SUPPORT_EVENTS = ['opened', 'watched', 'revisited', 'link-opened'];
+
+/** { "higher|cs": 80 } from the Settings rows. */
+function passMarks(settings) {
+  const marks = {};
+  (settings || []).forEach(row => {
+    const at = norm(row.setting).match(/^pass_mark\s+([^\s/]+)\/(\S+)$/);
+    const mark = at && percentOf(row.value);
+    if (mark) marks[at[1] + '|' + at[2]] = mark;
+  });
+  return marks;
+}
+
+/** One course's pass marks, { unit: percent }, for the course builder. */
+function coursePassMarks(course, marks) {
+  const mine = {};
+  Object.keys(marks || {}).forEach(key => { const at = key.split('|'); if (at[0] === norm(course)) mine[at[1]] = marks[key]; });
+  return mine;
+}
+
+/** Checks the builder's pass marks, { unit: percent or '' }. Returns { ok, error?, marks } without the blank ones. */
+function cleanPassMarks(marks, lessons) {
+  const out = {};
+  for (const id of Object.keys(marks || {})) {
+    const unit = norm(id).replace(/\s+/g, '-'), typed = norm(marks[id]).replace(/%$/, '').trim();
+    if (!typed || !lessons.some(l => l.unit === unit)) continue;
+    const mark = Number(typed);
+    if (!Number.isInteger(mark) || mark < 1 || mark > 100) return { ok: false, error: `The pass mark for unit ${unit} must be a whole number from 1 to 100, or blank for none.` };
+    out[unit] = mark;
+  }
+  return { ok: true, marks: out };
+}
+
+/** Whether a quiz's best try reaches the mark. With no mark, any try does. */
+const reachesMark = (tries, mark) => Boolean(tries) && (!mark || tries.best * 100 >= mark * tries.max);
+
+/** Titles to open before trying a quiz again after a try below the mark, or [] if they can try now. rows are this student's in the unit. */
+function supportFirst(step, quizTitle, items, links, rows) {
+  const linked = i => i.link || i.quiz;
+  let titles = items.filter(i => i.kind === 'support' && linked(i)).map(i => i.title)
+    .concat(...links.filter(l => l.level === 'easier').map(l => l.items.filter(linked).map(i => i.title)));
+  if (!titles.length) titles = items.filter(i => i.kind === 'core' && i.link).map(i => i.title);
+  const names = titles.map(t => t.trim());
+  let waiting = false;
+  rows.forEach(row => {
+    if (Number(row.step) !== step) return;
+    const event = norm(row.event), item = String(row.item).trim();
+    if (event === 'quiz' && item === quizTitle.trim()) waiting = true;
+    else if (SUPPORT_EVENTS.includes(event) && names.includes(item)) waiting = false;
+  });
+  return waiting ? titles : [];
+}
+
+/**
+ * How far a student has shown they understand a unit:
+ * { mark, quizzes: [{ step, title, best (percent, or null if not tried), passed }], test (best check test percent, or null), how }
+ * how is what they did, in words for the certificate, or '' if they haven't shown it yet.
+ * steps is [{ step, items }] with every item in the unit, locked or not.
+ */
+function understandingOf(email, course, unit, steps, tries, data) {
+  const mark = data.badgeMark || BADGE_MARK;
+  const quizzes = [];
+  steps.forEach(s => s.items.filter(i => requirementOf(i) === 'quiz').forEach(i => {
+    const t = tries.get(`${s.step}|${i.title.trim()}`);
+    const tried = Boolean(t && t.max);
+    quizzes.push({ step: s.step, title: i.title, best: tried ? Math.floor(t.best / t.max * 100) : null, passed: tried && t.best * 100 >= mark * t.max });
+  }));
+  const tests = (data.marks || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit && isReleased(r) && isReflected(r))
+    .map(markRow).filter(m => m && !m.step);
+  const how = quizzes.length && quizzes.every(q => q.passed) ? `${mark}% or more in every quiz on the site`
+    : tests.some(m => m.mark * 100 >= mark * m.max) ? `${mark}% or more in a check test` : '';
+  return { mark: mark, quizzes: quizzes, test: tests.length ? Math.max.apply(null, tests.map(m => Math.floor(m.mark / m.max * 100))) : null, how: how };
+}
+
+/** The unit's badge, { earned (ISO date), how }, or null. complete is whether every step is done. */
+function badgeOf(email, course, unit, complete, how, data, knew) {
+  const saved = (data.badges || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit);
+  const kept = saved.find(r => norm(r.how));
+  if (kept) return { earned: isoTime(kept.earned), how: String(kept.how).trim() };
+  if (!complete) return null;
+  if (how) return { earned: badgeDate(email, course, unit, data.progress, knew), how: how };
+  return saved.length ? { earned: isoTime(saved[0].earned) || badgeDate(email, course, unit, data.progress, knew), how: '' } : null;
+}
+
+/** After add's rows, has the student now earned the unit's badge? Adds its Badges row and returns the unit id if it is new to them. */
+function awardBadge(email, course, unit, add, data) {
+  if ((data.badges || []).some(r => norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit && norm(r.how))) return undefined;
+  const badgeIn = d => (courseView(email, course, d).find(u => u.unit === unit) || {}).badge;
+  const after = badgeIn(Object.assign({}, data, { progress: data.progress.concat(add.Progress), activity: (data.activity || []).concat(add.Activity) }));
+  if (!after || !after.how) return undefined;
+  const before = badgeIn(data);
+  add.Badges.push({ email: email, course: course, unit: unit, earned: new Date().toISOString(), how: after.how });
+  return before && before.how ? undefined : unit;
+}
+
 /**
  * What one student sees in one course: for each unit they can open, its steps in order,
- * each marked done, open (the next one to do) or locked. Locked steps have no links.
+ * each marked done, known (they showed they know it, so it can be skipped), open (the next one
+ * to do) or locked. Locked steps have no links. show is the unit's next "show what you know"
+ * questions, or null (see showNext).
+ * In a unit with a pass mark, a main quiz also has mark, passed, and support (what to open before another try).
  * Each item has a kind: core, support or extension. Support and extension rows appear
  * in the step with the same number, only for the students they are given to, and
  * never stop a student finishing the step.
@@ -113,10 +248,14 @@ function courseView(email, course, data) {
     const tries = quizTries(email, course, unit, data.activity || []);
     const misses = missesFor(email, course, unit, data.activity || []);
     const reviews = reviewsFor(email, course, unit, data.activity || []);
+    const mark = (data.passMarks || {})[norm(course) + '|' + unit] || 0;
+    const mine = mark ? (data.activity || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit) : [];
+    const shown = shownFor(email, course, unit, data.activity || []);
     let open = true; // the first step not yet done is open; everything after it is locked
     const steps = Array.from(stepMap.values()).sort((a, b) => a.step - b.step).map(s => {
       let state;
       if (done.has(s.step)) state = 'done';
+      else if (shown.knew.has(s.step)) state = 'known';
       else if (open) { state = 'open'; open = false; }
       else state = 'locked';
 
@@ -134,6 +273,14 @@ function courseView(email, course, data) {
         if (item.quiz) status.tries = tries.get(`${s.step}|${item.title.trim()}`) || null;
         return Object.assign({}, item, { need: need }, status);
       });
+      const links = linksFor.get(unit + '|' + s.step) || [];
+      const letThrough = mine.some(r => Number(r.step) === s.step && norm(r.event) === 'let-through');
+      if (mark) items.filter(i => i.need === 'quiz').forEach(i => {
+        i.mark = mark;
+        i.passed = reachesMark(i.tries, mark);
+        i.letThrough = letThrough;
+        i.support = state === 'open' && i.tries && !i.passed && !letThrough ? supportFirst(s.step, i.title, items, links, mine) : [];
+      });
       const checks = (checksFor.get(unit + '|' + s.step) || []).map(row => {
         const question = String(row.question).trim();
         return Object.assign({ question: question, answered: log.has(`${s.step}|${question}|answered`) }, checkHelp(row, misses.get(`${s.step}|${question}`)));
@@ -142,17 +289,20 @@ function courseView(email, course, data) {
         open: items.filter(i => i.need === 'open' && !i.opened).length,
         watch: items.filter(i => i.need === 'watch' && !i.watched).length,
         answer: checks.filter(c => !c.answered).length,
-        quiz: items.filter(i => i.need === 'quiz' && !i.tries).length
+        quiz: items.filter(i => i.need === 'quiz' && !(letThrough ? i.tries : reachesMark(i.tries, mark))).length
       };
       const rating = rated.get(s.step);
       return { step: s.step, section: s.section, focus: s.focus, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer && !todo.quiz,
-        links: linksFor.get(unit + '|' + s.step) || [],
+        links: links,
         confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
         review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
     });
-    // A unit's badge is earned once every step in it is done. Its date is when the last step was finished.
-    const complete = steps.length > 0 && steps.every(st => st.state === 'done');
-    return { unit: unit, steps: steps, badge: complete ? { earned: badgeDate(email, course, unit, data.progress) } : null };
+    // A step they showed they know counts as finished.
+    const complete = steps.length > 0 && steps.every(isPassed);
+    const understanding = understandingOf(email, course, unit, steps.map(st => ({ step: st.step, items: stepMap.get(st.step).items.map(row => withQuiz(row, quizzes)) })), tries, data);
+    const next = shown.missed ? null : showNext(steps, step => showQuestions(step, checksFor.get(unit + '|' + step.step), quizzes));
+    return { unit: unit, steps: steps, understanding: understanding, badge: badgeOf(email, course, unit, complete, understanding.how, data, shown.knew),
+      show: next && { step: next.step, focus: next.focus, started: shown.knew.size > 0, questions: next.questions.map(askedAs) } };
   });
 }
 
@@ -184,6 +334,77 @@ function missesFor(email, course, unit, activity) {
     misses.set(key, (misses.get(key) || 0) + 1);
   });
   return misses;
+}
+
+/* ── Show what you know ──
+ * At the start of a unit, a student who knows some of it already can answer questions one step at a
+ * time. Getting every question for a step right unlocks the unit up to and including that step, so
+ * they can skip it, and asks about the next one. The first step with a wrong answer ends it, and they
+ * carry on from the first step they haven't shown. It can be done once in each unit, and only before
+ * they have finished a step there the usual way.
+ *
+ * The questions are the step's own: its check questions, then its site quizzes. A step with none is
+ * unlocked when they get a later step right. Everything is kept in Activity (item SHOW_ITEM), apart
+ * from Progress, so finished steps and known steps can be told apart:
+ *   known        a step they can skip; detail is the score, or SHOW_NONE if it had no questions
+ *   known-miss   the step where it ended; detail says what was wrong. Delete this row to let them try again.
+ */
+const SHOW_ITEM = 'Show what you know', SHOW_NONE = 'No questions to ask', SHOW_STOPPED = 'Chose to start here';
+const SHOW_EVENTS = ['known', 'known-miss'];
+const SHOW_QUESTIONS = 3; // the most to ask about one step
+
+/** Whether a step is behind the student: finished, or shown to be known. */
+const isPassed = step => step.state === 'done' || step.state === 'known';
+
+/** What a student has shown in one unit: { knew: Map of step → when (ISO text), missed (the step it ended at, or 0) }. */
+function shownFor(email, course, unit, activity) {
+  const shown = { knew: new Map(), missed: 0 };
+  activity.forEach(row => {
+    const event = norm(row.event);
+    if (!SHOW_EVENTS.includes(event) || norm(row.email) !== norm(email) || norm(row.course) !== norm(course) || norm(row.unit) !== norm(unit)) return;
+    if (event === 'known') shown.knew.set(Number(row.step), isoTime(row.time));
+    else shown.missed = Number(row.step);
+  });
+  return shown;
+}
+
+/** Up to SHOW_QUESTIONS questions on a step, with their answers. rows are its Checks rows for this student. */
+function showQuestions(step, rows, quizzes) {
+  const found = (rows || []).map(row => ({ question: String(row.question).trim(), options: [], answers: String(row.answer == null ? '' : row.answer).split('|').map(a => a.trim()).filter(Boolean), feedback: '' }));
+  step.items.filter(i => i.kind === 'core' && i.type === 'quiz').forEach(i => found.push(...(quizzes.get(norm(i.title)) || [])));
+  return found.filter((q, i) => q.answers.length && found.findIndex(x => x.question === q.question) === i).slice(0, SHOW_QUESTIONS);
+}
+
+/** The step to ask about next: { step, focus, questions }, or null if there is nothing to ask. */
+function showNext(steps, questionsFor) {
+  if (steps.some(s => s.state === 'done')) return null;
+  const last = steps.reduce((at, s, i) => (s.state === 'known' ? i : at), -1);
+  for (const s of steps.slice(last + 1)) {
+    const questions = questionsFor(s);
+    if (questions.length) return { step: s.step, focus: s.focus, questions: questions };
+  }
+  return null;
+}
+
+/** Marks the questions for one step. Returns { ok, error?, rows, show: { step, passed, stopped, results } }. */
+function showAnswer(email, course, unit, request, data) {
+  const view = courseView(email, course, data).find(u => u.unit === unit);
+  if (!view) return { ok: false, error: 'You do not have access to this unit.' };
+  const step = Number(request.step);
+  if (!view.show || view.show.step !== step) return { ok: false, error: 'These questions have already been answered or have changed. Reload the page to carry on.' };
+  const row = (at, event, detail) => ({ email: email, course: course, unit: unit, step: at, item: SHOW_ITEM, event: event, detail: detail });
+  if (request.stop === true) return { ok: true, rows: [row(step, 'known-miss', SHOW_STOPPED)], show: { step: step, passed: false, stopped: true, results: [] } };
+
+  const groups = studentGroups(email, course, data.access);
+  const checks = (data.checks || []).filter(r => norm(r.course) === norm(course) && norm(r.unit) === unit && (Number(r.step) || 1) === step && String(r.question || '').trim() && isForStudent(r, email, groups));
+  const questions = showQuestions(view.steps.find(s => s.step === step), checks, quizzesFor(course, data.quizzes));
+  const marked = markQuiz(questions, request.answers);
+  if (!marked.ok) return marked;
+  const quiz = marked.quiz, passed = quiz.score === quiz.max;
+  const rows = !passed ? [row(step, 'known-miss', `${quiz.score}/${quiz.max} · ${marked.wrong}`)]
+    : view.steps.filter(s => s.step < step && !isPassed(s)).map(s => row(s.step, 'known', SHOW_NONE)).concat(row(step, 'known', `${quiz.score}/${quiz.max}`));
+  // Only right or wrong: a hint would give away the answers they meet again in the step.
+  return { ok: true, rows: rows, show: { step: step, passed: passed, stopped: false, results: quiz.results.map(x => ({ correct: x.correct })) } };
 }
 
 /* ── Links to other levels (Links tab) ──
@@ -447,7 +668,12 @@ function quizzesFor(course, rows) {
 function withQuiz(item, quizzes) {
   const questions = item.type === 'quiz' && quizzes.get(norm(item.title));
   if (!questions) return item;
-  return Object.assign({}, item, { link: '', quiz: questions.map(q => ({ question: q.question, options: q.options, many: q.options.length > 0 && q.answers.length > 1 })) });
+  return Object.assign({}, item, { link: '', quiz: questions.map(askedAs) });
+}
+
+/** A question as the browser gets it: never its answers. */
+function askedAs(q) {
+  return { question: q.question, options: q.options, many: q.options.length > 0 && q.answers.length > 1 };
 }
 
 /** Map of "step|quiz title" → { count, best, latest, max } for one student and unit. */
@@ -468,6 +694,17 @@ function quizTries(email, course, unit, activity) {
   return tries;
 }
 
+/** What a student gave for one question, as a list: their choices, or the one thing they typed. */
+function givenAnswers(answer) {
+  return [].concat(answer == null ? [] : answer).map(a => String(a).trim()).filter(Boolean);
+}
+
+function isRightAnswer(q, given) {
+  return q.options.length
+    ? new Set(given).size === new Set(q.answers).size && q.answers.every(a => given.includes(a))
+    : given.length === 1 && q.answers.map(normAnswer).includes(normAnswer(given[0]));
+}
+
 /** Marks a whole quiz. Says which questions were right, but not what the right answers are. */
 function markQuiz(questions, answers) {
   const changed = { ok: false, error: 'This quiz has changed since you opened it. Reload the page and try again.' };
@@ -475,10 +712,8 @@ function markQuiz(questions, answers) {
   if (questions.some((q, i) => !answers[i] || String(answers[i].question) !== q.question)) return changed;
   const wrong = [];
   const results = questions.map((q, i) => {
-    const given = [].concat(answers[i].answer == null ? [] : answers[i].answer).map(a => String(a).trim()).filter(Boolean);
-    const correct = q.options.length
-      ? new Set(given).size === new Set(q.answers).size && q.answers.every(a => given.includes(a))
-      : given.length === 1 && q.answers.map(normAnswer).includes(normAnswer(given[0]));
+    const given = givenAnswers(answers[i].answer);
+    const correct = isRightAnswer(q, given);
     if (!correct) wrong.push(`Q${i + 1}: ${given.join(', ').slice(0, 60) || 'no answer'}`);
     return { correct: correct, feedback: q.feedback };
   });
@@ -525,6 +760,36 @@ function quizText(rows) {
       .concat(q.options.length ? q.options.map(o => (q.answers.includes(o) ? '* ' : '- ') + o) : ['= ' + q.answers.join(' | ')])
       .concat(q.feedback ? ['> ' + q.feedback.replace(/\s*\n\s*/g, ' ')] : []).join('\n');
   }).filter(Boolean).join('\n\n');
+}
+
+/**
+ * A file of quizzes for the course builder. Each quiz starts with a line saying where it goes, and can then
+ * have the link of the slides it goes with, so it finds its step even if the steps have been renumbered:
+ *   # cs step 3: Floating point quiz
+ *   @ https://docs.google.com/presentation/d/…
+ * followed by its questions, as parseQuiz reads them. Anything before the first quiz is ignored.
+ * Returns { quizzes: [{ unit, step, title, slides, text }], errors: [text] }.
+ */
+function parseQuizFile(text) {
+  const quizzes = [], errors = [];
+  let now = null;
+  String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n').forEach(line => {
+    const head = line.match(/^#\s*(\S+)\s+step\s+(\d+)\s*:\s*(\S.*?)\s*$/i);
+    if (head) { now = { unit: norm(head[1]), step: Number(head[2]), title: head[3], slides: '', lines: [] }; quizzes.push(now); return; }
+    if (!now) return;
+    const slides = line.match(/^@\s*(\S+)\s*$/);
+    if (slides && !now.lines.some(l => l.trim())) now.slides = slides[1];
+    else now.lines.push(line);
+  });
+  if (!quizzes.length) errors.push('No quizzes found. Each one starts with a line like "# cs step 3: Floating point quiz".');
+  const out = quizzes.map(q => {
+    const body = q.lines.join('\n').trim();
+    const read = parseQuiz(body);
+    if (!read.questions.length && !read.errors.length) errors.push(`${q.title} has no questions.`);
+    read.errors.forEach(e => errors.push(`${q.title}: ${e}`));
+    return { unit: q.unit, step: q.step, title: q.title, slides: q.slides, text: body };
+  });
+  return { quizzes: out, errors: errors };
 }
 
 /** Checks and tidies the builder's Quizzes rows. lessons is what the course's Lessons rows will be. */
@@ -669,17 +934,39 @@ function findStep(email, course, unit, step, data) {
   return { step: target };
 }
 
+/** Whether opening this item now would let the student try one of the step's quizzes again. */
+const wantsSupport = (step, title) => step.items.some(i => (i.support || []).includes(title));
+
+/**
+ * The teacher lets students finish a step without reaching its pass mark. emails are the students chosen.
+ * Returns { ok, error?, rows } with one "let-through" Activity row each.
+ */
+function letThroughRows(emails, course, unit, step, data) {
+  if (!Array.isArray(emails) || !emails.length) return { ok: false, error: 'Choose at least one student.' };
+  const rows = [];
+  for (const email of new Set(emails.map(norm))) {
+    const found = findStep(email, course, unit, step, data);
+    const waiting = !found.error && found.step.state === 'open' && found.step.items.some(i => i.mark && i.tries && !i.passed && !i.letThrough);
+    if (!waiting) return { ok: false, error: `${email} is no longer below the pass mark in this step. Press Refresh to see where they are.` };
+    rows.push({ email: email, course: norm(course), unit: norm(unit), step: Number(step), item: 'Pass mark', event: 'let-through', detail: '' });
+  }
+  return { ok: true, rows: rows };
+}
+
 /** A student can only finish the open step, once its items are opened, videos watched and checks answered. */
 function canComplete(email, course, unit, step, data) {
   const found = findStep(email, course, unit, step, data);
   if (found.error) return { ok: false, error: found.error };
   const target = found.step;
-  if (target.state === 'done') return { ok: true, already: true };
+  if (isPassed(target)) return { ok: true, already: true };
   if (!target.ready) {
     const parts = [];
     if (target.todo.open) parts.push(`open ${target.todo.open} more item${target.todo.open === 1 ? '' : 's'}`);
     if (target.todo.watch) parts.push(`watch ${target.todo.watch} more video${target.todo.watch === 1 ? '' : 's'}`);
-    if (target.todo.quiz) parts.push(`do ${target.todo.quiz} more quiz${target.todo.quiz === 1 ? '' : 'zes'}`);
+    if (target.todo.quiz) {
+      const mark = (target.items.find(i => i.need === 'quiz' && i.mark) || {}).mark;
+      parts.push(mark ? `get ${mark}% or more in ${target.todo.quiz} more quiz${target.todo.quiz === 1 ? '' : 'zes'}` : `do ${target.todo.quiz} more quiz${target.todo.quiz === 1 ? '' : 'zes'}`);
+    }
     if (target.todo.answer) parts.push(`answer ${target.todo.answer} more check question${target.todo.answer === 1 ? '' : 's'}`);
     return { ok: false, error: `Before you finish this step, ${parts.join(', ')}.` };
   }
@@ -693,6 +980,8 @@ function canComplete(email, course, unit, step, data) {
  *   { action: 'event', unit, step, item, event: 'opened' | 'watched' }
  *   { action: 'answer', unit, step, question, answer }
  *   { action: 'complete', unit, step }
+ *   { action: 'show', unit, step, answers: [{ question, answer }] }   "show what you know" for one step, or
+ *     { action: 'show', unit, step, stop: true } to start at that step. The reply has show: { step, passed, stopped, results }
  *   { action: 'confidence', unit, step, rating }   1 (not confident) to 4 (very confident)
  *   { action: 'score', unit, step, item, resource, score, max, detail }   from the lessons pop-up
  *   { action: 'quiz', unit, step, item, answers: [{ question, answer }], link? }   one of the site's own quizzes, every
@@ -703,7 +992,7 @@ function canComplete(email, course, unit, step, data) {
  *     (unit and step are the student's own step; link is the key courseView gave the link)
  *   { action: 'practice-score', resource, score, max, detail }            from a practice page on its own
  * Returns { ok, error?, correct?, badge?, add: { Progress: [rows], Activity: [rows], Badges: [rows] } }.
- * badge is the unit id when finishing this step earned the unit's badge.
+ * badge is the unit id when this step or quiz earned the unit's badge.
  * Rows are objects keyed by column name; the caller adds the time.
  */
 function handleRequest(email, course, request, data) {
@@ -714,6 +1003,14 @@ function handleRequest(email, course, request, data) {
 
   if (request.action === 'course') return { ok: true, add: add };
 
+  // One of this week's questions on finished steps (My courses). It never changes progress.
+  if (request.action === 'recall') {
+    const marked = recallAnswer(email, request, data, Date.now());
+    if (!marked.ok) return { ok: false, error: marked.error, add: add };
+    add.Activity.push(marked.row);
+    return { ok: true, correct: marked.correct, accepted: marked.accepted, feedback: marked.feedback, from: marked.from, add: add };
+  }
+
   if (request.action === 'event') {
     const found = findStep(email, course, unit, step, data);
     if (found.error) return { ok: false, error: found.error, add: add };
@@ -723,7 +1020,16 @@ function handleRequest(email, course, request, data) {
     if (event !== 'opened' && event !== 'watched') return { ok: false, error: 'Unknown event.', add: add };
     if (event === 'watched' && item.type !== 'video') return { ok: false, error: 'Only videos can be watched.', add: add };
     if (!item[event]) add.Activity.push(activityRow(item.title, event));
+    else if (wantsSupport(found.step, item.title)) add.Activity.push(activityRow(item.title, 'revisited'));
     return { ok: true, add: add };
+  }
+
+  // "Show what you know" at the start of a unit: unlocks it up to and including this step.
+  if (request.action === 'show') {
+    const marked = showAnswer(email, course, unit, request, data);
+    if (!marked.ok) return { ok: false, error: marked.error, add: add };
+    add.Activity.push(...marked.rows);
+    return { ok: true, show: marked.show, badge: marked.show.passed ? awardBadge(email, course, unit, add, data) : undefined, add: add };
   }
 
   // Work in a lesson linked from another level. Kept for the teacher; it never changes progress.
@@ -747,6 +1053,7 @@ function handleRequest(email, course, request, data) {
     if (!link) return { ok: false, error: 'That item is not in this lesson any more. Reload the page.', add: add };
     if (request.action === 'link-event') {
       if (!link.items.find(i => i.title === title).opened) add.Activity.push(activityRow(title, 'link-opened', linkDetail(link)));
+      else if (wantsSupport(found.step, title)) add.Activity.push(activityRow(title, 'revisited'));
       return { ok: true, add: add };
     }
     const score = Number(request.score);
@@ -773,6 +1080,8 @@ function handleRequest(email, course, request, data) {
     const isIt = i => i.title === title && i.quiz;
     const link = request.link ? (found.step.links || []).find(l => l.key === String(request.link) && l.items.some(isIt)) : null;
     if (request.link ? !link : !found.step.items.some(isIt)) return { ok: false, error: 'That quiz is not in this step any more. Reload the page.', add: add };
+    const first = link ? [] : found.step.items.find(isIt).support || [];
+    if (first.length) return { ok: false, error: `Before you try again, open ${first.length === 1 ? first[0] : 'one of these: ' + first.join(', ')}.`, add: add };
     const marked = markQuiz(quizzesFor(link ? link.course : course, data.quizzes).get(norm(title)), request.answers);
     if (!marked.ok) return { ok: false, error: marked.error, add: add };
     const quiz = marked.quiz;
@@ -782,7 +1091,7 @@ function handleRequest(email, course, request, data) {
       detail: (marked.wrong + (link ? ` (linked from ${course} ${unit} step ${step})` : '')).trim() });
     if (link) add.Activity.push(activityRow(title, 'link-score', linkDetail(link, `${quiz.score}/${quiz.max}`)));
     else add.Activity.push(activityRow(title, 'quiz', `${quiz.score}/${quiz.max}`));
-    return { ok: true, quiz: quiz, add: add };
+    return { ok: true, quiz: quiz, badge: link ? undefined : awardBadge(email, course, unit, add, data), add: add };
   }
 
   // How confident the student feels about a step they have reached (1–4).
@@ -874,14 +1183,7 @@ function handleRequest(email, course, request, data) {
     if (check.already) return { ok: true, add: add };
     const now = new Date().toISOString();
     add.Progress.push({ email: email, course: course, unit: unit, step: step, completed: now });
-    // Was this the last step of the unit? Then the student has earned the unit's badge.
-    const view = courseView(email, course, data).find(u => u.unit === unit);
-    const left = view.steps.filter(st => st.state !== 'done' && st.step !== step).length;
-    if (left === 0) {
-      add.Badges.push({ email: email, course: course, unit: unit, earned: now });
-      return { ok: true, badge: unit, add: add };
-    }
-    return { ok: true, add: add };
+    return { ok: true, badge: awardBadge(email, course, unit, add, data), add: add };
   }
 
   return { ok: false, error: 'Unknown action.', add: add };
@@ -901,7 +1203,7 @@ function myCourses(email, data) {
     let done = 0, total = 0, badges = 0, reviews = 0;
     view.forEach(u => {
       reviews += u.steps.filter(st => st.review && st.review.open).length;
-      done += u.steps.filter(st => st.state === 'done').length;
+      done += u.steps.filter(isPassed).length;
       total += u.steps.length;
       if (u.badge) badges++;
     });
@@ -1081,10 +1383,19 @@ function keepHints(checks, before) {
   });
 }
 
-/* ── Daily streaks ── */
+/* ── Weekly streaks ──
+ * A streak counts weeks (Monday to Sunday, UK time) in which a student finished a step (Progress)
+ * or did some practice or a quiz (Scores). It is worked out from those rows each time, so opening a
+ * page doesn't count and nothing has to be running every week. Weeks that are mostly school holiday
+ * (the Holidays tab) are frozen: working still counts, but not working doesn't end the streak.
+ * After one missed week, a student can save the streak by answering questions on finished steps.
+ */
 
-const STREAK_NEED = 3;      // right answers needed to revive a streak after one missed day
+const STREAK_NEED = 3;      // right answers needed to save a streak after one missed week
 const STREAK_MAX_WRONG = 3; // wrong answers allowed before the streak is lost
+const FREEZE_DAYS = 3;      // a week is frozen when this many of its days from Monday to Friday are holiday
+const ACTIVITY_WEEKS = 26;  // the most weeks the activity map shows
+const ACTIVITY_MIN = 12;    // and the fewest, for a student who has just started
 
 /** Whole days from one 'YYYY-MM-DD' day to another. */
 function daysBetween(from, to) {
@@ -1092,18 +1403,89 @@ function daysBetween(from, to) {
   return Math.round((ms(to) - ms(from)) / 86400000);
 }
 
-/**
- * The streak day for a moment in time: days start at 8am UK time (Europe/London), so a
- * student who logs in at 7.30am still counts for the day before. Uses Intl, which browsers
- * and Apps Script both have.
- */
-function streakDay(date, startHour, timeZone) {
-  const shifted = new Date(new Date(date).getTime() - (startHour == null ? 8 : startHour) * 3600000);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(shifted);
+function addDays(day, n) {
+  const [y, m, d] = String(day).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** The Monday of the week a 'YYYY-MM-DD' day is in. */
+function weekOf(day) {
+  return addDays(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7));
+}
+
+// Made once, because making one is slow and every row's date goes through it.
+const UK_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** The UK date ('YYYY-MM-DD') of a moment in time. Uses Intl, which browsers and Apps Script both have. */
+function streakDay(date) {
+  return UK_DAY.format(new Date(date));
+}
+
+/** A date typed in the sheet, as 2026-12-23 or 23/12/2026, as 'YYYY-MM-DD'. '' if it isn't a date. */
+function sheetDay(value) {
+  const text = String(value == null ? '' : value).trim();
+  const uk = text.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  const day = uk ? `${uk[3]}-${uk[2].padStart(2, '0')}-${uk[1].padStart(2, '0')}` : text.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return '';
+  const real = new Date(day + 'T12:00:00Z');
+  return !isNaN(real.getTime()) && real.toISOString().slice(0, 10) === day ? day : '';
+}
+
+/** The Holidays tab as [{ start, end, name }]. A blank end is a holiday of one day; rows that make no sense are left out. */
+function cleanHolidays(rows) {
+  return (rows || []).map(r => {
+    const start = sheetDay(r.start);
+    const end = String(r.end == null ? '' : r.end).trim() ? sheetDay(r.end) : start;
+    return { start: start, end: end, name: String(r.name || '').trim() || 'School holidays' };
+  }).filter(h => h.start && h.end && h.end >= h.start);
+}
+
+/** The holiday that freezes the week starting on this Monday, or ''. */
+function frozenWeek(week, holidays) {
+  const days = [0, 1, 2, 3, 4].map(n => addDays(week, n)).map(day => holidays.find(h => h.start <= day && day <= h.end)).filter(Boolean);
+  return days.length >= FREEZE_DAYS ? days[0].name : '';
+}
+
+/** How many steps and practice attempts one student finished on each UK day: { 'YYYY-MM-DD': number }. Give it only their rows. */
+function workDays(progress, scores) {
+  const days = {};
+  const count = time => { const day = ukDay(time); if (day) days[day] = (days[day] || 0) + 1; };
+  (progress || []).forEach(r => count(r.completed));
+  (scores || []).forEach(r => count(r.time));
+  return days;
+}
+
+/** Weeks put back in saved_weeks (by answering questions, or by the teacher), as a list of Mondays. */
+function savedWeeks(row) {
+  return String((row && row.saved_weeks) || '').split(/[\s,;]+/).map(sheetDay).filter(Boolean).map(weekOf);
 }
 
 /**
- * Questions a student can be asked to revive their streak: only from steps they have finished.
+ * Goes through every week from the student's first piece of work to this one. Returns
+ * { count, best, doneThisWeek, lapse }, where lapse is { week, run } if they have missed just one
+ * school week since a streak of run weeks, so it can still be saved, or null.
+ */
+function streakWalk(work, saved, today, holidays) {
+  const now = weekOf(today);
+  const active = new Set(Object.keys(work).filter(day => day <= today).map(weekOf));
+  let count = 0, best = 0, lapse = null;
+  const first = [...active].sort()[0];
+  for (let week = first; week && week <= now; week = addDays(week, 7)) {
+    const frozen = frozenWeek(week, holidays);
+    if (active.has(week)) {
+      count++;
+      best = Math.max(best, count);
+      if (week < now && !frozen) lapse = null; // a whole school week has gone by since the one they missed
+    } else if (week < now && !frozen && !saved.includes(week)) {
+      lapse = count && !lapse ? { week: week, run: count } : null;
+      count = 0;
+    }
+  }
+  return { count: count, best: best, doneThisWeek: active.has(now), lapse: lapse };
+}
+
+/**
+ * Questions a student can be asked to save their streak: only from steps they have finished.
  * They come from the Checks tab (exit tickets) and the optional Challenges tab, which has the
  * same columns as Checks. Each has a key so the answer can stay on the server.
  */
@@ -1139,37 +1521,52 @@ function pickQuestions(pool, count, avoid, random) {
   return picked;
 }
 
-/**
- * Called when a student opens their lessons or My courses. row is their Streaks row
- * ({ streak, best, last_day, state, challenge }) or null; today is a streakDay().
- * Returns { row, changed, event } where event is
- *   'new' (first day), 'same' (already counted today), 'up' (one more day),
- *   'revive' (missed one day: answer questions), 'forgiven' (missed one day, nothing to ask yet),
- *   'reset' (missed two or more days: back to 0, and today is day 1; lost says how long it was).
- */
-function streakCheckin(row, today, pool, random) {
-  const r = Object.assign({ streak: 0, best: 0, last_day: '', state: '', challenge: '' }, row || {});
-  r.streak = Number(r.streak) || 0;
-  r.best = Number(r.best) || 0;
-  r.last_day = r.last_day ? String(r.last_day).slice(0, 10) : '';
-  const challenge = parseChallenge(r.challenge);
-  const counted = n => { r.streak = n; r.best = Math.max(r.best, n); r.last_day = today; r.state = ''; r.challenge = ''; };
+/** A Streaks row with every column the rules use. */
+function streakRowOf(row) {
+  return Object.assign({ streak: 0, best: 0, state: '', challenge: '', saved_weeks: '' }, row || {});
+}
 
-  if (!r.last_day) { counted(1); return { row: r, changed: true, event: 'new' }; }
-  const gap = daysBetween(r.last_day, today);
-  if (gap <= 0) return { row: r, changed: false, event: 'same' };
-  if (gap === 1) { counted(r.streak + 1); return { row: r, changed: true, event: 'up' }; }
-  if (gap === 2) {
-    if (r.state === 'revive' && challenge && challenge.day === today) return { row: r, changed: false, event: 'revive' };
+/** The row with its streak and best brought up to date. While a streak can still be saved, its weeks still show. */
+function streakTotals(row, walk) {
+  row.streak = walk.count + (row.state === 'revive' && walk.lapse ? walk.lapse.run : 0);
+  row.best = Math.max(walk.best, row.streak);
+  return row;
+}
+
+function saveWeek(row, week) {
+  row.saved_weeks = savedWeeks(row).concat(week).filter((w, i, all) => all.indexOf(w) === i).sort().join(', ');
+  row.state = '';
+  row.challenge = '';
+}
+
+/**
+ * Works out a student's streak when they open a page or finish something. row is their Streaks row
+ * ({ streak, best, state, challenge, saved_weeks }) or null; today is a streakDay(); work is from
+ * workDays(); holidays from cleanHolidays(). Returns { row, changed, event } where event is
+ *   'revive' (missed one week: answer questions), 'forgiven' (missed one week, nothing to ask yet) or 'same'.
+ */
+function streakCheckin(row, today, work, holidays, pool, random) {
+  const r = streakRowOf(row);
+  const before = JSON.stringify([Number(r.streak) || 0, Number(r.best) || 0, r.state, r.challenge, r.saved_weeks]);
+  let event = 'same';
+  let walk = streakWalk(work, savedWeeks(r), today, holidays);
+  const challenge = parseChallenge(r.challenge);
+  const known = walk.lapse && challenge && challenge.week === walk.lapse.week;
+  if (!walk.lapse) { r.state = ''; r.challenge = ''; }
+  else if (!known) {
     const keys = pickQuestions(pool || [], STREAK_NEED, [], random);
-    if (!keys.length) { counted(r.streak + 1); return { row: r, changed: true, event: 'forgiven' }; }
-    r.state = 'revive';
-    r.challenge = JSON.stringify({ day: today, keys: keys, at: 0, right: 0, wrong: 0, need: keys.length, asked: keys.slice() });
-    return { row: r, changed: true, event: 'revive' };
+    if (keys.length) {
+      r.state = 'revive';
+      r.challenge = JSON.stringify({ week: walk.lapse.week, keys: keys, at: 0, right: 0, wrong: 0, need: keys.length, asked: keys.slice() });
+    } else {
+      saveWeek(r, walk.lapse.week);
+      walk = streakWalk(work, savedWeeks(r), today, holidays);
+      event = 'forgiven';
+    }
   }
-  const lost = r.streak;
-  counted(1);
-  return { row: r, changed: true, event: 'reset', lost: lost };
+  if (r.state === 'revive') event = 'revive';
+  streakTotals(r, walk);
+  return { row: r, changed: before !== JSON.stringify([r.streak, r.best, r.state, r.challenge, r.saved_weeks]), event: event };
 }
 
 function parseChallenge(value) {
@@ -1178,15 +1575,16 @@ function parseChallenge(value) {
 }
 
 /**
- * The student answers the current revive question. A right answer moves on; a wrong one
- * shows the answer and swaps in a different question. STREAK_NEED right answers revive the
- * streak (today counts too); STREAK_MAX_WRONG wrong answers lose it (today is day 1).
- * Returns { ok, error?, row, correct, accepted (when wrong), event: 'next' | 'revived' | 'lost' }.
+ * The student answers the current question. A right answer moves on; a wrong one shows the answer
+ * and swaps in a different question. STREAK_NEED right answers save the streak (the missed week is
+ * skipped, not counted); STREAK_MAX_WRONG wrong answers end it.
+ * Returns { ok, error?, row, correct, accepted (when wrong), event: 'next' | 'revived' | 'lost', lost? }.
  */
-function streakAnswer(row, today, pool, answer, random) {
-  const r = Object.assign({}, row);
+function streakAnswer(row, today, work, holidays, pool, answer, random) {
+  const r = streakRowOf(row);
   const c = parseChallenge(r.challenge);
-  if (r.state !== 'revive' || !c || c.day !== today) return { ok: false, error: 'There is no streak challenge to answer today.' };
+  const walk = streakWalk(work, savedWeeks(r), today, holidays);
+  if (r.state !== 'revive' || !c || !walk.lapse || c.week !== walk.lapse.week) return { ok: false, error: 'There is no streak to save just now. Reload the page.' };
   const q = pool.find(p => p.key === c.keys[c.at]);
   // A question removed from the sheet since it was picked counts as right.
   const accepted = q ? String(q.answer).split('|').map(normAnswer).filter(Boolean) : [];
@@ -1197,26 +1595,166 @@ function streakAnswer(row, today, pool, answer, random) {
     const swap = pickQuestions(pool, 1, c.asked || c.keys, random)[0];
     if (swap) { c.keys[c.at] = swap; (c.asked = c.asked || []).push(swap); }
   }
-  r.streak = Number(r.streak) || 0;
-  r.best = Number(r.best) || 0;
-  const finish = n => { r.streak = n; r.best = Math.max(r.best, n); r.last_day = today; r.state = ''; r.challenge = ''; };
-  const shown = q ? String(q.answer).split('|')[0].trim() : '';
-  if (c.right >= c.need) { finish(r.streak + 1); return { ok: true, row: r, correct: correct, accepted: correct ? '' : shown, event: 'revived' }; }
-  if (c.wrong >= STREAK_MAX_WRONG) { const lost = r.streak; finish(1); return { ok: true, row: r, correct: false, accepted: shown, event: 'lost', lost: lost }; }
-  r.challenge = JSON.stringify(c);
-  return { ok: true, row: r, correct: correct, accepted: correct ? '' : shown, event: 'next' };
+  const result = { ok: true, row: r, correct: correct, accepted: correct ? '' : String(q.answer).split('|')[0].trim(), event: 'next' };
+  if (c.right >= c.need) {
+    saveWeek(r, c.week);
+    streakTotals(r, streakWalk(work, savedWeeks(r), today, holidays));
+    result.event = 'revived';
+  } else if (c.wrong >= STREAK_MAX_WRONG) {
+    r.state = 'lost';
+    r.challenge = JSON.stringify({ week: c.week }); // so they aren't asked again about the same week
+    streakTotals(r, walk);
+    result.event = 'lost';
+    result.lost = walk.lapse.run;
+  } else r.challenge = JSON.stringify(c);
+  return result;
 }
 
-/** What the page is told about a streak. Never includes answers. */
-function streakView(row, today, pool, event, extra) {
-  const r = row || {};
+/**
+ * What the page is told about a streak. Never includes answers. week marks it as a weekly streak;
+ * holiday is the name of the holiday freezing this week, and resumes the Monday the streak counts again.
+ * activity is for the map: { from (a Monday), days: { day: number }, frozen: { Monday: holiday name } }.
+ */
+function streakView(row, today, work, holidays, pool, event, extra) {
+  const r = streakRowOf(row);
   const c = r.state === 'revive' ? parseChallenge(r.challenge) : null;
-  const view = { count: Number(r.streak) || 0, best: Number(r.best) || 0, today: today, event: event || 'same', status: c ? 'revive' : 'ok' };
+  const now = weekOf(today);
+  const holiday = frozenWeek(now, holidays);
+  let resumes = now;
+  while (holiday && frozenWeek(resumes, holidays) && resumes < addDays(now, 364)) resumes = addDays(resumes, 7);
+
+  const first = Object.keys(work).sort()[0];
+  const weeks = Math.min(ACTIVITY_WEEKS, Math.max(ACTIVITY_MIN, first ? daysBetween(weekOf(first), now) / 7 + 1 : 0));
+  const activity = { from: addDays(now, -7 * (weeks - 1)), days: {}, frozen: {} };
+  Object.keys(work).forEach(day => { if (day >= activity.from && day <= today) activity.days[day] = work[day]; });
+  for (let week = activity.from; week <= now; week = addDays(week, 7)) {
+    const name = frozenWeek(week, holidays);
+    if (name) activity.frozen[week] = name;
+  }
+
+  const view = { count: Number(r.streak) || 0, best: Number(r.best) || 0, today: today, week: now, doneThisWeek: Object.keys(work).some(day => day >= now && day <= today),
+    holiday: holiday, resumes: holiday ? resumes : '', event: event || 'same', status: c ? 'revive' : 'ok', activity: activity };
   if (c) {
     const q = (pool || []).find(p => p.key === c.keys[c.at]);
     view.challenge = { question: q ? q.question : '', unit: q ? q.unit : '', course: q ? q.course : '', right: c.right, need: c.need, wrong: c.wrong, maxWrong: STREAK_MAX_WRONG };
   }
   return Object.assign(view, extra || {});
+}
+
+/* ── Weekly questions (spaced retrieval) ──
+ * Each week a student gets a few mixed questions on steps they have already finished, so topics come
+ * back after a gap. A step first comes back the week after it is finished. After a wrong answer it
+ * comes back the next week; after one right answer, 3 weeks later; after two or more in a row, 8 weeks.
+ * Weeks start on Monday, UK time. Each answer is an Activity row (event "recall-right" or "recall-wrong",
+ * item = the question), and everything else is worked out from those rows and Progress.
+ */
+const RECALL_COUNT = 5;          // questions a week
+const RECALL_GAPS = [1, 3, 8];   // weeks until a step comes back, after 0, 1, or 2 or more right answers in a row
+
+/** A number for the UK week a time is in, going up by one each Monday; null if it isn't a date. */
+function weekNumber(value) {
+  const day = ukDay(value);
+  return day ? Math.floor(daysBetween('1970-01-05', day) / 7) : null;
+}
+
+/** Map of "course|unit|step" → { course, unit, step, finished (week), focus, questions } for finished steps that have questions. */
+function recallSteps(email, data) {
+  const steps = new Map(), units = {}, groups = {};
+  const mayOpen = (course, unit) => {
+    if (!units[course]) { units[course] = allowedUnits(email, course, data.access || []); groups[course] = studentGroups(email, course, data.access || []); }
+    return units[course].includes('*') || units[course].includes(unit);
+  };
+  // Steps skipped with "show what you know" come back too, from the week they were skipped.
+  const skipped = (data.activity || []).filter(r => norm(r.event) === 'known').map(r => ({ email: r.email, course: r.course, unit: r.unit, step: r.step, completed: r.time }));
+  (data.progress || []).concat(skipped).forEach(r => {
+    if (norm(r.email) !== norm(email)) return;
+    const s = { course: norm(r.course), unit: norm(r.unit), step: Number(r.step) || 1, finished: weekNumber(r.completed), focus: '', questions: [] };
+    const key = `${s.course}|${s.unit}|${s.step}`;
+    if (!steps.has(key) && mayOpen(s.course, s.unit)) steps.set(key, s);
+  });
+  const stepOf = row => {
+    const s = steps.get(`${norm(row.course)}|${norm(row.unit)}|${Number(row.step) || 1}`);
+    return s && isForStudent(row, email, groups[s.course]) ? s : null;
+  };
+  const add = (s, q) => { if (!s.questions.some(x => x.question === q.question)) s.questions.push(q); };
+  (data.checks || []).concat(data.challenges || []).forEach(row => {
+    const s = stepOf(row), question = String(row.question == null ? '' : row.question).trim();
+    const answers = String(row.answer == null ? '' : row.answer).split('|').map(a => a.trim()).filter(Boolean);
+    if (s && question && answers.length) add(s, { question: question, options: [], answers: answers, feedback: String(row.explanation == null ? '' : row.explanation).trim() });
+  });
+  const quizzes = {};
+  (data.lessons || []).forEach(row => {
+    const s = stepOf(row);
+    if (!s) return;
+    if (row.focus && !s.focus) s.focus = String(row.focus).trim();
+    if (norm(row.type) !== 'quiz' || kindOf(row) !== 'core') return;
+    if (!quizzes[s.course]) quizzes[s.course] = quizzesFor(s.course, data.quizzes);
+    (quizzes[s.course].get(norm(row.title)) || []).forEach(q => add(s, q));
+  });
+  steps.forEach((s, key) => { if (!s.questions.length) steps.delete(key); });
+  return steps;
+}
+
+/** This week's questions for a student: { done, right, total, next } where next is { step, question } or null. */
+function recallPlan(email, data, now) {
+  const week = weekNumber(now);
+  const steps = recallSteps(email, data);
+  let done = 0, right = 0, lastUnit = '';
+  const unitDone = {}; // questions answered this week, by unit
+  const asked = new Map(); // "step key|question" → when it was last asked (its place in Activity)
+  steps.forEach(s => { s.inARow = 0; s.due = s.finished === null ? -Infinity : s.finished + RECALL_GAPS[0]; s.retry = false; });
+  (data.activity || []).forEach((r, i) => {
+    const event = norm(r.event);
+    if (norm(r.email) !== norm(email) || (event !== 'recall-right' && event !== 'recall-wrong')) return;
+    const correct = event === 'recall-right', on = weekNumber(r.time);
+    const key = `${norm(r.course)}|${norm(r.unit)}|${Number(r.step) || 1}`;
+    if (on === week) { done++; if (correct) right++; lastUnit = `${norm(r.course)}|${norm(r.unit)}`; unitDone[lastUnit] = (unitDone[lastUnit] || 0) + 1; }
+    asked.set(`${key}|${String(r.item).trim()}`, i);
+    const s = steps.get(key);
+    if (!s) return;
+    s.inARow = correct ? s.inARow + 1 : 0;
+    s.retry = !correct;
+    s.due = (on === null ? week : on) + RECALL_GAPS[Math.min(s.inARow, RECALL_GAPS.length - 1)];
+  });
+  // Steps they got wrong last time come first, then the ones that have waited longest, taking
+  // one from each unit in turn so the topics are mixed.
+  const unitOf = s => `${s.course}|${s.unit}`;
+  const byWait = Array.from(steps.entries()).filter(([, s]) => s.due <= week)
+    .sort(([, a], [, b]) => (b.retry - a.retry) || (a.due === b.due ? 0 : a.due - b.due));
+  byWait.forEach(([, s]) => { s.turn = unitDone[unitOf(s)] || 0; unitDone[unitOf(s)] = s.turn + 1; });
+  const waiting = byWait.sort(([, a], [, b]) => (b.retry - a.retry) || (a.turn - b.turn)).slice(0, Math.max(0, RECALL_COUNT - done));
+  // Where possible, not the same unit twice in a row.
+  const pick = waiting.find(([, s]) => unitOf(s) !== lastUnit) || waiting[0];
+  let next = null;
+  if (pick) {
+    const when = q => { const at = asked.get(`${pick[0]}|${q.question}`); return at === undefined ? -1 : at; };
+    next = { step: pick[1], question: pick[1].questions.reduce((a, b) => (when(b) < when(a) ? b : a)) };
+  }
+  return { done: done, right: right, total: done + waiting.length, next: next };
+}
+
+/** What the page is told about this week's questions (never the answer), or null if there are none. */
+function recallView(email, data, now) {
+  const plan = recallPlan(email, data, now);
+  if (!plan.total) return null;
+  const q = plan.next && plan.next.question;
+  return { done: plan.done, right: plan.right, total: plan.total,
+    next: q ? { question: q.question, options: q.options, many: q.options.length > 0 && q.answers.length > 1 } : null };
+}
+
+/** Marks the answer to the student's current weekly question. A wrong answer gets the right one back. */
+function recallAnswer(email, request, data, now) {
+  const next = recallPlan(email, data, now).next;
+  if (!next || next.question.question !== String(request.question)) return { ok: false, error: 'That question has already been answered or has changed. Reload the page to carry on.' };
+  const q = next.question, s = next.step;
+  const given = givenAnswers(request.answer);
+  if (!given.length) return { ok: false, error: 'Answer the question first.' };
+  const correct = isRightAnswer(q, given);
+  return { ok: true, correct: correct,
+    accepted: correct ? '' : q.options.length ? q.answers.join(', ') : q.answers[0],
+    feedback: correct ? '' : q.feedback,
+    from: { course: s.course, unit: s.unit, step: s.step, focus: s.focus },
+    row: { email: email, course: s.course, unit: s.unit, step: s.step, item: q.question, event: correct ? 'recall-right' : 'recall-wrong', detail: given.join(', ').slice(0, 200) } };
 }
 
 /* ── Markbook ──
@@ -1458,7 +1996,7 @@ function actionReview(answers, action) {
 /** The actions in a finished reflection whose date has come and that haven't been reviewed. today is 'YYYY-MM-DD', and is the date in the UK if left out. */
 function dueActions(reflection, today) {
   if (!reflection || !reflection.done) return [];
-  const day = today || streakDay(new Date(), 0);
+  const day = today || streakDay(new Date());
   return reflection.answers.plan.filter(p => p.what && p.when && p.when <= day && !actionReview(reflection.answers, p));
 }
 
@@ -1744,7 +2282,7 @@ function practiceSummary(scores) {
 /** The UK date ('YYYY-MM-DD') of a sheet time, or ''. */
 function ukDay(value) {
   const time = isoTime(value);
-  return time ? streakDay(time, 0) : '';
+  return time ? streakDay(time) : '';
 }
 
 /**
@@ -1763,6 +2301,7 @@ function recordedAnswer(value, accepted, right) {
  *   { course, email, groups, from, to, progress, todo, units: [{ unit, steps }], marks, scores, undated }
  * A step is included if it was finished between the dates, or has anything else from then. Each has:
  *   completed (when it was first finished, or ''), inRange (finished between the dates),
+ *   knew (when they showed they already knew it, if between the dates, or ''),
  *   checks: [{ question, tries: [{ answer, right, time }], solved, correct, from }]   correct is '' until the
  *     student has got it right, as they still have to answer it; from is the linked lesson it came from, or null
  *   marks (for this step), scores (quizzes and practice pages), ratings: [{ rating, time }],
@@ -1787,17 +2326,17 @@ function studentReport(request, data) {
   const stepOf = (unit, step) => {
     if (!units.has(unit)) units.set(unit, new Map());
     const steps = units.get(unit);
-    if (!steps.has(step)) steps.set(step, { step: step, name: '', section: '', completed: '', inRange: false, checks: [], marks: [], scores: [], ratings: [], reviews: [] });
+    if (!steps.has(step)) steps.set(step, { step: step, name: '', section: '', completed: '', inRange: false, knew: '', checks: [], marks: [], scores: [], ratings: [], reviews: [] });
     return steps.get(step);
   };
   const standing = { done: 0, total: 0 }, todo = [];
-  courseView(email, course, { access: data.access, lessons: data.lessons, checks: [], progress: progress, activity: [] }).forEach(u => {
+  courseView(email, course, { access: data.access, lessons: data.lessons, checks: [], progress: progress, activity: activity.filter(r => SHOW_EVENTS.includes(norm(r.event))) }).forEach(u => {
     const left = [];
     u.steps.forEach(s => {
       const main = s.items.find(i => i.kind === 'core') || s.items[0];
       Object.assign(stepOf(u.unit, s.step), { name: s.focus || main.title, section: s.section });
       standing.total++;
-      if (s.state === 'done') standing.done++; else left.push(s.focus || main.title);
+      if (isPassed(s)) standing.done++; else left.push(s.focus || main.title);
     });
     if (left.length) todo.push({ unit: u.unit, left: left });
   });
@@ -1806,6 +2345,10 @@ function studentReport(request, data) {
     const step = stepOf(norm(r.unit), Number(r.step));
     const time = isoTime(r.completed);
     if (time && (!step.completed || time < step.completed)) step.completed = time;
+  });
+
+  activity.forEach(r => {
+    if (norm(r.event) === 'known' && String(r.detail) !== SHOW_NONE && within(ukDay(r.time))) stepOf(norm(r.unit), Number(r.step)).knew = isoTime(r.time);
   });
 
   // Check questions, in the student's own steps and in lessons linked from them.
@@ -1881,7 +2424,7 @@ function studentReport(request, data) {
   const out = [];
   units.forEach((steps, unit) => {
     const list = Array.from(steps.values()).sort((a, b) => a.step - b.step)
-      .filter(s => s.inRange || s.checks.length || s.marks.length || s.scores.length || s.ratings.length || s.reviews.length);
+      .filter(s => s.inRange || s.knew || s.checks.length || s.marks.length || s.scores.length || s.ratings.length || s.reviews.length);
     if (list.length) out.push({ unit: unit, steps: list });
   });
   return { ok: true, report: { course: course, email: email, groups: studentGroupNames(email, course, data.access), from: from, to: to, progress: standing, todo: todo, units: out, marks: otherMarks, scores: otherScores, undated: undated } };
@@ -1956,13 +2499,14 @@ function adminView(data) {
   // Group Progress and Activity by student once, instead of once per student per unit.
   const mine = new Map();
   const own = email => {
-    if (!mine.has(email)) mine.set(email, { progress: [], activity: [], marks: [], scores: [], reflections: [] });
+    if (!mine.has(email)) mine.set(email, { progress: [], activity: [], marks: [], scores: [], reflections: [], badges: [] });
     return mine.get(email);
   };
   data.progress.forEach(r => own(norm(r.email)).progress.push(r));
   (data.activity || []).forEach(r => own(norm(r.email)).activity.push(r));
   (data.marks || []).forEach(r => own(norm(r.email)).marks.push(r));
   (data.scores || []).forEach(r => own(norm(r.email)).scores.push(r));
+  (data.badges || []).forEach(r => own(norm(r.email)).badges.push(r));
   (data.reflections || []).forEach(r => own(norm(r.email)).reflections.push(r));
 
   return courses.map(course => {
@@ -1988,14 +2532,15 @@ function adminView(data) {
 
     const list = Array.from(students.values()).map(student => {
       // Only this student's rows, so courseView doesn't search the whole sheet for each student.
-      const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [], reflections: [] };
+      const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [], reflections: [], badges: [] };
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
-      const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, quizzes: quizzes, progress: progress, activity: activity });
+      const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, quizzes: quizzes, progress: progress, activity: activity,
+        badges: rows.badges, marks: rows.marks, badgeMark: data.badgeMark, passMarks: data.passMarks });
       let done = 0, total = 0, badges = 0, rated = 0, ratingSum = 0, low = 0, reviewsOpen = 0;
       const perUnit = {};
       view.forEach(u => {
-        const stepsDone = u.steps.filter(st => st.state === 'done').length;
+        const stepsDone = u.steps.filter(isPassed).length; // finished, or shown to be known
         const open = u.steps.find(st => st.state === 'open');
         const attempts = activity.filter(a => norm(a.unit) === u.unit && norm(a.event) === 'attempt').length;
         const ratings = u.steps.filter(st => st.confidence).map(st => ({ step: st.step, section: st.section, focus: st.focus || '', rating: st.confidence, time: st.ratedAt || '' }));
@@ -2020,8 +2565,13 @@ function adminView(data) {
           done: stepsDone,
           total: u.steps.length,
           badge: u.badge ? u.badge.earned || true : null,
+          badgeHow: u.badge ? u.badge.how : '',
+          understanding: u.understanding, // what the student has shown so far towards the badge
+          stuck: open ? stuckAt(open, activity.filter(a => norm(a.unit) === u.unit)) : null,
           current: open ? { step: open.step, section: open.section, focus: open.focus || '', todo: open.todo } : null,
-          attempts: attempts
+          attempts: attempts,
+          known: u.steps.filter(st => st.state === 'known').map(st => st.step), // "show what you know"
+          knownMiss: activity.filter(a => norm(a.unit) === u.unit && norm(a.event) === 'known-miss').map(a => ({ step: Number(a.step), detail: String(a.detail || '') })).pop() || null
         };
         done += stepsDone;
         total += u.steps.length;
@@ -2059,6 +2609,28 @@ function adminView(data) {
   });
 }
 
+/** Where a student is held below the pass mark after STUCK_TRIES tries: { step, section, focus, mark, time, quizzes: [{ title, best, max, count }] }, or null. */
+function stuckAt(step, rows) {
+  const low = step.items.filter(i => i.mark && i.tries && i.tries.count >= STUCK_TRIES && !i.passed && !i.letThrough);
+  if (!low.length) return null;
+  const times = rows.filter(r => Number(r.step) === step.step && norm(r.event) === 'quiz').map(r => isoTime(r.time)).sort();
+  return { step: step.step, section: step.section, focus: step.focus || '', mark: low[0].mark, time: times.pop() || '',
+    quizzes: low.map(i => ({ title: i.title, best: i.tries.best, max: i.tries.max, count: i.tries.count })) };
+}
+
+/** Everyone below a pass mark, grouped by step: [{ course, unit, step, focus, section, mark, students: [{ email, quizzes, time }] }], most students first. */
+function stuckGroups(courses) {
+  const groups = new Map();
+  courses.forEach(c => c.students.forEach(s => Object.keys(s.units).forEach(unit => {
+    const at = s.units[unit].stuck;
+    if (!at) return;
+    const key = [c.course, unit, at.step].join('|');
+    if (!groups.has(key)) groups.set(key, { course: c.course, unit: unit, step: at.step, focus: at.focus, section: at.section, mark: at.mark, students: [] });
+    groups.get(key).students.push({ email: s.email, quizzes: at.quizzes, time: at.time });
+  })));
+  return Array.from(groups.values()).sort((a, b) => (b.students.length - a.students.length) || a.course.localeCompare(b.course) || a.unit.localeCompare(b.unit) || (a.step - b.step));
+}
+
 /**
  * For the teachers' daily email: steps students rated 😟 or 😕 that the teacher hasn't
  * responded to yet (no review asked for since). courses is adminView's answer. Returns
@@ -2084,7 +2656,8 @@ function supportDigest(courses, now) {
     });
   })));
   const list = Array.from(steps.values()).sort((a, b) => (b.students.length - a.students.length) || a.course.localeCompare(b.course) || a.unit.localeCompare(b.unit) || (a.step - b.step));
-  return { students: people.size, steps: list, fresh: fresh };
+  const stuck = stuckGroups(courses);
+  return { students: people.size, steps: list, fresh: fresh, stuck: stuck, stuckStudents: new Set(stuck.flatMap(g => g.students.map(x => x.email))).size };
 }
 
 /**
@@ -2112,4 +2685,5 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
-if (typeof module !== 'undefined') module.exports = { keepHints, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView };
+if (typeof module !== 'undefined') module.exports = { keepHints, badgeMark, passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView, addDays, cleanHolidays, frozenWeek, weekOf, workDays };
+if (typeof module !== 'undefined') Object.assign(module.exports, { recallView, recallAnswer, weekNumber });

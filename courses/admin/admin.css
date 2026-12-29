@@ -77,6 +77,10 @@
 .b-unit-head { display: flex; align-items: center; gap: 10px; margin-bottom: 0.8rem; flex-wrap: wrap; }
 .b-label { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.1rem; }
 .b-unit-id { min-width: 160px; width: 200px; }
+.b-pass { display: flex; align-items: center; gap: 8px; margin-bottom: 0.8rem; }
+.b-pass .b-pass-mark { width: 5rem; flex: none; }
+.b-pass .b-hint { margin: 0; }
+.b-quiz-report p, .b-quiz-report ul { margin: 0.3rem 0; font-size: 0.85rem; }
 .b-count { font-size: 0.75rem; color: var(--muted); flex: 1; }
 .b-step { border: 1px solid var(--purple-border); border-radius: 12px; padding: 0.8rem 0.9rem; margin-bottom: 0.8rem; background: rgba(var(--surface-rgb),0.5); }
 .b-step-head { display: flex; align-items: center; gap: 10px; margin-bottom: 0.6rem; }
@@ -136,7 +140,7 @@
 .question-row.addressed { opacity: 0.75; }
 .reflect-reply { margin-top: 0.5rem; }
 .reflect-reply .btn { padding: 0.35rem 0.9rem; font-size: 0.78rem; }
-#supportList { padding: 0 1rem 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; }
+#supportList, .support-list { padding: 0 1rem 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; }
 .support-row { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: baseline; padding-top: 0.6rem; border-top: 1px solid var(--purple-border); }
 .support-step { font-size: 0.82rem; font-weight: 600; color: var(--heading); min-width: 260px; }
 .support-who { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }

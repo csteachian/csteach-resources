@@ -227,6 +227,9 @@ const DEMO_QUIZZES = [
   { question: 'Which stage comes straight after Analysis?', options: '', answer: 'Design\nThe design stage', feedback: '' }
 ].map(q => Object.assign({ course: 'higher', quiz: 'Waterfall quiz' }, q));
 
+/** The demo's pass mark: 80% in every quiz in one unit. */
+const DEMO_PASS_MARKS = { 'higher|sdd': 80 };
+
 /** Lessons rows of the other demo courses that this course's example links point at. base is the path to courses/. */
 async function demoLinkedLessons(courseId, base) {
   const ids = [...new Set(DEMO_LINKS.filter(l => l.course === courseId && !l.link).map(l => l.to_course))];
@@ -239,7 +242,9 @@ function demoSaved(courseId) {
   const stored = JSON.parse(localStorage.getItem(`csteach-demo-progress-${courseId}`) || '{}');
   return {
     progress: Array.isArray(stored.progress) ? stored.progress : [],
-    activity: Array.isArray(stored.activity) ? stored.activity : (courseId === 'higher' ? demoReviewSeed() : [])
+    activity: Array.isArray(stored.activity) ? stored.activity : (courseId === 'higher' ? demoReviewSeed() : []),
+    badges: Array.isArray(stored.badges) ? stored.badges : [],
+    scores: Array.isArray(stored.scores) ? stored.scores : []
   };
 }
 

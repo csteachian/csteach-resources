@@ -78,6 +78,8 @@
       hint: 'With 8 bits there are 2⁸ = 256 different patterns, and the first one stands for 0.', explanation: '8 bits make 2⁸ = 256 patterns. They count from 0, so the largest number is 256 − 1 = 255.' },
     { course: 'higher', unit: 'cs', step: 2, question: 'Write −5 as an 8-bit two\'s complement number.', answer: '11111011',
       hint: 'Write +5 in 8 bits first, then flip every bit and add 1.', explanation: '+5 is 00000101. Flip every bit to get 11111010, then add 1 to get 11111011.' },
+    { course: 'higher', unit: 'cs', step: 5, question: 'How many bits does standard (not extended) ASCII use for each character?', answer: '7|seven|7 bits',
+      hint: 'It gives 128 different characters.', explanation: '7 bits make 2⁷ = 128 patterns, one for each of the 128 characters in standard ASCII.' },
     { course: 'ah', unit: 'dbdd', step: 3, question: 'In a data dictionary, what type of key refers to the primary key of another table?', answer: 'foreign key|foreign|a foreign key',
       hint: 'It is the key that links two tables together.', explanation: 'A foreign key holds the primary key of another table, which is how the two tables are linked.' }
   ];
@@ -100,21 +102,25 @@
       quizzes: DEMO_QUIZZES,
       // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
       progress: demoSaved(courseId).progress,
-      activity: demoSaved(courseId).activity
+      activity: demoSaved(courseId).activity,
+      badges: demoSaved(courseId).badges,
+      passMarks: DEMO_PASS_MARKS,
+      marks: demoStudentMarks()
     };
-    if (body.action === 'streak-answer') return Streak.demo(email, data.progress, body, '');
+    if (body.action === 'streak-answer') return Streak.demo(email, body, '');
     const result = handleRequest(email, courseId, body, data);
     if (!result.ok) throw new Error(result.error);
     data.progress.push(...result.add.Progress);
     const now = new Date().toISOString();
-    result.add.Activity.forEach(row => { row.time = now; });
+    result.add.Activity.concat(result.add.Scores || []).forEach(row => { row.time = now; });
     data.activity.push(...result.add.Activity);
+    data.badges.push(...result.add.Badges);
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
-    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, scores }));
-    const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, badge: result.badge, units: courseView(email, courseId, data) };
+    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, badges: data.badges, scores }));
+    const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, courseId, data) };
     reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher']));
     keepSession(reply);
-    if (body.action === 'course') reply.streak = await Streak.demo(email, data.progress, body, '');
+    if (body.action === 'course' || result.add.Progress.length || (result.add.Scores || []).length) reply.streak = await Streak.demo(email, body, '');
     return reply;
   }
 
@@ -174,6 +180,7 @@
   });
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
+    Streak.demoReset();
     load();
   });
 
@@ -218,12 +225,12 @@
     }
   }
 
-  // The daily streak comes back with the lessons when the page loads.
+  // The weekly streak comes back with the lessons, and again when finishing something may have changed it.
   const streakBox = document.getElementById('streak');
   function showStreak(streak) {
     Streak.render(streakBox, streak, {
       send: api,
-      demoTools: demo ? async gap => { Streak.demoMiss(gap); showStreak((await api({ action: 'course' })).streak); } : null
+      demoTools: demo ? async change => { Streak.demoChange(change); showStreak((await api({ action: 'course' })).streak); } : null
     });
   }
 
@@ -303,8 +310,45 @@
       course: course.title,
       who: demo ? 'Demo student' : studentEmail,
       date: u.badge && u.badge.earned,
+      how: (u.badge && u.badge.how) || '', // '' for a badge earned by finishing the unit, before badges needed more
       colour: BADGE_COLOURS[(i < 0 ? 0 : i) % BADGE_COLOURS.length]
     };
+  }
+
+  /** The line under a badge the student hasn't earned yet. */
+  function badgeProgress(u) {
+    const done = u.steps.filter(isPassed).length;
+    const shown = u.understanding;
+    if (done < u.steps.length || !shown) return `${done} of ${u.steps.length} step${u.steps.length === 1 ? '' : 's'}`;
+    if (shown.quizzes.length) return `${shown.quizzes.filter(q => q.passed).length} of ${shown.quizzes.length} quiz${shown.quizzes.length === 1 ? '' : 'zes'} at ${shown.mark}%`;
+    return 'Steps done ✓';
+  }
+
+  /** What earns this unit's badge, in a sentence. */
+  function badgeRule(u) {
+    const shown = u.understanding;
+    if (!shown) return 'Finish every step to earn this badge.';
+    if (shown.quizzes.length) return `Finish every step and get ${shown.mark}% or more in ${shown.quizzes.length === 1 ? 'the quiz on this site' : `all ${shown.quizzes.length} quizzes on this site`}, or in a check test, to earn this badge.`;
+    return `Finish every step and get ${shown.mark}% or more in a check test for this unit to earn this badge.`;
+  }
+
+  /** Under a unit's progress bar: how to earn its badge, and what's left once every step is done. */
+  function badgeGuide(u) {
+    const box = el('div', 'badge-guide');
+    if (!u.understanding || (u.badge && u.badge.how)) return box;
+    const finished = u.steps.every(isPassed);
+    if (u.badge) return box; // earned by finishing the unit, and kept
+    // With no quiz, only say so once they have finished: some units, such as Home, may never have a test.
+    if (!finished && !u.understanding.quizzes.length && u.understanding.test == null) return box;
+    box.appendChild(el('p', null, `🏅 ${badgeRule(u)}`));
+    const left = u.understanding.quizzes.filter(q => !q.passed);
+    if (finished && left.length) {
+      const list = el('ul');
+      left.forEach(q => list.appendChild(el('li', null, `Step ${q.step}: ${q.title} (${q.best == null ? 'not tried yet' : `best so far ${q.best}%`})`)));
+      box.append(el('p', null, 'Look back over these, then try them again:'), list);
+    }
+    if (finished && u.understanding.test != null) box.appendChild(el('p', null, `Your best check test: ${u.understanding.test}%.`));
+    return box;
   }
 
   function renderShelf() {
@@ -315,14 +359,13 @@
     const row = el('div', 'badge-row');
     units.forEach(u => {
       const b = badgeFor(u);
-      const done = u.steps.filter(st => st.state === 'done').length;
       const tile = el('button', 'badge-tile' + (u.badge ? ' earned' : ''));
       tile.type = 'button';
       tile.style.setProperty('--badge', b.colour);
       tile.appendChild(el('span', 'badge-medal', b.emoji));
       tile.appendChild(el('span', 'badge-name', b.title));
-      tile.appendChild(el('span', 'badge-sub', u.badge ? 'Earned 🏅' : `${done} of ${u.steps.length} step${u.steps.length === 1 ? '' : 's'}`));
-      tile.title = u.badge ? `See your ${b.title} badge` : `Finish every step in ${b.title} to earn this badge`;
+      tile.appendChild(el('span', 'badge-sub', u.badge ? 'Earned 🏅' : badgeProgress(u)));
+      tile.title = u.badge ? `See your ${b.title} badge` : badgeRule(u);
       tile.addEventListener('click', () => {
         if (u.badge) showBadge(u, false);
         else location.hash = '#' + u.unit;
@@ -344,10 +387,10 @@
   function showBadge(u, celebrate) {
     shownUnit = u;
     shownBadge = badgeFor(u);
-    document.getElementById('badgeHeading').textContent = celebrate ? 'Unit complete! 🎉' : `${shownBadge.title} badge`;
+    document.getElementById('badgeHeading').textContent = celebrate ? (shownBadge.how ? 'You understand this! 🎉' : 'Unit complete! 🎉') : `${shownBadge.title} badge`;
     document.getElementById('badgeText').textContent = celebrate
-      ? `You have finished every step in ${shownBadge.title} and earned its badge.`
-      : `Earned ${new Date(shownBadge.date || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
+      ? (shownBadge.how ? `You finished ${shownBadge.title} and got ${shownBadge.how}, so you have earned its badge.` : `You have finished ${u.steps.some(st => st.state === 'known') ? 'or shown you know ' : ''}every step in ${shownBadge.title} and earned its badge.`)
+      : `${shownBadge.how ? `For ${shownBadge.how}. ` : ''}Earned ${new Date(shownBadge.date || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
     const img = document.getElementById('badgeImg');
     img.src = badgeDataUrl(shownBadge);
     img.alt = `${shownBadge.title} badge for ${shownBadge.course}`;
@@ -374,7 +417,8 @@
       await downloadCertificate(Object.assign({}, shownBadge, {
         name: studentName(),
         email: demo ? 'demo.student@example.org' : studentEmail,
-        steps: shownUnit.steps.length,
+        steps: shownUnit.steps.filter(st => st.state === 'done').length,
+        known: shownUnit.steps.filter(st => st.state === 'known').length,
         checks: shownUnit.steps.reduce((n, st) => n + (st.checks || []).filter(ch => ch.answered).length, 0)
       }));
     } finally {
@@ -393,7 +437,8 @@
       if (mark && u && !u.steps.some(st => st.review && st.review.open)) mark.remove();
     });
     const info = unitInfo(current.unit);
-    const done = current.steps.filter(s => s.state === 'done').length;
+    const done = current.steps.filter(isPassed).length;
+    const known = current.steps.filter(s => s.state === 'known').length;
 
     content.innerHTML = '';
     const head = el('div', 'unit-head');
@@ -402,9 +447,10 @@
     const fill = el('div', 'progress-fill');
     fill.style.width = `${current.steps.length ? (100 * done / current.steps.length) : 0}%`;
     bar.appendChild(fill);
-    head.append(bar, el('p', 'progress-label', `${done} of ${current.steps.length} steps done`));
+    head.append(bar, el('p', 'progress-label', `${done} of ${current.steps.length} steps done${known ? ` (${known} you already knew)` : ''}`), badgeGuide(current));
     content.appendChild(head);
     content.appendChild(reviewsNotice(current));
+    if (current.show) content.appendChild(showBox(current.show, () => startShow(current.unit, info.title)));
 
     let lastSection = '';
     current.steps.forEach(step => {
@@ -413,9 +459,12 @@
         lastSection = step.section;
       }
       const card = el('section', `step step-${step.state}`);
-      const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'locked' ? '🔒' : String(step.step));
+      const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'known' ? '💡' : step.state === 'locked' ? '🔒' : String(step.step));
       const body = el('div', 'step-body');
-      body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.focus ? ` · ${step.focus}` : '') + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : '')));
+      body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.focus ? ` · ${step.focus}` : '') + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : step.state === 'known' ? ' · you know this' : '')));
+      if (step.state === 'known') body.appendChild(el('p', 'step-known-note', 'You unlocked this step with “Show what you know”, so you can skip it. ' + (step.items.some(i => i.need === 'quiz')
+        ? `For the unit’s badge, get ${current.understanding ? current.understanding.mark : 80}% or more in its quiz. You don’t have to do anything else here.` : 'Everything is still here if you want to look back.')));
+      if (step.items.some(i => i.support && i.support.length)) body.appendChild(supportBox(current.unit, step));
       const tileFor = row => step.state === 'locked' ? lockedTile(row) : trackedTile(row, current.unit, step);
       [
         ['core', null],
@@ -438,8 +487,31 @@
       else if (step.state !== 'locked') body.appendChild(confidenceBox(current.unit, step));
       if (step.review) card.id = `review-${current.unit}-${step.step}`;
       if (step.state === 'open') body.appendChild(finishBox(current.unit, step));
+      card.dataset.step = step.step;
       card.append(marker, body);
       content.appendChild(card);
+    });
+  }
+
+  /* ── Show what you know (show.js) ── */
+
+  function startShow(unit, title) {
+    const current = () => units.find(u => u.unit === unit);
+    openShow(title, current().show, async body => {
+      const result = await send(Object.assign({ action: 'show', unit }, body));
+      if (!result) return { error: lastSendError };
+      const now = current();
+      const start = now.steps.find(st => st.state === 'open') || null;
+      return {
+        show: result.show, next: now.show, start,
+        known: now.steps.filter(st => st.state === 'known').length,
+        badgeQuizzes: now.understanding && !now.badge ? now.understanding.quizzes.filter(q => !q.passed).length : 0,
+        onDone: () => {
+          if (result.badge) { show(result); showBadge(now, true); return; }
+          const card = start && content.querySelector(`.step[data-step="${start.step}"]`);
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
     });
   }
 
@@ -465,7 +537,7 @@
 
   function levelLink(unit, step, link) {
     const key = [unit, step.step, link.level, link.key].join('|');
-    const opened = row => { if (!row.opened) track(unit, step.step, row.title, 'opened', link.key); };
+    const opened = row => { if (!row.opened || wantsSupport(step, row.title)) track(unit, step.step, row.title, 'opened', link.key); };
     const from = courseTitles[link.course] || link.course;
     if (link.web) {
       const a = el('a', 'level-link level-web');
@@ -509,6 +581,7 @@
     complete: 'Saving your progress and unlocking the next step…',
     score: 'Saving your score…',
     quiz: 'Marking your quiz…',
+    show: 'Checking your answers…',
     'link-event': 'Saving…',
     'link-answer': 'Checking your answer…',
     'link-score': 'Saving your score…',
@@ -519,11 +592,12 @@
   let lastSendError = '';
   async function send(body) {
     lastSendError = '';
-    const dim = !['event', 'score', 'quiz', 'link-event', 'link-score', 'confidence'].includes(body.action);
+    const dim = !['event', 'score', 'quiz', 'show', 'link-event', 'link-score', 'confidence'].includes(body.action);
     setBusy(true, SAVING_TEXT[body.action] || 'Saving…', dim);
     try {
       const result = await api(body);
       units = result.units;
+      if ('streak' in result && !Streak.typing(streakBox)) showStreak(result.streak);
       pending.forEach(args => markLocal(...args)); // clicks the sheet hasn't saved yet
       render();
       return result;
@@ -655,20 +729,55 @@
     document.getElementById('viewerProgress').textContent = '';
     openQuiz(row.title, row.quiz, async answers => {
       const result = await send({ action: 'quiz', unit, step: step.step, item: row.title, answers, link });
-      return result && result.quiz ? result.quiz : { error: `Not marked: ${scoreProblem(lastSendError)}` };
-    });
+      if (result && result.badge) {
+        show(result); // so the unit tab has its badge
+        const earned = units.find(u => u.unit === result.badge);
+        document.addEventListener('viewerclosed', () => { if (earned) showBadge(earned, true); }, { once: true });
+      }
+      if (!result || !result.quiz) return { error: `Not marked: ${scoreProblem(lastSendError)}` };
+      const now = link ? null : units.find(u => u.unit === unit).steps.find(st => st.step === step.step).items.find(i => i.title === row.title);
+      // A finished step can be practised again freely, so its pass mark isn't mentioned.
+      return now && now.mark && !now.letThrough && step.state === 'open' ? Object.assign({}, result.quiz, { mark: now.mark, passed: now.passed, support: now.support }) : result.quiz;
+    }, () => goToSupport(unit, step.step));
+  }
+
+  /* ── Below the pass mark: open some support before the next try ── */
+
+  function supportBox(unit, step) {
+    const waiting = step.items.filter(i => i.support && i.support.length);
+    const box = el('div', 'review-box support-first');
+    box.id = `support-${unit}-${step.step}`;
+    box.tabIndex = -1;
+    box.append(el('div', 'review-box-title', '🤝 Get some support, then try the quiz again'),
+      el('p', null, `You need ${waiting[0].mark}% in ${waiting.map(i => i.title).join(' and ')} to finish this step. First open ${waiting[0].support.length === 1 ? 'this' : 'one of these'} in the step again:`));
+    const list = el('ul');
+    waiting[0].support.forEach(title => list.appendChild(el('li', null, title)));
+    box.append(list, el('p', null, 'If you are still stuck, ask your teacher. They can see your score.'));
+    return box;
+  }
+
+  function goToSupport(unit, stepNo) {
+    const box = document.getElementById(`support-${unit}-${stepNo}`);
+    if (!box) return;
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.focus({ preventScroll: true });
   }
 
   function trackedTile(row, unit, step) {
     if (row.quiz) {
-      const tile = quizTile(row, () => startQuiz(unit, step, row));
+      const tile = quizTile(row, () => { if (row.support && row.support.length) goToSupport(unit, step.step); else startQuiz(unit, step, row); });
       const done = quizResult(row.tries);
-      if (done || row.need) tile.querySelector('.item-text').appendChild(el('span', 'item-status' + (done ? ' ok' : ''), done || 'Not done yet'));
+      const known = step.state === 'known'; // a skipped step's quiz only counts for the badge
+      const mark = known ? 0 : row.mark;
+      const short = mark && done && !row.passed; // tried, but below the pass mark
+      const label = !done ? 'Not done yet' + (known ? ' · needed for the badge' : mark ? ` · ${mark}% needed` : '')
+        : !short ? done : done.replace('✓ ', '') + (row.letThrough ? ' · your teacher has let you move on' : ` · ${mark}% needed`);
+      if (done || row.need) tile.querySelector('.item-text').appendChild(el('span', 'item-status' + (done && (!short || row.letThrough) ? ' ok' : ''), label));
       return tile;
     }
     const item = itemFromRow(row);
     const tile = itemTile(item, courseId, {
-      onOpen: () => { if (!row.opened) track(unit, step.step, row.title, 'opened'); },
+      onOpen: () => { if (!row.opened || wantsSupport(step, row.title)) track(unit, step.step, row.title, 'opened'); },
       onEmbed: (it, target) => {
         if (it.type === 'video' && it.youtube) openTrackedVideo(row, unit, step, target);
         else {
@@ -988,7 +1097,8 @@
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     if (todo.open) parts.push(`open ${plural(todo.open, 'item')}`);
     if (todo.watch) parts.push(`watch ${plural(todo.watch, 'video')}`);
-    if (todo.quiz) parts.push(`do ${todo.quiz} quiz${todo.quiz === 1 ? '' : 'zes'}`);
+    const mark = (step.items.find(i => i.need === 'quiz' && i.mark) || {}).mark;
+    if (todo.quiz) parts.push(mark ? `get ${mark}% in ${todo.quiz === 1 ? 'the quiz' : todo.quiz + ' quizzes'}` : `do ${todo.quiz} quiz${todo.quiz === 1 ? '' : 'zes'}`);
     if (todo.answer) parts.push(`answer ${plural(todo.answer, 'question')}`);
 
     const btn = el('button', 'btn btn-primary finish-btn', "I've finished this step ✓");

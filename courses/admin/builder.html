@@ -71,12 +71,16 @@
         <label>Start from
           <select class="admin-select" id="fromFile" aria-label="Start from a course file"></select>
         </label>
+        <label id="quizFileBox" hidden>Add quizzes from a file
+          <input class="check-input" id="quizFile" type="file" accept=".txt,.md,text/plain">
+        </label>
       </div>
       <label class="b-school" id="schoolBox" hidden><input type="checkbox" id="edpuzzle">
         <span>This school uses Edpuzzle (every course). Untick it and Edpuzzle items use their other link instead; any without one are hidden from students.</span></label>
       <p class="b-hint">Students' progress is saved against each unit id, step number and item title. Changing those for a course students have started will reset their ticks for that item or step.</p>
     </div>
 
+    <div class="card b-quiz-report" id="quizReport" role="status" hidden></div>
     <div id="editor"></div>
 
     <div class="b-savebar" id="saveBar" hidden>

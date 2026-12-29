@@ -227,6 +227,7 @@
       (students.length !== selected.students.length ? ` · showing ${students.length}` : '');
 
     renderQuestions(students);
+    renderStuck(students);
     renderSupport(students);
     renderReviews(students);
     table.innerHTML = '';
@@ -317,7 +318,7 @@
       item.appendChild(el('b', null, `${info.emoji || ''} ${info.title} · ${p.done} of ${p.total} step${p.total === 1 ? '' : 's'}`.trim()));
       if (p.badge) {
         const when = typeof p.badge === 'string' ? ` on ${new Date(p.badge).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
-        item.appendChild(el('div', null, `🏅 Badge earned${when}`));
+        item.appendChild(el('div', null, `🏅 Badge earned${when}${p.badgeHow ? `: ${p.badgeHow}` : ' for finishing the unit'}`));
       } else if (p.current) {
         item.appendChild(el('div', null, `Up next: ${stepName(p.current).replace(/^Step/, 'step')}`));
         const t = p.current.todo;
@@ -325,11 +326,19 @@
           const needs = [];
           if (t.open) needs.push(`${t.open} to open`);
           if (t.watch) needs.push(`${t.watch} video${t.watch === 1 ? '' : 's'} to watch`);
-          if (t.quiz) needs.push(`${t.quiz} quiz${t.quiz === 1 ? '' : 'zes'} to do`);
+          if (t.quiz) needs.push(`${t.quiz} quiz${t.quiz === 1 ? '' : 'zes'} to ${p.stuck ? `reach ${p.stuck.mark}% in` : 'do'}`);
           if (t.answer) needs.push(`${t.answer} question${t.answer === 1 ? '' : 's'} to answer`);
           item.appendChild(el('div', 'muted', `Still to do in this step: ${needs.join(', ')}`));
         }
       }
+      const shown = p.understanding;
+      if (shown && !p.badge && p.done === p.total) {
+        const best = q => `${q.title} (${q.best == null ? 'not tried' : `best ${q.best}%`})`;
+        const left = shown.quizzes.filter(q => !q.passed);
+        item.appendChild(el('div', 'muted', `Every step done. For the badge: ${left.length ? `${shown.mark}% or more in ${left.map(best).join(', ')}, or in a check test` : `${shown.mark}% or more in a check test`}${shown.test == null ? '' : ` (best so far ${shown.test}%)`}`));
+      }
+      if (p.known && p.known.length) item.appendChild(el('div', 'muted', `💡 Already knew step${p.known.length === 1 ? '' : 's'} ${p.known.join(', ')} (show what you know)`));
+      if (p.knownMiss) item.appendChild(el('div', 'muted', `💡 Show what you know ended at step ${p.knownMiss.step}: ${p.knownMiss.detail}`));
       if (p.attempts) item.appendChild(el('div', p.attempts >= 3 ? 'warn' : 'muted', `${p.attempts} wrong check answer${p.attempts === 1 ? '' : 's'}`));
       // Only the low ratings (😟 / 😕), so a long unit stays short; the rest are summed up.
       if (p.confidence && p.confidence.length) {
@@ -421,6 +430,61 @@
   function ratedWhen(time) {
     const date = time ? new Date(time) : null;
     return date && !isNaN(date) ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  }
+
+  // Students (those shown) still below a unit's pass mark after two tries, grouped by step so they can be
+  // taught together. The teacher can let one finish the step without reaching the mark.
+  function renderStuck(students) {
+    const groups = stuckGroups([{ course: selected.course, students }]);
+    const box = document.getElementById('stuckBox');
+    box.hidden = !groups.length;
+    if (!groups.length) return;
+    const people = new Set(groups.flatMap(g => g.students.map(x => x.email))).size;
+    document.getElementById('stuckSummary').textContent = `🧗 Below the pass mark: ${people} student${people === 1 ? '' : 's'} in ${groups.length} step${groups.length === 1 ? '' : 's'}. Show who to teach together`;
+    const holder = document.getElementById('stuckList');
+    holder.innerHTML = '';
+    holder.appendChild(el('p', 'muted', 'They have tried the quiz at least twice. Press a name to let that student finish the step without reaching the mark.'));
+    const msg = el('p', 'review-msg');
+    msg.setAttribute('role', 'status');
+    groups.forEach(g => {
+      const info = unitInfo(selected.course, g.unit);
+      const row = el('div', 'support-row');
+      row.appendChild(el('div', 'support-step', `${info.emoji || ''} ${info.title} · ${stepName(g)}`.trim()));
+      const who = el('div', 'support-who');
+      who.appendChild(el('span', 'support-count', `${g.students.length} student${g.students.length === 1 ? '' : 's'}, ${g.mark}% needed`));
+      g.students.forEach(x => {
+        const result = x.quizzes.map(q => `best ${q.best}/${q.max}, ${q.count} tries`).join('; ');
+        const name = x.email.split('@')[0];
+        const b = el('button', 'btn btn-secondary support-ask', `${name}: ${result}`);
+        b.type = 'button';
+        b.title = `${x.email}. Let them through`;
+        b.addEventListener('click', async () => {
+          // The first press asks; the second does it.
+          if (!b.dataset.sure) { b.dataset.sure = 'yes'; b.textContent = `Let ${name} through?`; return; }
+          b.disabled = true;
+          msg.textContent = 'Saving…';
+          try {
+            const result = await letThrough([x.email], g);
+            courses = result.courses;
+            selectCourse(selected.course);
+          } catch (err) { b.disabled = false; msg.textContent = err.message; }
+        });
+        who.appendChild(b);
+      });
+      row.appendChild(who);
+      holder.appendChild(row);
+    });
+    holder.appendChild(msg);
+  }
+
+  async function letThrough(emails, g) {
+    if (demo) {
+      const made = letThroughRows(emails, g.course, g.unit, g.step, demoState);
+      if (!made.ok) throw new Error(made.error);
+      made.rows.forEach(row => demoState.activity.push(Object.assign({ time: new Date().toISOString() }, row)));
+      return { ok: true, courses: adminView(demoState) };
+    }
+    return post({ action: 'let-through', course: g.course, unit: g.unit, step: g.step, students: emails });
   }
 
   // Steps that students (those shown, after search and group filter) rated 😟 or 😕, with who,

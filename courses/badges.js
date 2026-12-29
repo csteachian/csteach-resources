@@ -15,7 +15,7 @@ function fit(text, max) {
 
 /**
  * The badge picture as SVG text.
- * { emoji, title, course, who, date, colour }
+ * { emoji, title, course, who, date, colour, how }
  */
 function badgeSvg(b) {
   const accent = b.colour || '#8b5cf6';
@@ -33,7 +33,7 @@ function badgeSvg(b) {
   <polygon points="300,44 509,162 509,398 300,516 91,398 91,162" fill="url(#face)"/>
   <circle cx="300" cy="235" r="105" fill="${accent}" fill-opacity="0.18" stroke="${accent}" stroke-opacity="0.6" stroke-width="3"/>
   <text x="300" y="275" font-size="110" text-anchor="middle" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">${escapeXml(b.emoji || '🏅')}</text>
-  <text x="300" y="400" font-size="22" fill="#c4b5fd" text-anchor="middle" font-family="'DM Sans',Arial,sans-serif" letter-spacing="4">UNIT COMPLETE</text>
+  <text x="300" y="400" font-size="${b.how ? 19 : 22}" fill="#c4b5fd" text-anchor="middle" font-family="'DM Sans',Arial,sans-serif" letter-spacing="4">${b.how ? 'UNDERSTANDING SHOWN' : 'UNIT COMPLETE'}</text>
   <path d="M40 440 H560 L530 490 L560 540 H40 L70 490 Z" fill="${accent}"/>
   <text x="300" y="503" font-size="34" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="Georgia,'Fraunces',serif">${escapeXml(fit(b.title, 26))}</text>
   <text x="300" y="590" font-size="24" fill="#e8e9f0" text-anchor="middle" font-family="'DM Sans',Arial,sans-serif">${escapeXml(fit(b.course, 40))}</text>
@@ -94,7 +94,8 @@ function centreText(ctx, text, x, y, size, maxWidth, font) {
 
 /**
  * Draws an A4 landscape certificate on a canvas.
- * c: { emoji, title, course, colour, date, name, email, steps, checks }
+ * c: { emoji, title, course, colour, date, name, email, steps, known, checks, how }
+ * how is what the student did to show they understand the unit; without it, the certificate is for finishing.
  */
 async function drawCertificate(c) {
   const W = 1754, H = 1240; // A4 landscape at 150 dpi
@@ -117,7 +118,7 @@ async function drawCertificate(c) {
   ctx.strokeRect(66, 66, W - 132, H - 132);
 
   // Badge
-  const badge = await loadImage(badgeDataUrl({ emoji: c.emoji, title: c.title, course: c.course, colour: accent, date: c.date, who: '' }));
+  const badge = await loadImage(badgeDataUrl({ emoji: c.emoji, title: c.title, course: c.course, colour: accent, date: c.date, who: '', how: c.how }));
   // Only the medal and ribbon: the badge's own small print is repeated in the certificate text.
   ctx.drawImage(badge, 0, 0, 600, 548, 120, 300, 420, 384);
 
@@ -129,7 +130,7 @@ async function drawCertificate(c) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = accent;
-  centreText(ctx, 'CERTIFICATE OF COMPLETION', x, 220, 34, maxW, 'bold SIZE Arial, sans-serif');
+  centreText(ctx, c.how ? 'CERTIFICATE OF UNDERSTANDING' : 'CERTIFICATE OF COMPLETION', x, 220, 34, maxW, 'bold SIZE Arial, sans-serif');
   ctx.fillStyle = '#4b4870';
   centreText(ctx, 'This confirms that', x, 320, 30, maxW, 'SIZE Arial, sans-serif');
   ctx.fillStyle = '#13103d';
@@ -139,17 +140,19 @@ async function drawCertificate(c) {
     centreText(ctx, c.email, x, 455, 28, maxW, 'SIZE Arial, sans-serif');
   }
   ctx.fillStyle = '#4b4870';
-  centreText(ctx, 'has completed every step of the unit', x, 540, 30, maxW, 'SIZE Arial, sans-serif');
+  centreText(ctx, c.how ? 'has shown understanding of the unit' : c.known ? 'has completed, or shown they know, every step of the unit' : 'has completed every step of the unit', x, 540, 30, maxW, 'SIZE Arial, sans-serif');
   ctx.fillStyle = accent;
   centreText(ctx, c.title, x, 625, 64, maxW, 'bold SIZE Georgia, serif');
   ctx.fillStyle = '#13103d';
   centreText(ctx, c.course, x, 690, 34, maxW, 'SIZE Georgia, serif');
 
   ctx.fillStyle = '#4b4870';
-  const facts = [`Completed on ${day} at ${time}`];
+  const facts = [`${c.how ? 'Earned' : 'Completed'} on ${day} at ${time}`];
   const parts = [];
+  if (c.how) parts.push(c.how);
   if (c.steps) parts.push(`${c.steps} step${c.steps === 1 ? '' : 's'} completed`);
-  if (c.checks) parts.push(`${c.checks} check question${c.checks === 1 ? '' : 's'} answered correctly`);
+  if (c.known) parts.push(`${c.known} already known`);
+  if (c.checks && !c.how) parts.push(`${c.checks} check question${c.checks === 1 ? '' : 's'} answered correctly`);
   if (parts.length) facts.push(parts.join(' · '));
   facts.forEach((line, i) => centreText(ctx, line, x, 790 + i * 50, 28, maxW, 'SIZE Arial, sans-serif'));
 

@@ -1,9 +1,10 @@
 // Tests for the access rules in courses/vle-rules.js (Rules.gs in Apps Script). Run with: node apps-script/test.js
 const assert = require('assert');
 const path = require('path');
-const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, supportDigest, reviewRequestRows, notificationsFor, openReviewCount, canComplete, handleRequest, lessonRows, isAdmin, isRegistered, adminView, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkableSteps, builderLinks, cleanLinks, CONFIDENCE_LEVELS, courseNameMap, cleanCourseName, daysBetween, streakDay, cleanHolidays, frozenWeek, workDays, challengePool, streakCheckin, streakAnswer, streakView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 const { studentReport, reportHighlights } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
-const { usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+const { usesEdpuzzle, badgeMark, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
 
 const data = {
   access: [
@@ -131,28 +132,69 @@ assert.strictEqual(run({ action: 'score', unit: 'cs', step: 2, item: "Two's comp
 const bob = handleRequest('ben@school.org', 'higher', { action: 'score', unit: 'cs', step: 3, item: 'Floating point', score: 1, max: 2 }, data);
 assert.strictEqual(bob.ok, false, 'cannot score a locked step');
 
-// Badges: finishing the last step of a unit earns its badge.
-const bdata = {
-  access: [{ email: 'b@s.org', course: 'higher', units: 'cs' }],
-  lessons: [
-    { course: 'higher', unit: 'cs', step: 1, type: 'task', title: 'One', link: '' },
-    { course: 'higher', unit: 'cs', step: 2, type: 'task', title: 'Two', link: '' }
-  ],
-  progress: [], activity: [], checks: []
-};
-const bstep = st => {
-  const r = handleRequest('b@s.org', 'higher', { action: 'complete', unit: 'cs', step: st }, bdata);
-  bdata.progress.push(...r.add.Progress);
-  return r;
-};
-let br = bstep(1);
-assert.strictEqual(br.badge, undefined); assert.strictEqual(br.add.Badges.length, 0);
-assert.strictEqual(courseView('b@s.org', 'higher', bdata)[0].badge, null);
-br = bstep(2);
-assert.strictEqual(br.badge, 'cs'); assert.strictEqual(br.add.Badges.length, 1);
-const badge = courseView('b@s.org', 'higher', bdata)[0].badge;
-assert.ok(badge && badge.earned, 'badge has a date');
-assert.strictEqual(bstep(2).add.Badges.length, 0, 'finishing again does not award it twice');
+// Badges: every step done, and 80% in every quiz or in a check test.
+{
+  const L = (step, type, title, more) => Object.assign({ course: 'higher', unit: 'cs', step, type, title, link: '' }, more);
+  const Q = (quiz, n) => Array.from({ length: n }, (_, i) => ({ course: 'higher', quiz, question: `${quiz} ${i}`, options: '', answer: 'yes', feedback: '' }));
+  const make = more => Object.assign({ access: [{ email: 'b@s.org', course: 'higher', units: 'cs' }], lessons: [L(1, 'quiz', 'Q1'), L(2, 'quiz', 'Q2')],
+    quizzes: Q('Q1', 5).concat(Q('Q2', 5)), progress: [], activity: [], checks: [], badges: [], marks: [] }, more);
+  const send = (d, request) => {
+    const r = handleRequest('b@s.org', 'higher', Object.assign({ unit: 'cs' }, request), d);
+    assert.ok(r.ok, r.error);
+    d.progress.push(...r.add.Progress); d.activity.push(...r.add.Activity); d.badges.push(...r.add.Badges);
+    return r;
+  };
+  const quiz = (d, step, right) => send(d, { action: 'quiz', step, item: 'Q' + step, answers: Array.from({ length: 5 }, (_, i) => ({ question: `Q${step} ${i}`, answer: i < right ? 'yes' : 'no' })) });
+  const finish = (d, step) => send(d, { action: 'complete', step });
+  const see = d => courseView('b@s.org', 'higher', d)[0];
+
+  // A low score finishes the unit but earns nothing; a later 80% does.
+  let d = make();
+  quiz(d, 1, 4); assert.strictEqual(finish(d, 1).badge, undefined);
+  assert.deepStrictEqual(see(d).understanding.quizzes, [{ step: 1, title: 'Q1', best: 80, passed: true }, { step: 2, title: 'Q2', best: null, passed: false }], 'quizzes in locked steps are counted');
+  quiz(d, 2, 3);
+  let r = finish(d, 2);
+  assert.strictEqual(r.badge, undefined); assert.strictEqual(r.add.Badges.length, 0);
+  assert.strictEqual(see(d).badge, null, 'finishing is not enough');
+  r = quiz(d, 2, 4);
+  assert.strictEqual(r.badge, 'cs'); assert.strictEqual(r.add.Badges[0].how, '80% or more in every quiz on the site');
+  assert.ok(see(d).badge.earned, 'badge has a date');
+  r = quiz(d, 2, 5);
+  assert.strictEqual(r.badge, undefined); assert.strictEqual(r.add.Badges.length, 0, 'not awarded twice');
+  d.lessons.push(L(3, 'task', 'New step'));
+  assert.ok(see(d).badge, 'kept when a step is added later');
+  assert.strictEqual(myCourses('b@s.org', d)[0].badges, 1);
+
+  // Good quizzes first, last step finished afterwards.
+  d = make(); quiz(d, 1, 5); finish(d, 1); assert.strictEqual(quiz(d, 2, 5).badge, undefined); assert.strictEqual(finish(d, 2).badge, 'cs');
+
+  // The mark can be changed in Settings.
+  d = make({ badgeMark: 90 }); quiz(d, 1, 5); finish(d, 1); quiz(d, 2, 4); assert.strictEqual(finish(d, 2).badge, undefined);
+  assert.strictEqual(badgeMark([]), 80);
+  assert.strictEqual(badgeMark([{ setting: 'badge_mark', value: '70%' }]), 70);
+  assert.strictEqual(badgeMark([{ setting: 'badge_mark', value: 0.7 }]), 70);
+  assert.strictEqual(badgeMark([{ setting: 'badge_mark', value: '' }]), 80);
+
+  // Without quizzes, only a whole-unit check test the student can see counts.
+  const plain = { lessons: [L(1, 'task', 'One')], quizzes: [] };
+  const mark = more => Object.assign({ email: 'b@s.org', course: 'higher', unit: 'cs', step: '', source: 'Check test', task: 'CS test', mark: 24, max: 30, released: 'yes' }, more);
+  d = make(plain); assert.strictEqual(finish(d, 1).badge, undefined); assert.strictEqual(see(d).badge, null);
+  [{ released: 'no' }, { source: 'Homework' }, { step: 1 }, { mark: 23 }, { unit: 'sdd' }, { email: 'c@s.org' }].forEach(m => {
+    d.marks = [mark(m)]; assert.strictEqual(see(d).badge, null, JSON.stringify(m));
+  });
+  d.marks = [mark()];
+  assert.strictEqual(see(d).badge.how, '80% or more in a check test');
+  assert.strictEqual(adminView(d).find(c => c.course === 'higher').students[0].units.cs.badgeHow, '80% or more in a check test', 'the dashboard agrees');
+
+  // A badge earned under the old rule is kept while the unit is finished, and replaced by a better one.
+  d = make(); quiz(d, 1, 1); finish(d, 1); quiz(d, 2, 1); finish(d, 2);
+  d.badges = [{ email: 'b@s.org', course: 'higher', unit: 'cs', earned: '2026-10-01T09:00:00.000Z' }];
+  assert.deepStrictEqual(see(d).badge, { earned: '2026-10-01T09:00:00.000Z', how: '' });
+  quiz(d, 1, 5); assert.strictEqual(quiz(d, 2, 5).badge, 'cs');
+  assert.strictEqual(see(d).badge.how, '80% or more in every quiz on the site');
+  d.badges = [d.badges[0]]; d.progress.pop();
+  assert.strictEqual(see(d).badge, null, 'an old badge goes with its finished steps');
+}
 
 // A YouTube video must be watched, not just opened.
 const vdata = {
@@ -228,11 +270,74 @@ assert.ok(/needs a link/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'sli
 assert.ok(/https/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'slides', title: 'A', link: 'javascript:alert(1)' }], []).error));
 assert.ok(/no items/.test(cleanCourse('x', [{ unit: 'u', step: 1, type: 'task', title: 'A' }], [{ unit: 'u', step: 3, question: 'q', answer: 'a' }]).error));
 
+// Weekly questions on finished steps
+{
+  const { recallView, recallAnswer, weekNumber } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+  const who = 'sam@s.org', MON = '2026-11-02T10:00:00Z';
+  const later = weeks => new Date(Date.parse(MON) + weeks * 7 * 86400000).toISOString();
+  assert.strictEqual(weekNumber('2026-11-08T23:59:00Z'), weekNumber(MON), 'Sunday is the same week');
+  assert.strictEqual(weekNumber('2026-11-09T00:00:00Z'), weekNumber(MON) + 1, 'a new week starts on Monday');
+  assert.strictEqual(weekNumber('2026-07-05T23:30:00Z'), weekNumber('2026-07-06T12:00:00Z'), 'Monday starts at midnight UK time in summer');
+  const make = () => ({
+    access: [{ email: who, course: 'higher', units: 'cs sdd' }],
+    lessons: [{ course: 'higher', unit: 'cs', step: 1, type: 'quiz', title: 'Bits', focus: 'Binary' }, { course: 'higher', unit: 'cs', step: 2, type: 'quiz', title: 'Extra', kind: 'extension' }],
+    quizzes: [{ course: 'higher', quiz: 'Bits', question: 'Pick two', options: 'a\nb\nc', answer: 'a\nb', feedback: 'Think again' }, { course: 'higher', quiz: 'Extra', question: 'Never asked', options: '', answer: 'x' }],
+    checks: [{ course: 'higher', unit: 'cs', step: 1, question: 'C1', answer: 'one|1', explanation: 'Because' }, { course: 'higher', unit: 'cs', step: 9, question: 'Not finished', answer: 'x' }],
+    challenges: [{ course: 'higher', unit: 'sdd', step: 1, question: 'S1', answer: 's' }, { course: 'higher', unit: 'wdd', step: 1, question: 'Closed unit', answer: 'x' }, { course: 'higher', unit: 'sdd', step: 1, question: 'For Ann', answer: 'x', students: 'ann@s.org' }],
+    progress: [['cs', 1], ['cs', 2], ['sdd', 1], ['wdd', 1]].map(([unit, step]) => ({ email: who, course: 'higher', unit, step, completed: MON })),
+    activity: []
+  });
+  const d = make();
+  const reply = (question, answer, at) => {
+    const m = recallAnswer(who, { question, answer }, d, at);
+    if (m.ok) d.activity.push(Object.assign(m.row, { time: at }));
+    return m;
+  };
+  assert.strictEqual(recallView(who, d, later(0)), null, 'nothing comes back in the week it was finished');
+  let v = recallView(who, d, later(1));
+  assert.strictEqual(v.total, 2, 'one question for each finished step that has any'); assert.strictEqual(v.next.question, 'C1');
+  assert.ok(!JSON.stringify(v).includes('one|1') && !('answers' in v.next), 'no answers sent');
+  assert.strictEqual(reply('S1', 's', later(1)).ok, false, 'only the current question can be answered');
+  assert.strictEqual(reply('C1', ' ', later(1)).ok, false, 'a blank answer is not marked');
+  let m = reply('C1', 'two', later(1));
+  assert.strictEqual(m.correct, false); assert.strictEqual(m.accepted, 'one'); assert.strictEqual(m.feedback, 'Because'); assert.strictEqual(m.from.focus, 'Binary');
+  assert.strictEqual(reply('C1', 'one', later(1)).ok, false, 'no second go at the same question');
+  assert.ok(reply('S1', 'S', later(1)).correct);
+  v = recallView(who, d, later(1)); assert.deepStrictEqual([v.done, v.right, v.total, v.next], [2, 1, 2, null]);
+  v = recallView(who, d, later(2)); assert.strictEqual(v.total, 1, 'the wrong one is back next week, the right one is not');
+  assert.strictEqual(v.next.question, 'Pick two', 'a question they have not had yet'); assert.strictEqual(v.next.many, true);
+  assert.strictEqual(reply('Pick two', ['b', 'a'], later(2)).correct, true);
+  assert.strictEqual(recallView(who, d, later(3)), null);
+  assert.strictEqual(recallView(who, d, later(4)).next.question, 'S1', '3 weeks after a right answer');
+  assert.ok(reply('S1', 's', later(4)).correct);
+  assert.strictEqual(recallView(who, d, later(11)).next.question, 'C1', 'the binary step has waited since week 5');
+  assert.strictEqual(recallView(who, d, later(11)).total, 1, 'two right in a row waits 8 weeks');
+  assert.strictEqual(recallView(who, d, later(12)).total, 2);
+  // No more than five a week, wrong ones first, and units mixed.
+  const many = make();
+  many.checks = []; many.quizzes = []; many.challenges = []; many.progress = [];
+  for (let step = 1; step <= 8; step++) ['cs', 'sdd'].forEach(unit => {
+    many.challenges.push({ course: 'higher', unit, step, question: unit + step, answer: 'y' });
+    many.progress.push({ email: who, course: 'higher', unit, step, completed: MON });
+  });
+  many.progress.sort((a, b) => a.unit.localeCompare(b.unit));
+  many.activity = [{ email: who, course: 'higher', unit: 'sdd', step: 8, item: 'sdd8', event: 'recall-wrong', time: later(1) }];
+  const seen = [];
+  for (;;) {
+    const now = recallView(who, many, later(2));
+    assert.strictEqual(now.total, 5);
+    if (!now.next) break;
+    seen.push(now.next.question);
+    const a = handleRequest(who, '', { action: 'recall', question: now.next.question, answer: 'y' }, Object.assign({}, many, { progress: [] }));
+    assert.strictEqual(a.ok, false, 'needs a finished step');
+    many.activity.push(Object.assign(recallAnswer(who, { question: now.next.question, answer: 'y' }, many, later(2)).row, { time: later(2) }));
+  }
+  assert.deepStrictEqual(seen, ['sdd8', 'cs1', 'sdd1', 'cs2', 'cs3'], 'the wrong one first, then the units take turns');
+}
+
 // Streaks
-assert.strictEqual(streakDay('2026-12-21T07:59:00Z'), '2026-12-20', 'before 8am counts as the day before');
-assert.strictEqual(streakDay('2026-12-21T08:00:00Z'), '2026-12-21');
-assert.strictEqual(streakDay('2026-07-01T06:59:00Z'), '2026-06-30', '8am British Summer Time is 7am UTC');
-assert.strictEqual(streakDay('2026-07-01T07:00:00Z'), '2026-07-01');
+assert.strictEqual(streakDay('2026-07-01T22:59:00Z'), '2026-07-01');
+assert.strictEqual(streakDay('2026-07-01T23:00:00Z'), '2026-07-02', 'midnight British Summer Time is 11pm UTC');
 assert.strictEqual(daysBetween('2026-12-31', '2027-01-02'), 2);
 const sdata = {
   access: [{ email: 'sam@s.org', course: 'higher', units: 'all', groups: '' }],
@@ -243,32 +348,55 @@ const sdata = {
 };
 const spool = challengePool('sam@s.org', sdata);
 assert.deepStrictEqual(spool.map(q => q.question).sort(), ['C1', 'H1', 'H2', 'H3'], 'only finished steps, only questions for Sam');
-let st = streakCheckin(null, '2026-12-01', spool);
-assert.strictEqual(st.event, 'new'); assert.strictEqual(st.row.streak, 1);
-st = streakCheckin(st.row, '2026-12-01', spool); assert.strictEqual(st.event, 'same'); assert.strictEqual(st.changed, false);
-st = streakCheckin(st.row, '2026-12-02', spool); assert.strictEqual(st.event, 'up'); assert.strictEqual(st.row.streak, 2);
-st = streakCheckin(st.row, '2026-12-04', spool, () => 0); assert.strictEqual(st.event, 'revive', 'missed one day');
-assert.strictEqual(st.row.streak, 2, 'streak kept while reviving');
-let view = streakView(st.row, '2026-12-04', spool, st.event);
+// Weeks start on Mondays: 2, 9, 16, 23 and 30 November 2026
+const NOV = ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30'];
+const worked = (...weeks) => Object.fromEntries(weeks.map(w => [w, 1]));
+const check = (work, today, more = {}) => streakCheckin(more.row || null, today, work, more.holidays || [], more.pool || spool, () => 0);
+const streakOf = (...args) => { const r = check(...args); return [r.row.streak, r.row.best, r.event]; };
+assert.deepStrictEqual(workDays([{ completed: '2026-11-03T10:00:00Z' }, { completed: '' }], [{ time: new Date('2026-11-03T12:00:00Z') }, { time: '2026-11-08T23:59:00Z' }]), { '2026-11-03': 2, '2026-11-08': 1 });
+assert.strictEqual(check({}, NOV[0]).changed, false, 'opening a page does nothing');
+assert.deepStrictEqual(streakOf(worked('2026-11-08'), '2026-11-08'), [1, 1, 'same']);
+assert.deepStrictEqual(streakOf(worked('2026-11-08', '2026-11-09'), '2026-11-09'), [2, 2, 'same'], 'Sunday and Monday are two weeks');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1]), '2026-11-22'), [2, 2, 'same'], 'all of this week to do something');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1]), '2026-11-23'), [2, 2, 'revive'], 'missed one week');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1], NOV[3]), '2026-11-29'), [3, 3, 'revive'], 'can still save it after working this week');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1], NOV[3]), '2026-11-30'), [1, 2, 'same'], 'too late once that week has gone');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1]), '2026-11-30'), [0, 2, 'same'], 'missed two weeks');
+// Holidays
+const hols = cleanHolidays([{ start: '18/11/2026', end: '2026-11-27', name: 'Break' }, { start: '2026-12-02', end: '', name: '' }, { start: 'soon', end: '' }, { start: '2026-12-09', end: '2026-12-01' }, { start: '2026-12-09', end: 'later' }, { start: '31/02/2026', end: '' }]);
+assert.deepStrictEqual(hols, [{ start: '2026-11-18', end: '2026-11-27', name: 'Break' }, { start: '2026-12-02', end: '2026-12-02', name: 'School holidays' }]);
+assert.deepStrictEqual(NOV.map(w => frozenWeek(w, hols)), ['', '', 'Break', 'Break', ''], '3 school days off freeze a week; 1 does not');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1]), '2026-12-01', { holidays: hols }), [2, 2, 'same'], 'frozen weeks are skipped');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1], NOV[3]), '2026-12-01', { holidays: hols }), [3, 3, 'same'], 'work in the holidays counts');
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[2]), '2026-12-01', { holidays: hols }), [2, 2, 'revive'], 'the week before the holidays can still be saved after them');
+let view = streakView(null, '2026-11-19', worked(NOV[1]), hols, spool);
+assert.deepStrictEqual([view.holiday, view.resumes, view.doneThisWeek, view.activity.frozen], ['Break', '2026-11-30', false, { '2026-11-16': 'Break' }]);
+assert.deepStrictEqual([view.activity.from, view.activity.days], ['2026-08-31', { '2026-11-09': 1 }], 'at least 12 weeks');
+assert.strictEqual(streakView(null, '2026-11-19', worked('2025-01-01'), [], []).activity.from, '2026-05-25', 'at most 26 weeks');
+// Saving a streak
+const two = worked(NOV[0], NOV[1]), day = '2026-11-24';
+let st = check(two, day);
+view = streakView(st.row, day, two, [], spool, st.event);
 assert.strictEqual(view.status, 'revive'); assert.ok(view.challenge.question); assert.ok(!JSON.stringify(view).includes('"answer"'), 'no answers sent');
-assert.strictEqual(streakCheckin(st.row, '2026-12-04', spool).event, 'revive', 'reloading keeps the same challenge');
-let row = st.row;
+const again = check(two, '2026-11-25', { row: st.row }); assert.strictEqual(again.event, 'revive'); assert.strictEqual(again.changed, false, 'the same questions all week');
 const answerFor = r => spool.find(q => q.key === JSON.parse(r.challenge).keys[JSON.parse(r.challenge).at]).answer.split('|')[0];
-let a = streakAnswer(row, '2026-12-04', spool, 'wrong', () => 0); assert.strictEqual(a.correct, false); assert.ok(a.accepted); assert.strictEqual(a.event, 'next'); row = a.row;
-for (let i = 0; i < 3; i++) { a = streakAnswer(row, '2026-12-04', spool, answerFor(row)); assert.ok(a.correct); row = a.row; }
-assert.strictEqual(a.event, 'revived'); assert.strictEqual(row.streak, 3, 'revived: today counts'); assert.strictEqual(row.state, '');
-assert.strictEqual(streakAnswer(row, '2026-12-04', spool, 'x').ok, false, 'no challenge now');
-// three wrong answers lose it
-st = streakCheckin(row, '2026-12-06', spool); row = st.row;
-for (let i = 0; i < 3; i++) { a = streakAnswer(row, '2026-12-06', spool, 'nope'); row = a.row; }
-assert.strictEqual(a.event, 'lost'); assert.strictEqual(a.lost, 3); assert.strictEqual(row.streak, 1);
-// not answering the challenge that day, then coming back: two days missed
-st = streakCheckin(row, '2026-12-08', spool); assert.strictEqual(st.event, 'revive');
-st = streakCheckin(st.row, '2026-12-09', spool); assert.strictEqual(st.event, 'reset'); assert.strictEqual(st.row.streak, 1);
-// missed two days straight away
-st = streakCheckin({ streak: 9, best: 9, last_day: '2026-12-01' }, '2026-12-04', spool); assert.strictEqual(st.event, 'reset'); assert.strictEqual(st.lost, 9); assert.strictEqual(st.row.best, 9);
-// nothing finished yet: a missed day is forgiven
-st = streakCheckin({ streak: 4, best: 4, last_day: '2026-12-01' }, '2026-12-03', []); assert.strictEqual(st.event, 'forgiven'); assert.strictEqual(st.row.streak, 5);
+const reply = (row, text) => streakAnswer(row, day, two, [], spool, text, () => 0);
+let a = reply(st.row, 'wrong'); assert.strictEqual(a.correct, false); assert.ok(a.accepted); assert.strictEqual(a.event, 'next');
+for (let i = 0; i < 3; i++) { a = reply(a.row, answerFor(a.row)); assert.ok(a.correct); }
+assert.deepStrictEqual([a.event, a.row.streak, a.row.state, a.row.saved_weeks], ['revived', 2, '', '2026-11-16'], 'the missed week is skipped, not counted');
+assert.strictEqual(reply(a.row, 'x').ok, false, 'no questions now');
+assert.strictEqual(check(two, day, { row: a.row }).changed, false);
+assert.deepStrictEqual(streakOf(worked(NOV[0], NOV[1], NOV[3]), day, { row: a.row }), [3, 3, 'same'], 'and it carries on');
+a = { row: st.row };
+for (let i = 0; i < 3; i++) a = reply(a.row, 'nope');
+assert.deepStrictEqual([a.event, a.lost, a.row.streak, a.row.best], ['lost', 2, 0, 2]);
+assert.deepStrictEqual(check(two, day, { row: a.row }).event, 'same', 'not asked again about that week');
+// Nothing finished that has questions: forgiven. A teacher can put weeks back with any date in them.
+assert.deepStrictEqual(streakOf(two, day, { pool: [] }), [2, 2, 'forgiven']);
+assert.deepStrictEqual(streakOf(two, '2026-12-01', { row: { saved_weeks: '18/11/2026, 2026-11-29' } }), [2, 2, 'same']);
+// A row from when streaks were daily
+st = check(worked(NOV[0]), NOV[0], { row: { streak: '40', best: '41', last_day: '2026-11-01', state: 'revive', challenge: '{"day":"2026-11-02","keys":[]}' } });
+assert.deepStrictEqual([st.row.streak, st.row.best, st.row.state, st.row.challenge, st.changed], [1, 1, '', '', true]);
 
 // Course names from the Courses tab
 assert.deepStrictEqual(courseNameMap([{ course: ' N4 ', title: ' National 4 ', emoji: '🧩' }, { course: 'ah', title: '', emoji: '' }, { course: '', title: 'x' }, { course: 'higher', title: 'Higher CS', emoji: '' }]),
@@ -800,5 +928,182 @@ const cs = rows.filter(r => r.unit === 'cs');
 assert.deepStrictEqual(cs.slice(0, 4).map(r => [r.step, r.type]), [[1, 'slides'], [2, 'slides'], [2, 'notes'], [2, 'practice']]);
 assert.strictEqual(cs[3].link, 'https://example.org/site/twos/');
 assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a link, title and step');
+
+/* ── Pass marks ── */
+{
+  const L = (step, type, title, more) => Object.assign({ course: 'higher', unit: 'cs', step, section: '', type, title, link: type === 'quiz' ? '' : 'https://' + title }, more);
+  const make = more => Object.assign({ access: [{ email: 'b@s.org', course: 'higher', units: 'cs' }], progress: [], activity: [], checks: [], badges: [], marks: [], links: [],
+    lessons: [L(1, 'slides', 'S1'), L(1, 'quiz', 'Q1'), L(2, 'slides', 'S2')], passMarks: { 'higher|cs': 80 },
+    quizzes: Array.from({ length: 5 }, (_, i) => ({ course: 'higher', quiz: 'Q1', question: `Q1 ${i}`, options: '', answer: 'yes', feedback: '' })) }, more);
+  const ask = (d, request) => {
+    const r = handleRequest('b@s.org', 'higher', Object.assign({ unit: 'cs', step: 1 }, request), d);
+    d.progress.push(...r.add.Progress); d.activity.push(...r.add.Activity); d.badges.push(...r.add.Badges);
+    return r;
+  };
+  const quiz = (d, right) => ask(d, { action: 'quiz', item: 'Q1', answers: Array.from({ length: 5 }, (_, i) => ({ question: `Q1 ${i}`, answer: i < right ? 'yes' : 'no' })) });
+  const open = (d, item) => ask(d, { action: 'event', item, event: 'opened' });
+  const finish = d => ask(d, { action: 'complete' });
+  const item = (d, title) => courseView('b@s.org', 'higher', d)[0].steps[0].items.find(i => i.title === title);
+
+  // 80% finishes the step; less doesn't, and needs the slides opened again before the next try.
+  let d = make(); open(d, 'S1');
+  assert.ok(quiz(d, 3).ok);
+  assert.match(finish(d).error, /get 80% or more in 1 more quiz/);
+  assert.deepStrictEqual(item(d, 'Q1').support, ['S1'], 'with no support items, the main ones count');
+  assert.match(quiz(d, 5).error, /Before you try again, open S1/);
+  assert.strictEqual(open(d, 'S1').add.Activity[0].event, 'revisited');
+  assert.strictEqual(open(d, 'S1').add.Activity.length, 0, 'only written when it lets them try again');
+  assert.ok(quiz(d, 4).ok); assert.ok(item(d, 'Q1').passed);
+  assert.ok(quiz(d, 1).ok, 'practising after passing needs no support'); assert.ok(item(d, 'Q1').passed, 'the best try counts');
+  assert.ok(finish(d).ok);
+
+  // Support items come before the slides, and easier lessons count too.
+  d = make(); d.lessons.push(L(1, 'video', 'Help', { kind: 'support' }), { course: 'n5', unit: 'cs', step: 1, type: 'slides', title: 'N5 binary', link: 'https://n5' });
+  d.links.push({ course: 'higher', unit: 'cs', step: 1, level: 'easier', to_course: 'n5', to_unit: 'cs', to_step: 1, title: 'N5 binary' });
+  open(d, 'S1'); quiz(d, 0);
+  assert.deepStrictEqual(item(d, 'Q1').support, ['Help', 'N5 binary']);
+  open(d, 'S1'); assert.ok(!quiz(d, 5).ok, 'the slides are not enough when there is support');
+  open(d, 'Help'); assert.ok(quiz(d, 0).ok);
+  ask(d, { action: 'link-event', link: 'n5/cs/1', item: 'N5 binary' }); assert.ok(quiz(d, 0).ok);
+  assert.strictEqual(ask(d, { action: 'link-event', link: 'n5/cs/1', item: 'N5 binary' }).add.Activity[0].event, 'revisited');
+  assert.ok(quiz(d, 5).ok);
+
+  // A step with nothing to open never blocks another try. Units without a mark, and finished steps, are as before.
+  d = make(); d.lessons = [L(1, 'quiz', 'Q1')]; quiz(d, 0); assert.ok(quiz(d, 1).ok);
+  d = make({ passMarks: {} }); open(d, 'S1'); quiz(d, 0); assert.ok(quiz(d, 0).ok); assert.ok(finish(d).ok);
+  assert.strictEqual(item(d, 'Q1').mark, undefined);
+  d.passMarks = { 'higher|cs': 80 }; assert.strictEqual(courseView('b@s.org', 'higher', d)[0].steps[0].state, 'done'); assert.ok(quiz(d, 0).ok); assert.ok(quiz(d, 0).ok);
+
+  // Two tries below the mark puts a student on the teacher's list; letting them through takes them off it.
+  d = make(); open(d, 'S1'); quiz(d, 2);
+  assert.ok(letThroughRows(['b@s.org'], 'higher', 'cs', 1, d).ok);
+  assert.deepStrictEqual(stuckGroups(adminView(d)), [], 'not after one try');
+  open(d, 'S1'); quiz(d, 3);
+  let digest = supportDigest(adminView(d));
+  assert.strictEqual(digest.stuckStudents, 1); assert.strictEqual(digest.steps.length, 0);
+  assert.deepStrictEqual(digest.stuck[0].students[0].quizzes, [{ title: 'Q1', best: 3, max: 5, count: 2 }]);
+  assert.ok(!letThroughRows([], 'higher', 'cs', 1, d).ok); assert.ok(!letThroughRows(['x@s.org'], 'higher', 'cs', 1, d).ok);
+  d.activity.push(...letThroughRows(['B@s.org'], 'higher', 'cs', 1, d).rows);
+  assert.ok(!letThroughRows(['b@s.org'], 'higher', 'cs', 1, d).ok, 'not twice');
+  assert.deepStrictEqual(stuckGroups(adminView(d)), []); assert.deepStrictEqual(item(d, 'Q1').support, []);
+  assert.ok(finish(d).ok);
+
+  // Settings and the course builder.
+  assert.deepStrictEqual(passMarks([{ setting: 'Pass_mark higher/cs', value: 0.8 }, { setting: 'pass_mark n5/wdd', value: '70%' }, { setting: 'pass_mark n5/cs', value: '' }, { setting: 'badge_mark', value: 80 }]), { 'higher|cs': 80, 'n5|wdd': 70 });
+  assert.deepStrictEqual(coursePassMarks('Higher', { 'higher|cs': 80, 'n5|wdd': 70 }), { cs: 80 });
+  assert.deepStrictEqual(cleanPassMarks({ cs: ' 80% ', sdd: '', gone: '50' }, [{ unit: 'cs' }, { unit: 'sdd' }]), { ok: true, marks: { cs: 80 } });
+  ['0', '101', '7.5', 'high'].forEach(v => assert.ok(!cleanPassMarks({ cs: v }, [{ unit: 'cs' }]).ok, v));
+
+  // A file of quizzes.
+  const file = parseQuizFile('Notes\n\n# CS step 3: Floating point quiz\n@ https://docs/x\n\nPick -64\n- 64\n* -64\n\n# cs step 4: Range quiz\nTyped?\n= yes');
+  assert.deepStrictEqual(file.errors, []);
+  assert.deepStrictEqual(file.quizzes.map(q => [q.unit, q.step, q.title, q.slides]), [['cs', 3, 'Floating point quiz', 'https://docs/x'], ['cs', 4, 'Range quiz', '']]);
+  assert.strictEqual(parseQuiz(file.quizzes[0].text).questions[0].answer, '-64');
+  assert.ok(parseQuizFile('hello').errors.length); assert.ok(parseQuizFile('# cs step 1: Empty').errors.length); assert.ok(parseQuizFile('# cs step 1: Bad\nQ?\n- a\n- b').errors.length);
+}
+
+// Show what you know: unlocks a unit up to and including the last step they get right.
+{
+  const make = () => ({
+    access: [{ email: 'k@s.org', course: 'c', units: 'all' }],
+    lessons: [1, 2, 3, 4, 5].map(step => ({ course: 'c', unit: 'u', step, type: step === 3 ? 'quiz' : 'slides', title: 'S' + step, link: step === 3 ? '' : 'https://' + step })),
+    checks: [{ course: 'c', unit: 'u', step: 1, question: 'q1', answer: 'a|b' }, { course: 'c', unit: 'u', step: 1, question: 'q1b', answer: 'z' },
+      { course: 'c', unit: 'u', step: 3, question: 'q3', answer: 'c' }, { course: 'c', unit: 'u', step: 5, question: 'q5', answer: 'e' },
+      { course: 'c', unit: 'u', step: 1, question: 'for someone else', answer: 'x', students: 'other@s.org' }],
+    quizzes: ['m', 'n', 'o'].map(q => ({ course: 'c', quiz: 'S3', question: q, options: 'yes\nno', answer: 'yes', feedback: 'a hint' })),
+    progress: [], activity: []
+  });
+  const view = d => courseView('k@s.org', 'c', d)[0];
+  const states = d => view(d).steps.map(s => s.state).join(' ');
+  const go = (d, step, answers, more) => {
+    const show = view(d).show;
+    const res = handleRequest('k@s.org', 'c', Object.assign({ action: 'show', unit: 'u', step, answers: answers && show && show.questions.map((q, i) => ({ question: q.question, answer: answers[i] })) }, more), d);
+    d.activity.push(...res.add.Activity.map(a => ({ ...a, time: '2026-12-05T10:00:00Z' })));
+    d.progress.push(...res.add.Progress);
+    return res;
+  };
+  let d = make();
+  assert.deepStrictEqual(view(d).show, { step: 1, focus: '', started: false, questions: [{ question: 'q1', options: [], many: false }, { question: 'q1b', options: [], many: false }] }, 'questions but no answers');
+  assert.strictEqual(go(d, 3, ['c', 'yes', 'yes']).ok, false, 'steps are asked in order');
+  assert.strictEqual(go(d, 1, ['B', 'z']).show.passed, true);
+  assert.strictEqual(states(d), 'known open locked locked locked');
+  assert.strictEqual(view(d).steps[0].items[0].link, 'https://1', 'a known step can still be opened');
+  assert.deepStrictEqual([view(d).show.step, view(d).show.questions.length], [3, 3], 'skips a step with no questions, and asks at most 3');
+  assert.strictEqual(go(d, 3, ['c', 'yes', 'yes']).show.passed, true);
+  assert.strictEqual(states(d), 'known known known open locked', 'the step with no questions is unlocked too');
+  assert.strictEqual(d.activity.find(a => a.step === 2).detail, 'No questions to ask');
+  assert.strictEqual(canComplete('k@s.org', 'c', 'u', 1, d).already, true);
+  assert.deepStrictEqual([myCourses('k@s.org', d)[0].done, d.progress.length], [3, 0], 'counted, but not in Progress');
+  assert.strictEqual(challengePool('k@s.org', d).length, 0, 'streak questions only from finished steps');
+  const p = adminView(d)[0].students[0].units.u;
+  assert.deepStrictEqual([p.done, p.known, p.knownMiss], [3, [1, 2, 3], null]);
+  const rep = studentReport({ email: 'k@s.org', course: 'c', from: '2026-12-01', to: '2026-12-10' }, d).report;
+  assert.deepStrictEqual([rep.progress.done, rep.todo[0].left, rep.units[0].steps.map(s => s.step)], [3, ['S4', 'S5'], [1, 3]], 'a report lists the steps they answered questions on');
+  // Getting the last step right finishes the unit, but its badge still needs the quiz.
+  const last = go(d, 5, ['e']);
+  assert.deepStrictEqual([last.badge, last.add.Badges.length, states(d)], [undefined, 0, 'known known known known known']);
+  const s3 = handleRequest('k@s.org', 'c', { action: 'quiz', unit: 'u', step: 3, item: 'S3', answers: ['m', 'n', 'o'].map(question => ({ question, answer: 'yes' })) }, d);
+  assert.strictEqual(s3.badge, 'u', 'its quiz then earns the badge');
+  d.activity.push(...s3.add.Activity.map(a => ({ ...a, time: '2026-12-05T10:00:00Z' })));
+  assert.strictEqual(view(d).badge.earned, '2026-12-05T10:00:00.000Z');
+  assert.strictEqual(view(d).show, null);
+
+  // One wrong answer ends it, for good.
+  d = make();
+  const wrong = go(d, 1, ['a', 'nope']);
+  assert.deepStrictEqual(wrong.show, { step: 1, passed: false, stopped: false, results: [{ correct: true }, { correct: false }] }, 'no hints or answers');
+  assert.deepStrictEqual([states(d), view(d).show, wrong.add.Activity.length], ['open locked locked locked locked', null, 1]);
+  assert.strictEqual(go(d, 1, ['a', 'z']).ok, false, 'only one go');
+  assert.strictEqual(adminView(d)[0].students[0].units.u.attempts, 0, 'not counted as a wrong check answer in the step');
+  d.activity = [];
+  assert.strictEqual(view(d).show.step, 1, 'deleting the known-miss row lets them try again');
+  assert.strictEqual(go(d, 1, null, { stop: true }).show.stopped, true);
+  assert.strictEqual(view(d).show, null);
+
+  // Only before a step is finished the usual way, and only where there are questions.
+  d = make(); d.progress.push({ email: 'k@s.org', course: 'c', unit: 'u', step: 1 });
+  assert.strictEqual(view(d).show, null);
+  d = make(); d.checks = []; d.quizzes = [];
+  assert.strictEqual(view(d).show, null);
+}
+
+// Skipped steps with badges and pass marks: a skipped step's quiz is only needed for the badge.
+{
+  const lesson = (step, type, title) => ({ course: 'c', unit: 'u', step, type, title, link: type === 'quiz' ? '' : 'https://' + title });
+  const make = () => ({ access: [{ email: 'k@s.org', course: 'c', units: 'all' }], progress: [], activity: [], badges: [], marks: [], checks: [], passMarks: { 'c|u': 80 },
+    lessons: [lesson(1, 'slides', 'A'), lesson(1, 'quiz', 'QA'), lesson(2, 'slides', 'B'), lesson(2, 'quiz', 'QB')],
+    quizzes: ['QA', 'QB'].map(quiz => ({ course: 'c', quiz, question: quiz, options: '', answer: 'yes', feedback: '' })) });
+  const ask = (d, step, more) => {
+    const r = handleRequest('k@s.org', 'c', Object.assign({ unit: 'u', step }, more), d);
+    ['Activity', 'Progress', 'Badges'].forEach(tab => d[tab.toLowerCase()].push(...r.add[tab].map(row => Object.assign({ time: '2026-12-05T10:00:00Z' }, row))));
+    return r;
+  };
+  const show = (d, step, answer) => ask(d, step, { action: 'show', answers: [{ question: step === 1 ? 'QA' : 'QB', answer }] });
+  const unit = d => courseView('k@s.org', 'c', d)[0];
+
+  let d = make();
+  assert.strictEqual(show(d, 1, 'yes').badge, undefined);
+  assert.deepStrictEqual(unit(d).steps[0].items[1].support, [], 'a skipped step never asks for support');
+  assert.strictEqual(show(d, 2, 'no').show.passed, false);
+  ask(d, 2, { action: 'event', item: 'B', event: 'opened' });
+  ask(d, 2, { action: 'quiz', item: 'QB', answers: [{ question: 'QB', answer: 'no' }] });
+  assert.ok(!ask(d, 2, { action: 'complete' }).ok, 'the next step still needs its pass mark');
+  assert.strictEqual(letThroughRows(['k@s.org'], 'c', 'u', 1, d).ok, false, 'a skipped step needs no let-through');
+  ask(d, 2, { action: 'event', item: 'B', event: 'opened' });
+  ask(d, 2, { action: 'quiz', item: 'QB', answers: [{ question: 'QB', answer: 'yes' }] });
+  assert.strictEqual(ask(d, 2, { action: 'complete' }).badge, undefined, 'no badge until the skipped step\'s quiz is done');
+  assert.strictEqual(ask(d, 1, { action: 'quiz', item: 'QA', answers: [{ question: 'QA', answer: 'no' }] }).badge, undefined);
+  assert.strictEqual(ask(d, 1, { action: 'quiz', item: 'QA', answers: [{ question: 'QA', answer: 'yes' }] }).badge, 'u', 'and nothing else in the step, not even its slides');
+  assert.strictEqual(d.badges[0].how, '80% or more in every quiz on the site');
+
+  d = make(); show(d, 1, 'yes');
+  assert.strictEqual(show(d, 2, 'yes').badge, undefined, 'skipping the whole unit does not earn its badge');
+  assert.strictEqual(unit(d).badge, null);
+  ['QA', 'QB'].forEach((item, i) => ask(d, i + 1, { action: 'quiz', item, answers: [{ question: item, answer: 'yes' }] }));
+  assert.strictEqual(d.badges.length, 1);
+  const { recallView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+  assert.strictEqual(recallView('k@s.org', d, new Date('2026-12-05T12:00:00Z')), null, 'not asked again in the week it was skipped');
+  assert.ok(recallView('k@s.org', d, new Date('2026-12-09T12:00:00Z')).next, 'skipped steps come back in the weekly questions');
+}
 
 console.log('All access rule tests passed.');

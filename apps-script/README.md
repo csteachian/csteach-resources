@@ -21,15 +21,16 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Progress** | `email`, `course`, `unit`, `step`, `completed` | Added when a student finishes a step. Delete a row to lock a step again, or add one to unlock it. |
 | **Checks** | `course`, `unit`, `step`, `question`, `answer`, `students`, `hint`, `explanation` | Optional exit-ticket questions for a step. Separate accepted answers with `\|`, e.g. `11111011 \| 1111 1011`. `students` works as in Lessons. |
 | **Quizzes** | `course`, `quiz`, `question`, `options`, `answer`, `feedback` | Questions for quizzes done on the site, one row each (below). |
-| **Settings** | `setting`, `value`, `about` | `edpuzzle` is `yes` or `no`: whether this school uses Edpuzzle (below). |
+| **Settings** | `setting`, `value`, `about` | `edpuzzle` is `yes` or `no`: whether this school uses Edpuzzle (below). `badge_mark` is the percentage a student needs for a unit's badge, 80 unless you change it (see *Badges*). A row such as `pass_mark higher/cs` is a unit's pass mark, written by the course builder (see *Pass marks*). |
 | **Links** | `course`, `unit`, `step`, `level`, `to_course`, `to_unit`, `to_step`, `title`, `link`, `students` | Optional links from a step to an easier or harder lesson in another course (below). The course builder fills it in, and makes the tab the first time you save a link. |
-| **Badges** | `email`, `course`, `unit`, `earned` | Written by the script when a student finishes the last step of a unit. |
+| **Badges** | `email`, `course`, `unit`, `earned`, `how` | Written by the script when a student earns a unit's badge. `how` is what they did to show they understand it (see *Badges* below). |
 | **Admins** | `email`, `name` | Who can open the admin dashboard. *Set up sheets* adds you automatically. |
-| **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for reviving a streak (below). |
-| **Streaks** | `email`, `streak`, `best`, `last_day`, `state`, `challenge`, `updated` | Written by the script: each student's daily streak. |
+| **Challenges** | `course`, `unit`, `step`, `question`, `answer`, `students` | Extra questions for saving a streak and for the weekly questions (below). |
+| **Streaks** | `email`, `streak`, `best`, `state`, `challenge`, `updated`, `saved_weeks` | Written by the script: each student's weekly streak (below). |
+| **Holidays** | `start`, `end`, `name` | School holidays, which freeze streaks (below). |
 | **Courses** | `course`, `title`, `emoji` | Optional: the name and emoji students see for each course (below). |
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
-| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels (below). |
+| **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels, and `recall-right` / `recall-wrong` for the weekly questions (below). |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released`, `hidden` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 | **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
@@ -115,12 +116,48 @@ The **I've finished this step** button stays greyed out, and the script refuses 
 
 - every main item with a link in the step has been **opened** (support and extension extras don't count);
 - every YouTube video in the step has been **watched to 90%**, counted in seconds actually played, so skipping ahead doesn't count;
-- every main **quiz** on the site has been done at least once;
+- every main **quiz** on the site has been done at least once, or has reached the unit's pass mark if it has one (below);
 - every **check question** for the step has been answered correctly.
 
 Answers are checked by the script and never sent to the browser. Case, spaces and a full stop at the
 end are ignored. Google Slides can't report which slides were viewed and Edpuzzle scores can't be read
 from outside Edpuzzle, so for those "opened" is the check.
+
+### Pass marks
+
+A unit can have a pass mark, so students show they understand a step before the next one opens. In the course
+builder, type a percentage in **Pass mark** under the unit's name (80 is a good start) and save. Leave it blank for
+none. It applies to main quizzes with questions on the site: Edpuzzle scores can't be read, so an Edpuzzle quiz only
+has to be opened.
+
+- A student's **best** try counts. Steps they had already finished stay finished.
+- After a try below the mark, they must open some support before trying again: one of the step's 🤝 support items
+  or 🪜 easier lessons, or one of its main items if it has neither. Opening something they have opened before counts.
+- After **two tries** below the mark, the student is listed under *🧗 Below the pass mark* on the dashboard and in
+  the daily support email, grouped by step. Press a name twice to let that student finish the step anyway.
+  They still need the badge mark in that quiz for the unit's badge.
+
+In **Activity**, `revisited` means they opened an item again after a low score, and `let-through` that you let them
+through (delete that row to undo it, if they haven't finished the step).
+
+### Adding quizzes from a file
+
+*Add quizzes from a file* in the course builder puts a text file of quizzes into their steps. Nothing is saved until you
+press *Save to sheet*, so you can read and change them first. Each quiz starts with where it goes, then the link of
+the slides it goes with (optional, but it finds the right step even if yours are numbered differently), then its
+questions as above:
+
+```
+# cs step 3: Floating point quiz
+@ https://docs.google.com/presentation/d/…/present
+
+Which part holds the significant digits?
+* The mantissa
+- The exponent
+```
+
+A quiz with the same title in that step has its questions replaced. Keep these files out of this repository, as it is
+public and they contain the answers.
 
 ### Hints and explained answers
 
@@ -138,13 +175,54 @@ Every wrong answer is a row in **Activity**, which is also how they are counted,
 student comes back, and the dashboard and reports show who needed it. Deleting a student's `attempt` rows for a
 question starts it again.
 
+### Show what you know
+
+At the top of a unit, a student who has not finished any of its steps yet can press **Start** on *Show what
+you know*. They are asked about one step at a time, using that step's own questions: its **Checks** questions
+first, then its main quizzes on the site, up to 3 in all.
+
+- Getting every question for a step right unlocks the unit up to and including that step. They can skip
+  those steps, which stay open to look back at, and are asked about the next one.
+- The first step with a wrong answer ends it, and that step is the next one to do. So does *I don't know
+  this yet*. Each student gets one go in each unit.
+- A step with no questions can't be shown on its own. It is unlocked when they get a later step right.
+  A unit with no questions at all doesn't offer it, so add check questions to the units you want it in.
+
+The script marks the answers, and never sends the right ones. Each unlocked step is a row in **Activity** with the
+event `known` (`detail` is the score, or *No questions to ask*), and the step where it ended has the
+event `known-miss`, with what was wrong. To let a student try again, delete their `known-miss` row.
+
+Known steps count towards the unit's progress. For its badge, a student still needs the badge mark in a known step's
+quiz, but nothing else in that step (see *Badges*). They are kept apart from **Progress**, so the
+dashboard and progress reports say which steps a student already knew, and streak questions only come
+from steps they have worked through.
+
 ### Badges
 
-When a student finishes the last step of a unit they earn that unit's badge: a pop-up congratulates
-them, the badge appears on the **My badges** shelf at the top of their lessons page, and a row is added
-to the **Badges** tab. Students can download a printable PDF certificate (their name and email from Google, the unit, course, date and time finished, steps done and check questions answered) and the badge as a picture. Unearned badges show how many
-steps are done. A badge is worked out from **Progress**, so deleting a step's row there takes the
-badge away again (the old **Badges** row stays as a record).
+A unit's badge is for showing understanding, not only for finishing. A student earns it when every step
+in the unit is done **and** they have one of these:
+
+- **80% or more in every main quiz** on the site in that unit (the **Quizzes** tab), on their best try; or
+- **80% or more in one check test** for the unit: a mark in the markbook with *Check test* as where it is from,
+  given to the whole unit rather than a step, once students can see their marks.
+
+One short quiz on the site is enough if it is the only one in the unit, so a badge means most in units with a quiz
+for each topic.
+
+Change the 80 with `badge_mark` in the **Settings** tab. A unit with no quiz on the site can only be earned
+with a check test. Opening items, check questions (students can try them any number of times), practice page
+scores (worked out in the student's browser) and Edpuzzle scores (the script can't read them) don't count.
+*Try again* on a quiz clears every answer and changes the order of the choices.
+
+When a badge is earned by a quiz or by finishing the last step, a pop-up congratulates the student. The badge
+appears on the **My badges** shelf at the top of their lessons page, which also says what is left to do for the
+others. Students can download it as a picture, or as a printable PDF certificate (their name and email from
+Google, the unit, course, date and time, steps done, and what they did to show they understand it).
+
+The **Badges** tab keeps a badge once it is earned, even if you add steps or change the mark; delete the row to
+take it away. A badge earned with a check test gets its row the next time the student finishes a step or does
+a quiz in that unit, so until then it goes if you lower or hide the mark. Badges from before this rule have a
+blank `how`. Students keep them, with the old *completion* wording, while every step in the unit is still done.
 
 ### Confidence ratings
 
@@ -421,27 +499,64 @@ groups, as it does for items; blank means everyone.
 In the **Links** tab, `level` is `easier` or `harder`. `title` is the lesson's title (which is how the link follows it)
 or the name of the web page, and `link` is only filled in for web pages.
 
-### Daily streaks
+### Weekly streaks
 
-Students see a 🔥 streak on *My courses* and their lessons page. It goes up by one on each day
-they sign in and open either page. **A day starts at 8am UK time**, so signing in at 7.30am still
-counts for the day before (change `DAY_START_HOUR` or `TIME_ZONE` at the top of `Code.gs`).
+Students see a 🔥 streak on *My courses* and their lessons page. It goes up by one for each week
+(Monday to Sunday, UK time) in which they **finish a step, or do some practice or a quiz**. Opening a page
+doesn't count. It is worked out from the dates in **Progress** and **Scores**, so work done before
+streaks were weekly counts too.
 
-- **Missed one day:** the streak is at risk. To save it, the student answers 3 questions, chosen at
-  random, **only from steps they have finished**. A right answer moves on. A wrong answer shows the
-  right one and gives a different question. Three right answers save the streak, and today counts too.
-  Three wrong answers end it. If they don't answer that day, it ends the next day.
-- **Missed two days or more:** the streak goes back to 0, and that day counts as day 1 of a new one.
-- If a student hasn't finished any steps that have questions, a missed day is forgiven.
+- **Holidays:** a week with 3 or more holiday days from Monday to Friday is frozen (change `FREEZE_DAYS`
+  in `vle-rules.js`). Work in a frozen week still adds to the streak, but doing nothing doesn't end it.
+- **Missed one week:** the student can save the streak by answering 3 questions, chosen at random,
+  **only from steps they have finished**. A right answer moves on. A wrong answer shows the right one and
+  gives a different question. Three right answers save the streak (the missed week is skipped, not
+  counted), and three wrong answers end it. They have until the end of the next school week.
+- **Missed two school weeks in a row:** the streak ends, and the next week they work starts a new one.
+- If a student hasn't finished any steps that have questions, one missed week is forgiven.
+
+**Holiday dates** go in the **Holidays** tab, one row each: `start`, `end` (the first and last days off;
+leave `end` blank for one day) and `name`, which students see. *Set up sheets* fills an empty tab with
+the school's 2026-27 dates, in-service days included. Add the next year's each summer.
+
+**To put a streak back after an absence**, type any date in the missed week in the student's `saved_weeks`
+in the **Streaks** tab. Separate several with commas. The other columns are worked out by the script, so
+changing them does nothing. `streak` is only updated when the student next opens the site. A `last_day`
+column left from daily streaks isn't used and can be deleted.
 
 Questions come from the **Checks** tab and an optional **Challenges** tab, which has the same columns
 (`course, unit, step, question, answer, students`). A question is only asked once the student has
 finished that step. [`challenges-example.csv`](challenges-example.csv) has 25 example Higher questions:
-import it into Challenges. The script keeps each student's streak in the **Streaks** tab
-(`streak`, `best`, `last_day`, `state`, `challenge`). Answers are never sent to the browser. You can
-edit a streak by hand, for example to put one back after an absence.
+import it into Challenges. Answers are never sent to the browser.
 
-Try it in the demo: `courses/my.html?demo` has *Pretend I missed a day* and *Pretend I missed two days*.
+**My activity**, on *My courses*, is a map of up to 26 weeks with a square for each day, darker
+or brighter the more steps and practice were finished. Holiday weeks are striped. Only the student sees it.
+
+Try it in the demo: `courses/my.html?demo` has *Pretend I missed a week*, *Pretend I missed two weeks* and
+*Pretend it's the holidays*.
+
+### Weekly questions on finished steps
+
+*My courses* gives each student up to **5 questions a week on steps they have already finished**, so
+topics come back after a gap. Weeks start on Monday (UK time).
+
+| After the student… | the step comes back |
+| --- | --- |
+| finishes it, or gets its question wrong | the next week |
+| gets it right once | 3 weeks later |
+| gets it right twice or more in a row | 8 weeks later |
+
+Steps they got wrong come first, then the ones that have waited longest, with the units mixed. Each step
+gives one question at a time, starting with ones the student hasn't had. A wrong answer shows the right
+one, its explanation if it has one, and a link to the course. Nothing is lost by missing a week: the questions wait.
+
+Questions come from **Checks**, **Challenges** and the **Quizzes** of the step's main quiz items. A step
+with no questions there never comes back, and Edpuzzle quizzes can't be used. Each answer is saved in
+**Activity** as `recall-right` or `recall-wrong`, with what the student answered in `detail`. It doesn't
+change their progress. To change the number of questions or the gaps, edit `RECALL_COUNT` and
+`RECALL_GAPS` in `Rules.gs` (and `courses/vle-rules.js`, for the demo).
+
+Try it in the demo: `courses/my.html?demo` has *Pretend it's next week*.
 
 ### Extra support and extension tasks for particular students
 
@@ -543,10 +658,10 @@ don't read the sheet at all:
 
 - **Sign-in** is checked with Google once. After that the browser uses a session token the
   script signs itself, so no click asks Google again (see *Staying signed in* below).
-- **Access, Lessons, Checks and Links** are saved for up to 10 minutes.
-- **Each student's own Progress and Activity** are saved for up to 6 hours and kept up to
+- **Access, Lessons, Checks, Links and Holidays** are saved for up to 10 minutes.
+- **Each student's own Progress and Activity**, and how many scores they have for each day, are saved for up to 6 hours and kept up to
   date as the student works. When the copies are missing (the first click after a change),
-  one request reads the two tabs and saves a copy for every student in Access at once.
+  one request reads those tabs and saves a copy for every student in Access at once.
 - **Opening an item** shows ✓ straight away on the student's page; the sheet catches up
   in the background, and *I've finished this step* waits for those saves first.
 - **The admin dashboard** always reads Progress and Activity fresh, but goes through them once.

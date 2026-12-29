@@ -489,6 +489,8 @@
 }
 .badge-tile.earned .badge-sub { color: var(--amber); }
 .tab-badge { margin-left: 2px; }
+.badge-guide { font-size: 0.82rem; color: var(--muted); margin-top: 0.6rem; line-height: 1.5; }
+.badge-guide ul { margin: 0.2rem 0 0 1.2rem; }
 .tab-review { margin-left: 2px; }
 
 .badge-modal .badge-box {
@@ -566,7 +568,7 @@
 .nav-right { display: flex; gap: 1.2rem; flex-wrap: wrap; }
 .nav [hidden] { display: none; }
 
-/* ── Daily streak (streak.js) ── */
+/* ── Weekly streak and activity map (streak.js) ── */
 .streak { margin-bottom: 1.2rem; }
 .streak-bar {
   display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;
@@ -574,6 +576,7 @@
   border: 1px solid rgba(var(--orange-rgb),0.45); background: rgba(var(--orange-rgb),0.08);
 }
 .streak-bar.at-risk { border-color: rgba(var(--bad-rgb),0.6); background: rgba(var(--bad-rgb),0.08); }
+.streak-bar.frozen { border-color: rgba(var(--info-rgb),0.6); background: rgba(var(--info-rgb),0.1); }
 .streak-flame { font-size: 1.5rem; }
 .streak-bar.at-risk .streak-flame { filter: grayscale(0.7); }
 .streak-count { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
@@ -592,6 +595,45 @@
 .streak-feedback.bad { color: var(--red); }
 .streak-demo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 0.6rem; font-size: 0.75rem; color: var(--muted); }
 .streak-demo .btn { padding: 0.3rem 0.8rem; font-size: 0.72rem; margin: 0; }
+
+/* ── This week's questions (recall.js) ── */
+.recall { margin-bottom: 1.2rem; }
+.recall:focus { outline: none; }
+.recall-bar {
+  display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap;
+  padding: 0.8rem 1rem; border-radius: 14px;
+  border: 1px solid rgba(var(--info-rgb),0.45); background: rgba(var(--info-rgb),0.08);
+}
+.recall-icon { font-size: 1.5rem; }
+.recall-words { flex: 1; min-width: 200px; font-size: 0.85rem; color: var(--text); }
+.recall-words b { display: block; font-size: 0.98rem; font-weight: 500; color: var(--heading); }
+.recall-bar .btn, .recall-line .btn { margin: 0; }
+.recall-card { margin: 0; }
+.recall-card .quiz-q { border: 0; padding: 0; background: none; }
+.recall-card .quiz-mark { white-space: pre-line; }
+.recall-line { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.recall-line a { color: var(--info-soft); }
+
+.activity { margin-top: 1.2rem; }
+.activity h2 { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.2rem; margin-bottom: 0.3rem; }
+.activity .subtitle { font-size: 0.85rem; margin-bottom: 0.9rem; }
+.activity-grid { display: grid; grid-template-columns: max-content repeat(var(--weeks), minmax(0, 18px)); gap: 3px; align-items: center; }
+.activity-label { font-size: 0.65rem; line-height: 1; color: var(--muted); white-space: nowrap; padding-right: 4px; }
+.activity-day { aspect-ratio: 1; border-radius: 3px; background: rgba(var(--ink-rgb),0.09); }
+.activity-day.frozen { background: repeating-linear-gradient(135deg, rgba(var(--info-rgb),0.6) 0 2px, rgba(var(--info-rgb),0.15) 2px 5px); }
+.activity-day.level-1 { background: rgba(var(--orange-rgb),0.4); }
+.activity-day.level-2 { background: rgba(var(--orange-rgb),0.6); }
+.activity-day.level-3 { background: rgba(var(--orange-rgb),0.8); }
+.activity-day.level-4 { background: rgb(var(--orange-rgb)); }
+.activity-grid .activity-day:hover { outline: 2px solid var(--heading); }
+.activity-readout { font-size: 0.78rem; color: var(--text); margin-top: 0.7rem; min-height: 1.3em; }
+.activity-key { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.72rem; color: var(--muted); }
+.activity-key .activity-day { width: 13px; }
+.activity-key .activity-day.frozen { margin-left: 0.8rem; }
+.activity-list { margin-top: 0.7rem; font-size: 0.8rem; color: var(--text); }
+.activity-list summary { cursor: pointer; color: var(--muted); }
+.activity-list ul { margin: 0.5rem 0 0 1.2rem; }
+@media (max-width: 600px) { .activity-grid { gap: 2px; } .activity-day { border-radius: 2px; } }
 
 /* ── Confidence rating on each step (learn.js confidenceBox) ── */
 .confidence { margin-top: 0.9rem; padding-top: 0.8rem; border-top: 1px solid var(--purple-border); }
@@ -635,6 +677,10 @@
 .review-box { margin-top: 0.9rem; padding: 0.8rem 0.9rem; border: 1px solid rgba(var(--info-rgb),0.5); border-radius: 12px; background: rgba(var(--info-rgb),0.07); }
 .review-box-title { font-weight: 600; color: var(--heading); font-size: 0.88rem; margin-bottom: 0.4rem; }
 .review-teacher { font-size: 0.82rem; color: var(--text); margin: 0 0 0.4rem; font-style: italic; }
+.support-first { margin-bottom: 0.8rem; font-size: 0.85rem; }
+.support-first p { margin: 0.3rem 0; }
+.support-first ul { margin: 0.2rem 0; padding-left: 1.2rem; }
+.support-first:focus { outline: 3px solid var(--purple-light); outline-offset: 2px; }
 .review-todo { font-size: 0.82rem; color: var(--text); }
 .review-todo p { margin: 0.3rem 0; }
 .review-todo ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
@@ -739,3 +785,18 @@
 .reflect-met { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; cursor: pointer; }
 .reflect-due .btn { justify-self: start; }
 .my-reflection { scroll-margin-top: 80px; }
+
+/* Show what you know, at the start of a unit */
+.show-box { display: flex; align-items: center; gap: 1rem 1.5rem; flex-wrap: wrap; margin: 0 0 1.25rem; padding: 1rem 1.2rem; border: 1px solid rgba(var(--teal-rgb),0.5); border-radius: 14px; background: rgba(var(--teal-rgb),0.08); }
+.show-box-text { flex: 1; min-width: 240px; }
+.show-box h3 { color: var(--heading); font-size: 1rem; margin: 0 0 0.3rem; }
+.show-box p { font-size: 0.88rem; margin: 0; }
+.show-box .show-box-note { font-size: 0.78rem; color: var(--muted); margin-top: 0.3rem; }
+.show-step { color: var(--heading); font-size: 1.1rem; margin: 0 0 0.9rem; }
+.show-praise { color: var(--green); font-size: 0.9rem; margin: 0 0 0.6rem; }
+.show-end { margin: 0 0 1.2rem; }
+.show-end h3 { color: var(--heading); font-size: 1.15rem; margin: 0 0 0.35rem; }
+.show-step:focus, .show-end:focus { outline: none; }
+.step-known .step-marker { color: var(--teal); border-color: rgba(var(--teal-rgb),0.5); background: rgba(var(--teal-rgb),0.1); }
+.step-known .step-body { border-color: rgba(var(--teal-rgb),0.3); }
+.step-known-note { font-size: 0.8rem; color: var(--muted); margin: 0 0 0.7rem; }
