@@ -1,4 +1,4 @@
-// Display options for every page: colour theme, text size, easier-to-read font, less movement.
+// Display options for every page: colour theme, text size, plain font with wider spacing, less movement.
 // Load this in <head> (after the stylesheets) so the saved choice is applied before the page
 // is drawn. The choice is kept in this browser, so it follows the student to every page,
 // including pages opened in the lessons pop-up.
@@ -8,14 +8,15 @@
   // Course pages have a sidebar (courses/sidebar.js); set its folded width now so the page doesn't jump.
   try { if (root.classList.contains('has-sidebar') && localStorage.getItem('csteach-sidebar') === 'folded') root.classList.add('sb-folded'); } catch (err) { /* storage blocked */ }
 
+  // `who` says what a theme looks like. Only say who it helps if there is evidence: see "Display options" in README.md.
   const THEMES = [
     { id: 'default', name: 'Standard', who: 'The usual CSTeach colours', bg: '#0d0a2e', fg: '#e8e9f0', accent: '#8b5cf6' },
-    { id: 'contrast-dark', name: 'High contrast (dark)', who: 'Low vision: white and yellow on black', bg: '#000', fg: '#fff', accent: '#ffd400' },
-    { id: 'contrast-light', name: 'High contrast (light)', who: 'Low vision, bright rooms and projectors', bg: '#fff', fg: '#000', accent: '#1a3fa8' },
-    { id: 'cream', name: 'Cream', who: 'Dyslexia: soft background, less glare', bg: '#f7efdc', fg: '#2b2926', accent: '#5b3d99' },
-    { id: 'blue', name: 'Soft blue', who: 'Visual stress: a blue tint, like an overlay', bg: '#dde9f5', fg: '#1d2733', accent: '#2f5597' },
-    { id: 'calm', name: 'Calm', who: 'Autism, ADHD, sensory needs: muted, nothing moves', bg: '#1e2326', fg: '#d9ddd6', accent: '#7d98ab' },
-    { id: 'colourblind', name: 'Colour-blind safe', who: 'Blue for right and orange for wrong', bg: '#0d0a2e', fg: '#56b4e9', accent: '#e69f00' }
+    { id: 'contrast-dark', name: 'High contrast (dark)', who: 'White and yellow on black. Can help some people with low vision', bg: '#000', fg: '#fff', accent: '#ffd400' },
+    { id: 'contrast-light', name: 'High contrast (light)', who: 'Black on white. Most people read best with dark text on a light background', bg: '#fff', fg: '#000', accent: '#1a3fa8' },
+    { id: 'cream', name: 'Cream', who: 'Dark grey text on a warm, pale background', bg: '#f7efdc', fg: '#2b2926', accent: '#5b3d99' },
+    { id: 'blue', name: 'Soft blue', who: 'Dark text on a pale blue background', bg: '#dde9f5', fg: '#1d2733', accent: '#2f5597' },
+    { id: 'calm', name: 'Calm', who: 'Muted colours, no background pattern and no animations', bg: '#1e2326', fg: '#d9ddd6', accent: '#7d98ab' },
+    { id: 'colourblind', name: 'Colour-blind safe', who: 'Blue for right and orange for wrong, for people who find red and green hard to tell apart', bg: '#0d0a2e', fg: '#56b4e9', accent: '#e69f00' }
   ];
   const SIZES = [['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']];
 
@@ -77,7 +78,7 @@
     panel.hidden = true;
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-label', 'Display options');
-    panel.append(make('h2', null, 'Display options'), make('p', 'a11y-intro', 'Choose what is easiest for you to read. This is saved in this browser and used on every page.'));
+    panel.append(make('h2', null, 'Display options'), make('p', 'a11y-intro', 'Choose what you like best: different things suit different people. Your choice is saved in this browser and used across the site.'));
 
     panel.appendChild(make('div', 'a11y-label', 'Colours'));
     const themes = make('div', 'a11y-themes');
@@ -102,7 +103,7 @@
     });
     panel.appendChild(themes);
 
-    const choices = (label, key, options) => {
+    const choices = (label, key, options, note) => {
       panel.appendChild(make('div', 'a11y-label', label));
       const row = make('div', 'a11y-row');
       row.setAttribute('role', 'group');
@@ -117,12 +118,13 @@
         return b;
       });
       panel.appendChild(row);
+      if (note) panel.appendChild(make('p', 'a11y-note', note));
       return buttons;
     };
     const optionButtons = [].concat(
       choices('Text size', 'text', SIZES),
-      choices('Font', 'font', [['normal', 'Standard'], ['readable', 'Easier to read']]),
-      choices('Movement', 'motion', [['normal', 'Standard'], ['reduce', 'Less movement']])
+      choices('Font', 'font', [['normal', 'Standard'], ['readable', 'Plain, wider spacing']]),
+      choices('Movement', 'motion', [['normal', 'Standard'], ['reduce', 'Less movement']], 'Movement on screen can distract some people or make them feel sick.')
     );
 
     const foot = make('div', 'a11y-foot');
