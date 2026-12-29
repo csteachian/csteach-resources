@@ -765,9 +765,10 @@
     if (row.quiz) {
       const tile = quizTile(row, () => { if (row.support && row.support.length) goToSupport(unit, step.step); else startQuiz(unit, step, row); });
       const done = quizResult(row.tries);
-      const short = row.mark && done && !row.passed; // tried, but below the pass mark
-      const label = !done ? 'Not done yet' + (row.mark ? ` · ${row.mark}% needed` : '')
-        : !short ? done : done.replace('✓ ', '') + (row.letThrough ? ' · your teacher has let you move on' : ` · ${row.mark}% needed`);
+      const mark = step.state === 'known' ? 0 : row.mark; // a skipped step needs no quiz
+      const short = mark && done && !row.passed; // tried, but below the pass mark
+      const label = !done ? 'Not done yet' + (mark ? ` · ${mark}% needed` : '')
+        : !short ? done : done.replace('✓ ', '') + (row.letThrough ? ' · your teacher has let you move on' : ` · ${mark}% needed`);
       if (done || row.need) tile.querySelector('.item-text').appendChild(el('span', 'item-status' + (done && (!short || row.letThrough) ? ' ok' : ''), label));
       return tile;
     }
