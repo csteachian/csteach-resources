@@ -1,0 +1,1706 @@
+{
+  "_help": "See 'HTML and CSS' in README.md for how to change or add questions. Open htmlcss/test.html afterwards to check them.",
+  "stages": [
+    {
+      "id": "choose",
+      "title": "Choose",
+      "about": "Pick the code that does the job."
+    },
+    {
+      "id": "blanks",
+      "title": "Fill in the blanks",
+      "about": "Finish the HTML or CSS."
+    },
+    {
+      "id": "write",
+      "title": "Write it yourself",
+      "about": "Write all of the HTML or CSS."
+    }
+  ],
+  "levels": [
+    {
+      "id": "n5",
+      "label": "National 5",
+      "choose": [
+        {
+          "skill": "Headings",
+          "task": "Which line makes the biggest heading on the page?",
+          "code": [
+            "____",
+            "<h2>Opening times</h2>",
+            "<p>We are open every day.</p>"
+          ],
+          "options": [
+            "<h1>Glen Museum</h1>",
+            "<h3>Glen Museum</h3>",
+            "<h6>Glen Museum</h6>",
+            "<head>Glen Museum</head>"
+          ],
+          "hints": ["Headings are numbered. The number is the level of the heading, not its size.", "The main heading of a page is level 1. `<head>` is something else: it holds information that isn't shown on the page."],
+          "steps": [
+            "Headings go from `h1` to `h6`.",
+            "`h1` is the main heading, and the biggest. `h6` is the smallest.",
+            "The text goes between the opening and closing tags: `<h1>Glen Museum</h1>`"
+          ]
+        },
+        {
+          "skill": "Add an image",
+          "task": "The file `puffin.jpg` is in the same folder as the page. Which line displays it?",
+          "pictures": {
+            "puffin.jpg": ["🐦", "#cfe8ff"]
+          },
+          "code": [
+            "<h1>Puffins</h1>",
+            "____",
+            "<p>Puffins nest on the Isle of May.</p>"
+          ],
+          "options": [
+            "<img src=\"puffin.jpg\" alt=\"A puffin\">",
+            "<img href=\"puffin.jpg\" alt=\"A puffin\">",
+            "<image>puffin.jpg</image>",
+            "<img alt=\"puffin.jpg\">"
+          ],
+          "hints": ["The tag has a short name. It also needs an attribute that says which file to use.", "`src` is short for source: where the image comes from. `href` is for links. `alt` is the text to use if the image can't be seen."],
+          "steps": [
+            "The tag for an image is `img`. It has no closing tag.",
+            "`src` gives the name of the file.",
+            "`alt` describes the image, for screen readers and for when the file can't be found."
+          ]
+        },
+        {
+          "skill": "Link to another website",
+          "task": "Which line makes a hyperlink to the SQA website?",
+          "code": ["<h2>Useful websites</h2>", "____"],
+          "options": [
+            "<a href=\"https://www.sqa.org.uk\">SQA</a>",
+            "<a href=\"www.sqa.org.uk\">SQA</a>",
+            "<a src=\"https://www.sqa.org.uk\">SQA</a>",
+            "<link href=\"https://www.sqa.org.uk\">SQA</link>"
+          ],
+          "hints": ["This is an external link, so it needs an absolute address. What does the whole address of a website start with?", "Without `https://`, the browser looks for a file called www.sqa.org.uk in your own website. Check the name of the attribute too."],
+          "steps": [
+            "The anchor tag, `a`, makes a hyperlink.",
+            "`href` says where the link goes.",
+            "A link to another website needs the whole address, starting with `https://`. This is absolute addressing."
+          ]
+        },
+        {
+          "skill": "Link to a page in a folder",
+          "task": "The page `prices.html` is in a folder called `info`, in the same website. Which line links to it with a relative address?",
+          "code": ["<p>Plan your visit:</p>", "____"],
+          "options": [
+            "<a href=\"info/prices.html\">Prices</a>",
+            "<a href=\"prices.html\">Prices</a>",
+            "<a href=\"prices.html/info\">Prices</a>",
+            "<a href=\"info\">prices.html</a>"
+          ],
+          "hints": ["A relative address is the path to the file from the page you are on. Which do you go through first: the folder or the file?", "The folder comes first, then a `/`, then the name of the file."],
+          "steps": [
+            "A relative address starts from the folder that this page is in.",
+            "To go into a folder, write its name and then a `/`.",
+            "Then comes the name of the file: `info/prices.html`"
+          ]
+        },
+        {
+          "skill": "Numbered lists",
+          "task": "These steps have to be done in order. Which tag goes in the gap, so that they are numbered?",
+          "code": [
+            "<h2>Make a cup of tea</h2>",
+            "____",
+            "  <li>Boil the kettle</li>",
+            "  <li>Pour the water</li>",
+            "  <li>Take out the teabag</li>",
+            "</ol>"
+          ],
+          "options": [
+            "<ol>",
+            "<ul>",
+            "<li>",
+            "<list>"
+          ],
+          "hints": ["There are two kinds of list: ordered, with numbers, and unordered, with bullet points.", "The first letter of the tag tells you the kind of list. Look at the closing tag too."],
+          "steps": [
+            "`ol` is short for ordered list. Its items are numbered.",
+            "`ul` is short for unordered list. Its items have bullet points.",
+            "Each item is an `li`, inside the list."
+          ]
+        },
+        {
+          "skill": "Link to a stylesheet",
+          "task": "The CSS is in an external file called `styles.css`. Which line goes in the `<head>` so that the page uses it?",
+          "css": ["body { font-family: Arial; }", "h1 { color: teal; }"],
+          "code": [
+            "<html>",
+            "<head>",
+            "  <title>Ferries</title>",
+            "  ____",
+            "</head>",
+            "<body>",
+            "  <h1>Ferries</h1>",
+            "  <p>Boats leave from Mallaig.</p>",
+            "</body>",
+            "</html>"
+          ],
+          "options": [
+            "<link rel=\"stylesheet\" href=\"styles.css\">",
+            "<a href=\"styles.css\">stylesheet</a>",
+            "<style src=\"styles.css\"></style>",
+            "<link rel=\"stylesheet\" src=\"styles.css\">"
+          ],
+          "hints": ["The tag isn't the one for a hyperlink. It has a similar job: joining this file to another one.", "It is `link`. It needs `rel`, to say what the other file is, and an attribute that says where to find it."],
+          "steps": [
+            "`link` joins the page to another file. It goes in the `head` and has no closing tag.",
+            "`rel=\"stylesheet\"` says that the file is a stylesheet.",
+            "`href` gives the name of the file, as it does in a hyperlink."
+          ]
+        },
+        {
+          "skill": "Style a class",
+          "task": "Some of the paragraphs have the class `warning`. Which selector chooses only those?",
+          "lang": "css",
+          "page": [
+            "<h1>Hill walking</h1>",
+            "<p>The path starts at the car park.</p>",
+            "<p class=\"warning\">Take a map.</p>",
+            "<p>The walk takes three hours.</p>",
+            "<p class=\"warning\">Check the forecast.</p>"
+          ],
+          "code": [
+            "____ {",
+            "  color: red;",
+            "}"
+          ],
+          "options": [
+            ".warning",
+            "#warning",
+            "warning",
+            "p"
+          ],
+          "hints": ["In CSS, a class, an id and a tag are each written in a different way.", "An id has a `#` in front and a tag has nothing. A class has a different punctuation mark in front."],
+          "steps": [
+            "A full stop in front means a class: `.warning`",
+            "`#warning` would look for an id, and `warning` for a tag with that name.",
+            "`p` would change every paragraph, not only the warnings."
+          ]
+        },
+        {
+          "skill": "Class or id?",
+          "task": "What colour is the text \"Final: Saturday\"?",
+          "predict": true,
+          "code": [
+            "<html>",
+            "<head>",
+            "  <title>Shinty</title>",
+            "  <style>",
+            "    p { color: black; }",
+            "    #final { color: blue; }",
+            "    .news { color: green; }",
+            "  </style>",
+            "</head>",
+            "<body>",
+            "  <p class=\"news\" id=\"final\">Final: Saturday</p>",
+            "</body>",
+            "</html>"
+          ],
+          "options": [
+            "Blue",
+            "Green",
+            "Black",
+            "Red"
+          ],
+          "hints": ["All three rules choose this paragraph, because it is a `p`, has the class `news`, and has the id `final`. Only one of them can win.", "The most specific selector wins, whatever order the rules are in. Which of the three can only ever choose one element on a page?"],
+          "steps": [
+            "All three rules match the paragraph.",
+            "A class is more specific than a tag, so `.news` beats `p`.",
+            "An id is more specific than a class, so `#final` beats `.news`. The text is blue."
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "skill": "The parts of a page",
+          "task": "Fill in the tags that every page needs. The name on the browser tab should be `Loch Tours`.",
+          "code": [
+            "<html>",
+            "<____>",
+            "  <____>Loch Tours</title>",
+            "</head>",
+            "<____>",
+            "  <h1>Welcome aboard</h1>",
+            "</body>",
+            "</____>"
+          ],
+          "blanks": [
+            { "answers": ["head"], "hint": "This part holds information about the page that isn't shown on it. Look at its closing tag." },
+            { "answers": ["title"], "hint": "This is the name that is shown on the browser tab. Look at the end of the line." },
+            { "answers": ["body"], "hint": "Everything that is seen on the page goes in this part." },
+            { "answers": ["html"], "hint": "This closes the tag that the whole page is inside. It is the first line." }
+          ],
+          "steps": [
+            "The whole page goes inside `html`.",
+            "The `head` holds information about the page, such as its `title`.",
+            "Everything the user sees goes in the `body`.",
+            "Each closing tag has a `/`, and closes the last tag that is still open."
+          ]
+        },
+        {
+          "skill": "A list with bullet points",
+          "task": "Fill in the blanks to make a list with bullet points.",
+          "code": [
+            "<h2>What to bring</h2>",
+            "<____>",
+            "  <li>Waterproof jacket</li>",
+            "  <____>Walking boots</li>",
+            "  <li>Packed lunch<____>",
+            "</ul>"
+          ],
+          "blanks": [
+            { "answers": ["ul"], "hint": "It is an unordered list, because the order doesn't matter." },
+            { "answers": ["li"], "hint": "This is the tag for one item in a list." },
+            { "answers": ["/li"], "hint": "Every item needs a closing tag, which starts with a `/`." }
+          ],
+          "steps": [
+            "`ul` is an unordered list, with bullet points.",
+            "Each item goes in an `li`.",
+            "Each `li` is closed with `</li>` before the next one starts."
+          ]
+        },
+        {
+          "skill": "An image and a link",
+          "task": "The image is the file `castle.jpg`, in the folder `images`. The link goes to the page `history.html`, in the same folder as this one.",
+          "pictures": {
+            "images/castle.jpg": ["🏰", "#dcd3f5"],
+            "castle.jpg": ["🏰", "#dcd3f5"]
+          },
+          "code": [
+            "<h1>Stirling Castle</h1>",
+            "<img ____=\"____\" alt=\"The castle\">",
+            "<p>Read about its <a ____=\"____\">history</a>.</p>"
+          ],
+          "blanks": [
+            { "answers": ["src"], "hint": "This attribute gives the source of the image." },
+            { "answers": ["images/castle.jpg"], "hint": "Write the folder, then a `/`, then the name of the file." },
+            { "answers": ["href"], "hint": "This attribute says where a hyperlink goes." },
+            { "answers": ["history.html"], "hint": "The page is in the same folder, so all it needs is the name of the file." }
+          ],
+          "steps": [
+            "An `img` uses `src` for its file.",
+            "The image is in a folder, so its address is `images/castle.jpg`.",
+            "An `a` uses `href` for the page it goes to.",
+            "That page is in the same folder, so its address is `history.html`."
+          ]
+        },
+        {
+          "skill": "Sound and video",
+          "task": "Add a recording, `gull.mp3`, and a video, `waves.mp4`. Both should show the play and pause buttons.",
+          "code": [
+            "<h2>At the beach</h2>",
+            "<audio ____>",
+            "  <source src=\"____\" type=\"audio/mpeg\">",
+            "</audio>",
+            "<____ controls>",
+            "  <____ src=\"waves.mp4\" type=\"video/mp4\">",
+            "</video>"
+          ],
+          "blanks": [
+            { "answers": ["controls"], "hint": "This attribute is one word, with no value. The `video` tag has it too." },
+            { "answers": ["gull.mp3"], "hint": "This is the name of the sound file." },
+            { "answers": ["video"], "hint": "Look at the closing tag." },
+            { "answers": ["source"], "hint": "It is the same tag as the one inside `audio`." }
+          ],
+          "steps": [
+            "`controls` shows the play and pause buttons. It doesn't need a value.",
+            "A `source` goes inside, with the name of the file in `src` and its format in `type`.",
+            "`video` works in the same way as `audio`."
+          ]
+        },
+        {
+          "skill": "Style the text",
+          "task": "Finish the stylesheet. The page has a light blue background (`lightblue`). The heading is `navy` and in the centre. Paragraphs are in `Verdana` and 18 pixels in size.",
+          "lang": "css",
+          "page": [
+            "<h1>Skye Boat Trips</h1>",
+            "<p>See seals and sea eagles.</p>",
+            "<p>Trips leave at 10 am.</p>"
+          ],
+          "code": [
+            "body {",
+            "  ____: lightblue;",
+            "}",
+            "h1 {",
+            "  ____: navy;",
+            "  text-align: ____;",
+            "}",
+            "p {",
+            "  font-family: ____;",
+            "  font-size: ____;",
+            "}"
+          ],
+          "blanks": [
+            { "answers": ["background-color"], "hint": "It has two words joined by a hyphen, and uses the American spelling of colour." },
+            { "answers": ["color"], "hint": "This sets the colour of the text. It is one word, with the American spelling." },
+            { "answers": ["center"], "hint": "CSS uses the American spelling of centre." },
+            { "answers": ["Verdana"], "hint": "This is the name of the font." },
+            { "answers": ["18px"], "hint": "A size needs a number and a unit, with no space between them." }
+          ],
+          "steps": [
+            "`background-color` is the colour behind, and `color` is the colour of the text.",
+            "`text-align: center` puts the text in the middle.",
+            "`font-family` is the name of the font.",
+            "`font-size` needs a unit: `18px`."
+          ]
+        },
+        {
+          "skill": "Classes and ids",
+          "task": "The paragraph with the id `offer` should have a yellow background. Everything with the class `price` should be green.",
+          "code": [
+            "<html>",
+            "<head>",
+            "  <title>Bakery</title>",
+            "  <____>",
+            "    ____ { background-color: yellow; }",
+            "    ____ { color: green; }",
+            "  </style>",
+            "</head>",
+            "<body>",
+            "  <h1>Bakery</h1>",
+            "  <p id=\"offer\">Two scones for the price of one</p>",
+            "  <p ____=\"price\">Scone: 90p</p>",
+            "  <p class=\"price\">Bridie: £2.50</p>",
+            "</body>",
+            "</html>"
+          ],
+          "blanks": [
+            { "answers": ["style"], "hint": "This is the tag for internal CSS. Look at the closing tag." },
+            { "answers": ["#offer"], "hint": "An id has a `#` in front of its name." },
+            { "answers": [".price"], "hint": "A class has a full stop in front of its name." },
+            { "answers": ["class"], "hint": "The paragraph below it is in the same class." }
+          ],
+          "steps": [
+            "Internal CSS goes in a `style` tag, in the `head`.",
+            "`#offer` chooses the element with that id. Only one element can have it.",
+            "`.price` chooses every element with that class.",
+            "In the HTML the names have no `#` or full stop: `class=\"price\"`."
+          ]
+        }
+      ],
+      "write": [
+        {
+          "skill": "Headings and paragraphs",
+          "task": "Write the HTML for this part of a page. `Bute Cycle Hire` is the main heading. `Opening times` is a heading one level down. The other two lines are paragraphs: `Hire a bike by the hour or for the day.` comes under the main heading, and `We are open from 9 am to 5 pm.` comes last.",
+          "solution": [
+            "<h1>Bute Cycle Hire</h1>",
+            "<p>Hire a bike by the hour or for the day.</p>",
+            "<h2>Opening times</h2>",
+            "<p>We are open from 9 am to 5 pm.</p>"
+          ],
+          "hints": ["You need three different tags: one for each level of heading, and one for paragraphs.", "The order is `h1`, `p`, `h2`, `p`. Each one needs an opening and a closing tag."],
+          "steps": [
+            "The main heading is an `h1`.",
+            "A paragraph goes in a `p`.",
+            "A heading one level down is an `h2`.",
+            "Every tag here has a closing tag."
+          ]
+        },
+        {
+          "skill": "A list of links",
+          "task": "Write a heading, level 2, with the text `Clubs`. Under it, make a list with bullet points and two items. Each item is a link: `Chess` goes to `chess.html` and `Drama` goes to `drama.html`.",
+          "solution": [
+            "<h2>Clubs</h2>",
+            "<ul>",
+            "  <li><a href=\"chess.html\">Chess</a></li>",
+            "  <li><a href=\"drama.html\">Drama</a></li>",
+            "</ul>"
+          ],
+          "hints": ["Start with the list and its two items. Then put a link inside each item.", "Each item looks like this, with your own link and text: `<li><a href=\"page.html\">Text</a></li>`"],
+          "steps": [
+            "The heading is an `h2`.",
+            "Bullet points need a `ul`, with an `li` for each item.",
+            "Inside each `li` there is an `a`, with the page in `href` and the text between the tags.",
+            "The tags close in the opposite order: `</a>` and then `</li>`."
+          ]
+        },
+        {
+          "skill": "A section with an image",
+          "task": "Make a `div` with the id `puffins`. In it, put a heading, level 2, with the text `Puffins`, then the image `puffin.jpg` with some alternative text of your own, then a paragraph with the text `They nest in burrows.`",
+          "pictures": {
+            "puffin.jpg": ["🐦", "#cfe8ff"]
+          },
+          "any": ["alt"],
+          "solution": [
+            "<div id=\"puffins\">",
+            "  <h2>Puffins</h2>",
+            "  <img src=\"puffin.jpg\" alt=\"A puffin on a cliff\">",
+            "  <p>They nest in burrows.</p>",
+            "</div>"
+          ],
+          "hints": ["The `div` goes round everything else, so its closing tag is the last line.", "The id goes in the opening tag of the `div`. The `img` needs `src` for the file and `alt` for the description."],
+          "steps": [
+            "The opening tag is `<div id=\"puffins\">`.",
+            "The heading, the image and the paragraph go inside it.",
+            "`alt` is your own description of the image.",
+            "The `</div>` comes at the end."
+          ]
+        },
+        {
+          "skill": "Write a stylesheet",
+          "task": "Write the CSS for this page. The page has the background colour `ivory` and the font `Arial`. The main heading is `purple` and in the centre. Everything with the class `date` is `gray` and 14 pixels in size.",
+          "lang": "css",
+          "page": [
+            "<h1>School News</h1>",
+            "<h2>Ski trip</h2>",
+            "<p class=\"date\">12 January</p>",
+            "<p>Forty pupils went to Glenshee.</p>",
+            "<h2>Concert</h2>",
+            "<p class=\"date\">3 February</p>",
+            "<p>The band played to a full hall.</p>"
+          ],
+          "otherPage": ["<h1>News</h1><h2>Sport</h2><h2 class=\"date\">May</h2><p>One</p><div>Two</div><ul><li class=\"date\">Three</li><li>Four</li></ul>"],
+          "solution": [
+            "body {",
+            "  background-color: ivory;",
+            "  font-family: Arial;",
+            "}",
+            "h1 {",
+            "  color: purple;",
+            "  text-align: center;",
+            "}",
+            ".date {",
+            "  color: gray;",
+            "  font-size: 14px;",
+            "}"
+          ],
+          "hints": ["You need three rules. The selectors are for the body, the main heading and the class.", "The selectors are `body`, `h1` and `.date`. Every line inside a rule is a property, a colon, a value and a semicolon."],
+          "steps": [
+            "To style the whole page, choose `body`.",
+            "`background-color` and `font-family` go in that rule.",
+            "The rule for `h1` has `color` and `text-align`.",
+            "A class has a full stop in front: `.date`. Its size is `14px`."
+          ]
+        },
+        {
+          "skill": "A whole page",
+          "task": "Write a whole page, with `html`, `head`, `title` and `body` tags. The title is `Highland Games`. The body has a main heading, `Highland Games`, and a paragraph, `Tossing the caber starts at noon.` Use internal CSS to make the heading `darkgreen` and the paragraph 20 pixels in size.",
+          "needs": ["internal"],
+          "solution": [
+            "<!DOCTYPE html>",
+            "<html>",
+            "<head>",
+            "  <title>Highland Games</title>",
+            "  <style>",
+            "    h1 {",
+            "      color: darkgreen;",
+            "    }",
+            "    p {",
+            "      font-size: 20px;",
+            "    }",
+            "  </style>",
+            "</head>",
+            "<body>",
+            "  <h1>Highland Games</h1>",
+            "  <p>Tossing the caber starts at noon.</p>",
+            "</body>",
+            "</html>"
+          ],
+          "hints": ["Start with the outline: `html` round everything, then the `head`, then the `body`. Internal CSS goes in the `head`.", "The `head` has a `title` and a `style`. In the `style`, write one rule for `h1` and one for `p`."],
+          "steps": [
+            "The whole page goes inside `html`.",
+            "The `head` has the `title`, and a `style` tag for the internal CSS.",
+            "The rules are the same as in a stylesheet: a selector, then the properties in `{ }`.",
+            "The `body` has the heading and the paragraph."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "higher",
+      "label": "Higher",
+      "choose": [
+        {
+          "skill": "Semantic elements",
+          "task": "Which element should go round the main links of the website?",
+          "code": [
+            "<header>",
+            "  <h1>Orkney Crafts</h1>",
+            "</header>",
+            "____",
+            "<main>",
+            "  <p>Hand-made in Kirkwall.</p>",
+            "</main>"
+          ],
+          "options": [
+            "<nav><a href=\"shop.html\">Shop</a> <a href=\"about.html\">About</a></nav>",
+            "<section><a href=\"shop.html\">Shop</a> <a href=\"about.html\">About</a></section>",
+            "<footer><a href=\"shop.html\">Shop</a> <a href=\"about.html\">About</a></footer>",
+            "<navigation><a href=\"shop.html\">Shop</a> <a href=\"about.html\">About</a></navigation>"
+          ],
+          "hints": ["All of these look the same on the page. A semantic element also says what its content is for.", "One of them is for a set of navigation links. Its name is short."],
+          "steps": [
+            "Semantic elements tell the browser, screen readers and other developers what each part of the page is for.",
+            "`nav` is for the main navigation links.",
+            "`section` groups related content, and `footer` goes at the end of the page."
+          ]
+        },
+        {
+          "skill": "Descendant selectors",
+          "task": "Which selector chooses the links in the navigation bar, but not the link in the main part of the page?",
+          "lang": "css",
+          "page": [
+            "<nav>",
+            "  <ul>",
+            "    <li><a href=\"index.html\">Home</a></li>",
+            "    <li><a href=\"walks.html\">Walks</a></li>",
+            "    <li><a href=\"contact.html\">Contact</a></li>",
+            "  </ul>",
+            "</nav>",
+            "<main style=\"clear: both\">",
+            "  <h1>Pentland Walks</h1>",
+            "  <ul>",
+            "    <li>Allermuir</li>",
+            "    <li>Scald Law</li>",
+            "  </ul>",
+            "  <p>See the <a href=\"map.html\">map</a>.</p>",
+            "</main>"
+          ],
+          "code": [
+            "____ {",
+            "  color: darkgreen;",
+            "}"
+          ],
+          "options": [
+            "nav a",
+            "nav, a",
+            "a",
+            "a nav"
+          ],
+          "hints": ["A descendant selector chooses elements that are inside another element.", "Write the outside element first, then a space, then the element inside it. A comma means something else."],
+          "steps": [
+            "A space means \"inside\": `nav a` is every `a` that is inside a `nav`.",
+            "`nav, a` is a grouping selector. It means every `nav` and every `a`.",
+            "`a nav` would look for a `nav` inside a link."
+          ]
+        },
+        {
+          "skill": "Grouping selectors",
+          "task": "Both levels of heading should have the same style. Which selector does that with one rule?",
+          "lang": "css",
+          "page": [
+            "<h1>Curling Club</h1>",
+            "<h2>Beginners</h2>",
+            "<p>Thursdays at 7 pm.</p>",
+            "<h2>Juniors</h2>",
+            "<p>Saturdays at 10 am.</p>"
+          ],
+          "code": [
+            "____ {",
+            "  color: maroon;",
+            "  font-family: Georgia;",
+            "}"
+          ],
+          "options": [
+            "h1, h2",
+            "h1 h2",
+            "h1. h2",
+            "h1 and h2"
+          ],
+          "hints": ["A grouping selector is a list of selectors that share one rule.", "Items in a list are separated by commas. A space on its own means one inside the other."],
+          "steps": [
+            "A comma separates the selectors in a group: `h1, h2`",
+            "The rule is used for every `h1` and every `h2`.",
+            "`h1 h2` would mean an `h2` inside an `h1`, and there aren't any."
+          ]
+        },
+        {
+          "skill": "Hide an element",
+          "task": "The answer should not be shown, and should not leave a gap on the page. Which line does that?",
+          "lang": "css",
+          "page": [
+            "<h2>Quiz</h2>",
+            "<p>What is the highest mountain in Scotland?</p>",
+            "<p id=\"answer\">Ben Nevis</p>",
+            "<p>Next question</p>"
+          ],
+          "code": [
+            "#answer {",
+            "  ____",
+            "}"
+          ],
+          "options": [
+            "display: none;",
+            "display: inline;",
+            "visibility: hidden;",
+            "float: none;"
+          ],
+          "hints": ["Two of these make the answer disappear. What is different about the page when each of them is used?", "`visibility: hidden` hides an element but keeps its space. The `display` property can take it off the page completely."],
+          "steps": [
+            "`display: none` takes the element off the page, and it uses no space.",
+            "`visibility: hidden` leaves an empty gap where the element was.",
+            "`display: inline` would still show it."
+          ]
+        },
+        {
+          "skill": "Float an image",
+          "task": "The image should be on the right, with the text flowing round it. Which line does that?",
+          "lang": "css",
+          "page": [
+            "<h2>Edinburgh Castle</h2>",
+            "<img src=\"castle.jpg\" alt=\"The castle\">",
+            "<p>The castle stands on Castle Rock, which was a volcano about 350 million years ago. The One o'Clock Gun is fired from it on most days.</p>"
+          ],
+          "pictures": {
+            "images/castle.jpg": ["🏰", "#dcd3f5"],
+            "castle.jpg": ["🏰", "#dcd3f5"]
+          },
+          "code": [
+            "img {",
+            "  ____",
+            "}"
+          ],
+          "options": [
+            "float: right;",
+            "text-align: right;",
+            "clear: right;",
+            "display: right;"
+          ],
+          "hints": ["The property lifts the image out of its place, so that the text can move up beside it.", "`text-align` moves text inside its element. `clear` stops things from being beside something that floats. Which one makes it float?"],
+          "steps": [
+            "`float: right` moves the image to the right of its container.",
+            "The content after it flows round the side of it.",
+            "`text-align` is for the text inside an element, and `right` isn't a value for `display`."
+          ]
+        },
+        {
+          "skill": "Radio buttons",
+          "task": "A user can only choose one size. Which line finishes the form, so that choosing Large switches Small off?",
+          "code": [
+            "<form>",
+            "  <input type=\"radio\" name=\"size\" value=\"small\"> Small",
+            "  ____",
+            "</form>"
+          ],
+          "options": [
+            "<input type=\"radio\" name=\"size\" value=\"large\"> Large",
+            "<input type=\"radio\" name=\"large\" value=\"size\"> Large",
+            "<input type=\"checkbox\" name=\"size\" value=\"large\"> Large",
+            "<input type=\"radio\" id=\"size\" value=\"large\"> Large"
+          ],
+          "hints": ["Try the buttons on the page below. How does the browser know which radio buttons belong together?", "Radio buttons are one group if they have the same `name`. The `value` is different for each one."],
+          "steps": [
+            "`type=\"radio\"` makes a radio button. Checkboxes let the user choose more than one.",
+            "Buttons with the same `name` are a group, and only one of a group can be chosen.",
+            "The `value` says which one it was, so it is different for each."
+          ]
+        },
+        {
+          "skill": "Check the range",
+          "task": "A ticket order must be for 1 to 8 people. Which line validates that?",
+          "code": [
+            "<form>",
+            "  Number of people:",
+            "  ____",
+            "  <input type=\"submit\" value=\"Book\">",
+            "</form>"
+          ],
+          "options": [
+            "<input type=\"number\" name=\"people\" min=\"1\" max=\"8\" required>",
+            "<input type=\"number\" name=\"people\" minlength=\"1\" maxlength=\"8\" required>",
+            "<input type=\"text\" name=\"people\" size=\"8\" required>",
+            "<input type=\"number\" name=\"people\" range=\"1-8\" required>"
+          ],
+          "hints": ["There are three kinds of validation: presence, length and range. This one is about how big the number is.", "`minlength` and `maxlength` count characters. For a range, use the two shorter attributes."],
+          "steps": [
+            "`type=\"number\"` only takes numbers.",
+            "`min` and `max` set the range.",
+            "`required` is a presence check: the box can't be left empty."
+          ]
+        },
+        {
+          "skill": "Point at a link",
+          "task": "The links in the navigation bar should turn orange when the mouse is over them, and only then. Which selector does that?",
+          "lang": "css",
+          "page": [
+            "<nav>",
+            "  <ul>",
+            "    <li><a href=\"index.html\">Home</a></li>",
+            "    <li><a href=\"walks.html\">Walks</a></li>",
+            "    <li><a href=\"contact.html\">Contact</a></li>",
+            "  </ul>",
+            "</nav>",
+            "<main style=\"clear: both\">",
+            "  <h1>Pentland Walks</h1>",
+            "  <ul>",
+            "    <li>Allermuir</li>",
+            "    <li>Scald Law</li>",
+            "  </ul>",
+            "  <p>See the <a href=\"map.html\">map</a>.</p>",
+            "</main>"
+          ],
+          "tests": [
+            { "name": "Normal" },
+            { "name": "Pointing at a link", "hover": "nav a", "when": "the mouse is over a link" },
+            { "name": "Pointing beside the links", "hover": "nav", "when": "the mouse is in the navigation bar but not over a link" }
+          ],
+          "code": [
+            "____ {",
+            "  background-color: orange;",
+            "}"
+          ],
+          "options": [
+            "nav a:hover",
+            "nav a.hover",
+            "nav:hover a",
+            "nav a"
+          ],
+          "hints": ["Use the buttons above the pages to see what each one does when the mouse is over a link.", "A state such as being pointed at is written after a colon. It goes on the element that is pointed at."],
+          "steps": [
+            "`:hover` means \"while the mouse is over it\".",
+            "It goes straight after the `a`, because it is the link that changes.",
+            "`nav:hover a` would change every link as soon as the mouse is anywhere in the `nav`.",
+            "`a.hover` would look for a class called hover."
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "skill": "Structure a page",
+          "task": "Fill in the semantic elements.",
+          "code": [
+            "<____>",
+            "  <h1>Loch Ness Hostel</h1>",
+            "</header>",
+            "<nav>",
+            "  <a href=\"rooms.html\">Rooms</a>",
+            "</nav>",
+            "<____>",
+            "  <____>",
+            "    <h2>Rooms</h2>",
+            "    <p>We have 24 beds.</p>",
+            "  </section>",
+            "</main>",
+            "<____>",
+            "  <p>Email: stay@example.com</p>",
+            "</footer>"
+          ],
+          "blanks": [
+            { "answers": ["header"], "hint": "This is the introduction at the top of the page. It isn't `head`." },
+            { "answers": ["main"], "hint": "This is for the most important content. There is only one on a page." },
+            { "answers": ["section"], "hint": "This groups content that belongs together. Look for its closing tag." },
+            { "answers": ["footer"], "hint": "This goes at the end of the page, often with contact details." }
+          ],
+          "steps": [
+            "`header` holds the introduction to the page, such as its name.",
+            "`main` holds the main content, and there is only one.",
+            "`section` groups related content inside it.",
+            "`footer` holds things such as contact details and copyright."
+          ]
+        },
+        {
+          "skill": "A form",
+          "task": "Finish the form. The name is one line of text. The age is a number. The message is a box with several lines, 4 rows high.",
+          "code": [
+            "<form>",
+            "  Name: <input type=\"____\" name=\"fullname\">",
+            "  Age: <input type=\"____\" name=\"age\">",
+            "  Message:",
+            "  <____ name=\"message\" rows=\"4\"></textarea>",
+            "  <input type=\"____\" value=\"Send\">",
+            "</form>"
+          ],
+          "blanks": [
+            { "answers": ["text"], "hint": "This is the type for a single line of text." },
+            { "answers": ["number"], "hint": "This type only takes digits." },
+            { "answers": ["textarea"], "hint": "This tag isn't an `input`. Look at its closing tag." },
+            { "answers": ["submit"], "hint": "This type makes a button that sends the form." }
+          ],
+          "steps": [
+            "`input` can be many things. Its `type` says which.",
+            "`text` is a single line and `number` only takes numbers.",
+            "`textarea` is a separate tag, with a closing tag. `rows` sets its height.",
+            "`submit` makes the button that sends the form."
+          ]
+        },
+        {
+          "skill": "A drop-down list",
+          "task": "Make a drop-down list of cities. The user has to choose one.",
+          "code": [
+            "<form>",
+            "  City:",
+            "  <____ name=\"city\" required>",
+            "    <option ____=\"abd\">Aberdeen</option>",
+            "    <____ value=\"dun\">Dundee</option>",
+            "    <option value=\"inv\">Inverness</____>",
+            "  </select>",
+            "  <input type=\"submit\" value=\"Next\">",
+            "</form>"
+          ],
+          "blanks": [
+            { "answers": ["select"], "hint": "Look at the closing tag." },
+            { "answers": ["value"], "hint": "This attribute is what is sent when that choice is made. The other choices have it too." },
+            { "answers": ["option"], "hint": "This is the tag for one choice in the list." },
+            { "answers": ["option"], "hint": "This closes the choice." }
+          ],
+          "steps": [
+            "`select` makes the drop-down list.",
+            "Each choice is an `option`.",
+            "The user sees the text between the tags. The `value` is what is sent with the form."
+          ]
+        },
+        {
+          "skill": "Validate a form",
+          "task": "The username can't be left empty, and must have from 5 to 12 characters. The score must be from 0 to 100.",
+          "code": [
+            "<form>",
+            "  Username:",
+            "  <input type=\"text\" name=\"user\" ____ minlength=\"____\" ____=\"12\">",
+            "  Score:",
+            "  <input type=\"number\" name=\"score\" ____=\"0\" max=\"____\">",
+            "  <input type=\"submit\" value=\"Save\">",
+            "</form>"
+          ],
+          "blanks": [
+            { "answers": ["required"], "hint": "This is a presence check. It is one word, with no value." },
+            { "answers": ["5"], "hint": "This is the smallest number of characters." },
+            { "answers": ["maxlength"], "hint": "It is the partner of `minlength`." },
+            { "answers": ["min"], "hint": "This sets the bottom of the range. It is the partner of `max`." },
+            { "answers": ["100"], "hint": "This is the top of the range." }
+          ],
+          "steps": [
+            "`required` is a presence check.",
+            "`minlength` and `maxlength` are a length check, in characters.",
+            "`min` and `max` are a range check, for numbers."
+          ]
+        },
+        {
+          "skill": "A navigation bar",
+          "task": "Turn the list of links into a horizontal navigation bar. The bullet points go, the items sit side by side from the left, each link fills its item, and a link has a `gold` background when the mouse is over it.",
+          "lang": "css",
+          "page": [
+            "<nav>",
+            "  <ul>",
+            "    <li><a href=\"index.html\">Home</a></li>",
+            "    <li><a href=\"walks.html\">Walks</a></li>",
+            "    <li><a href=\"contact.html\">Contact</a></li>",
+            "  </ul>",
+            "</nav>",
+            "<main style=\"clear: both\">",
+            "  <h1>Pentland Walks</h1>",
+            "  <ul>",
+            "    <li>Allermuir</li>",
+            "    <li>Scald Law</li>",
+            "  </ul>",
+            "  <p>See the <a href=\"map.html\">map</a>.</p>",
+            "</main>"
+          ],
+          "tests": [
+            { "name": "Normal" },
+            { "name": "Pointing at a link", "hover": "nav a", "when": "the mouse is over a link" }
+          ],
+          "code": [
+            "nav ul {",
+            "  list-style-type: ____;",
+            "}",
+            "nav ul li {",
+            "  ____: left;",
+            "  width: 100px;",
+            "}",
+            "nav ul li a {",
+            "  display: ____;",
+            "  padding: 10px;",
+            "}",
+            "nav ul li ____ {",
+            "  background-color: gold;",
+            "}"
+          ],
+          "blanks": [
+            { "answers": ["none"], "hint": "This value means that there are no bullet points." },
+            { "answers": ["float"], "hint": "This property lets items sit side by side." },
+            { "answers": ["block"], "hint": "An element with this value fills all the width it has." },
+            { "answers": ["a:hover"], "hint": "Write the tag for a link, a colon, and the word for the mouse being over it. No spaces." }
+          ],
+          "steps": [
+            "`list-style-type: none` takes away the bullet points.",
+            "`float: left` puts the items side by side.",
+            "`display: block` makes the whole of each item work as the link, not just the words.",
+            "`a:hover` styles a link while the mouse is over it."
+          ]
+        },
+        {
+          "skill": "Space around a box",
+          "task": "The box is 200 pixels wide and 80 pixels high. It has 15 pixels of space inside it, around the text, and 30 pixels outside it.",
+          "lang": "css",
+          "page": [
+            "<p>Before the box</p>",
+            "<div id=\"box\">Ferries are running on time.</div>",
+            "<p>After the box</p>"
+          ],
+          "code": [
+            "#box {",
+            "  background-color: lightblue;",
+            "  ____: 200px;",
+            "  ____: 80px;",
+            "  ____: 15px;",
+            "  ____: 30px;",
+            "}"
+          ],
+          "blanks": [
+            { "answers": ["width"], "hint": "This is how far it is from left to right." },
+            { "answers": ["height"], "hint": "This is how far it is from top to bottom." },
+            { "answers": ["padding"], "hint": "This is the space inside the box, between its edge and the text. The background colour fills it." },
+            { "answers": ["margin"], "hint": "This is the space outside the box, between it and other elements." }
+          ],
+          "steps": [
+            "`width` and `height` set the size.",
+            "`padding` is inside the box, so it has the box's background colour.",
+            "`margin` is outside the box. It keeps other elements away."
+          ]
+        }
+      ],
+      "write": [
+        {
+          "skill": "Use semantic elements",
+          "task": "Write this part of a page with semantic elements. The introduction has a main heading, `Leith Books`. The navigation has two links: `Home`, to `index.html`, then `Events`, to `events.html`. The main content is a paragraph, `Open late on Thursdays.` At the end of the page, there is a paragraph, `Copyright Leith Books`.",
+          "solution": [
+            "<header>",
+            "  <h1>Leith Books</h1>",
+            "</header>",
+            "<nav>",
+            "  <a href=\"index.html\">Home</a>",
+            "  <a href=\"events.html\">Events</a>",
+            "</nav>",
+            "<main>",
+            "  <p>Open late on Thursdays.</p>",
+            "</main>",
+            "<footer>",
+            "  <p>Copyright Leith Books</p>",
+            "</footer>"
+          ],
+          "hints": ["You need four semantic elements, one after the other. One of them is for the introduction. What are the other three for?", "The four are `header`, `nav`, `main` and `footer`. Close each one before you open the next."],
+          "steps": [
+            "The introduction goes in a `header`, with an `h1` in it.",
+            "The links go in a `nav`.",
+            "The main content goes in `main`.",
+            "The end of the page is a `footer`."
+          ]
+        },
+        {
+          "skill": "Group and descendant selectors",
+          "task": "Write two rules. First, use a grouping selector to make both the `h1` and the `h2` elements `teal`. Then make the paragraphs inside the `footer` 12 pixels in size, without changing the other paragraphs.",
+          "lang": "css",
+          "page": [
+            "<header>",
+            "  <h1>Tay Rowing Club</h1>",
+            "</header>",
+            "<main>",
+            "  <h2>Join us</h2>",
+            "  <p>New members are welcome.</p>",
+            "</main>",
+            "<footer>",
+            "  <p>Broughty Ferry</p>",
+            "</footer>"
+          ],
+          "otherPage": ["<h1>One</h1><h3>Two</h3><main><h2>Three</h2><p>Four</p></main><footer><h2>Five</h2><p>Six</p><ul><li>Seven</li></ul></footer>"],
+          "needs": ["grouping", "descendant"],
+          "solution": [
+            "h1, h2 {",
+            "  color: teal;",
+            "}",
+            "footer p {",
+            "  font-size: 12px;",
+            "}"
+          ],
+          "hints": ["A group is a list, with commas. A descendant is one element inside another, with a space.", "The selectors are `h1, h2` and `footer p`."],
+          "steps": [
+            "`h1, h2` uses one rule for both levels of heading.",
+            "`footer p` chooses only the paragraphs that are inside the `footer`.",
+            "`font-size` needs a unit: `12px`."
+          ]
+        },
+        {
+          "skill": "Float and clear",
+          "task": "Make the image float on the left, with a margin of 10 pixels on all sides of it. Then make the `footer` start below the image, whichever side it is on.",
+          "lang": "css",
+          "page": [
+            "<h2>Stirling Castle</h2>",
+            "<img src=\"castle.jpg\" alt=\"The castle\">",
+            "<p>Kings and queens lived here.</p>",
+            "<footer>Open all year</footer>"
+          ],
+          "pictures": {
+            "images/castle.jpg": ["🏰", "#dcd3f5"],
+            "castle.jpg": ["🏰", "#dcd3f5"]
+          },
+          "solution": [
+            "img {",
+            "  float: left;",
+            "  margin: 10px;",
+            "}",
+            "footer {",
+            "  clear: both;",
+            "}"
+          ],
+          "hints": ["The image needs two properties. The footer needs one, which stops it from sitting beside anything that floats.", "The property for the footer is `clear`. It can be left, right, or a word that means the two of them."],
+          "steps": [
+            "`float: left` puts the image on the left, and the text flows round it.",
+            "`margin: 10px` keeps the text away from it, on every side.",
+            "`clear: both` moves the footer down until nothing is floating on either side of it."
+          ]
+        },
+        {
+          "skill": "A form with validation",
+          "task": "Write a form with three parts. After the text `Email:` there is a single line of text with the name `email`, which can't be left empty. After the text `Age:` there is a number with the name `age`, which must be from 16 to 99. The submit button says `Join`.",
+          "solution": [
+            "<form>",
+            "  Email: <input type=\"text\" name=\"email\" required>",
+            "  Age: <input type=\"number\" name=\"age\" min=\"16\" max=\"99\">",
+            "  <input type=\"submit\" value=\"Join\">",
+            "</form>"
+          ],
+          "hints": ["You need a `form` with three `input` tags in it. Each has a different `type`.", "The types are `text`, `number` and `submit`. The first has `required`, and the second has `min` and `max`. The text on a button is its `value`."],
+          "steps": [
+            "Everything goes inside `form` tags.",
+            "`required` checks that the email isn't empty.",
+            "`min` and `max` check the range of the age.",
+            "`type=\"submit\"` makes the button, and `value` is the text on it."
+          ]
+        },
+        {
+          "skill": "Style a navigation bar",
+          "task": "Style the navigation bar, without changing the other list or link. The list has no bullet points. Its items float to the left, and each is 100 pixels wide with its text in the centre. When the mouse is over a link in it, the text is `red`.",
+          "lang": "css",
+          "page": [
+            "<nav>",
+            "  <ul>",
+            "    <li><a href=\"index.html\">Home</a></li>",
+            "    <li><a href=\"walks.html\">Walks</a></li>",
+            "    <li><a href=\"contact.html\">Contact</a></li>",
+            "  </ul>",
+            "</nav>",
+            "<main style=\"clear: both\">",
+            "  <h1>Pentland Walks</h1>",
+            "  <ul>",
+            "    <li>Allermuir</li>",
+            "    <li>Scald Law</li>",
+            "  </ul>",
+            "  <p>See the <a href=\"map.html\">map</a>.</p>",
+            "</main>"
+          ],
+          "tests": [
+            { "name": "Normal" },
+            { "name": "Pointing at a link", "hover": "nav a", "when": "the mouse is over a link" },
+            { "name": "Pointing at the other link", "hover": "main a", "when": "the mouse is over the link in the main part of the page" }
+          ],
+          "solution": [
+            "nav ul {",
+            "  list-style-type: none;",
+            "}",
+            "nav ul li {",
+            "  float: left;",
+            "  width: 100px;",
+            "  text-align: center;",
+            "}",
+            "nav ul li a:hover {",
+            "  color: red;",
+            "}"
+          ],
+          "hints": ["You need three rules: for the list, for its items, and for a link with the mouse over it. Start each selector with `nav`, so that the rest of the page doesn't change.", "The selectors are `nav ul`, `nav ul li` and `nav ul li a:hover`."],
+          "steps": [
+            "`nav ul` chooses the list, and `list-style-type: none` takes away the bullet points.",
+            "`nav ul li` chooses its items. They need `float`, `width` and `text-align`.",
+            "`a:hover` is a link with the mouse over it.",
+            "Every selector starts with `nav`, so the list in `main` keeps its bullet points."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ah",
+      "label": "Advanced Higher",
+      "choose": [
+        {
+          "skill": "Media queries: width",
+          "task": "The background should be orange when the page is 600 pixels wide or less. Which line starts the media query?",
+          "lang": "css",
+          "page": [
+            "<header>",
+            "  <h1>Island Ferries</h1>",
+            "</header>",
+            "<nav>",
+            "  <a href=\"times.html\">Times</a>",
+            "  <a href=\"fares.html\">Fares</a>",
+            "</nav>",
+            "<main>",
+            "  <p>Sailings to Arran, Bute and Cumbrae.</p>",
+            "</main>",
+            "<aside><p>Book early in summer.</p></aside>"
+          ],
+          "tests": [
+            { "name": "Wide (800px)", "width": 800, "when": "the page is wide" },
+            { "name": "Narrow (500px)", "width": 500, "when": "the page is 500 pixels wide" }
+          ],
+          "code": [
+            "body {",
+            "  background-color: white;",
+            "}",
+            "____ {",
+            "  body {",
+            "    background-color: orange;",
+            "  }",
+            "}"
+          ],
+          "options": [
+            "@media screen and (max-width: 600px)",
+            "@media screen and (min-width: 600px)",
+            "@media screen, max-width: 600px",
+            "@media print and (max-width: 600px)"
+          ],
+          "hints": ["Use the buttons above the pages to compare the wide page with the narrow one. \"600 or less\" means that 600 is the biggest width that counts.", "The feature is `max-width`, in round brackets, with `and` after the media type. The type here is for a page on a screen."],
+          "steps": [
+            "A media query starts with `@media`, then the media type: `screen`.",
+            "`and` joins the type to the feature, which goes in round brackets.",
+            "`max-width: 600px` is true up to and including 600 pixels."
+          ]
+        },
+        {
+          "skill": "Media queries: printing",
+          "task": "When the recipe is printed, the image should be left out to save ink. Which line starts the media query?",
+          "lang": "css",
+          "page": [
+            "<nav>",
+            "  <a href=\"soups.html\">Soups</a>",
+            "  <a href=\"cakes.html\">Cakes</a>",
+            "</nav>",
+            "<main>",
+            "  <h1>Cullen Skink</h1>",
+            "  <img src=\"soup.jpg\" alt=\"A bowl of soup\">",
+            "  <p>Smoked haddock, potatoes, onions and milk.</p>",
+            "</main>"
+          ],
+          "pictures": {
+            "soup.jpg": ["🍲", "#ffe3c2"]
+          },
+          "tests": [
+            { "name": "On screen", "when": "it is on a screen" },
+            { "name": "Printed", "print": true, "when": "it is printed" }
+          ],
+          "code": [
+            "____ {",
+            "  img {",
+            "    display: none;",
+            "  }",
+            "}"
+          ],
+          "options": [
+            "@media print",
+            "@media screen",
+            "@media printer",
+            "#media print"
+          ],
+          "hints": ["Use the buttons above the pages to see the page printed. The query needs the media type for paper.", "There are two media types to know: `screen` and `print`."],
+          "steps": [
+            "`@media print` is used only when the page is printed.",
+            "`display: none` takes the image off the printed page, without leaving a gap.",
+            "`@media screen` would hide it on the screen and print it."
+          ]
+        },
+        {
+          "skill": "Send a form",
+          "task": "The form should send its data to `login.php` so that the password isn't shown in the address. Which line starts the form?",
+          "code": [
+            "____",
+            "  Username: <input type=\"text\" name=\"user\">",
+            "  Password: <input type=\"password\" name=\"pass\">",
+            "  <input type=\"submit\" value=\"Log in\">",
+            "</form>"
+          ],
+          "options": [
+            "<form action=\"login.php\" method=\"post\">",
+            "<form action=\"login.php\" method=\"get\">",
+            "<form action=\"post\" method=\"login.php\">",
+            "<form href=\"login.php\" method=\"post\">"
+          ],
+          "hints": ["There are two attributes: one says where the data goes, and the other says how it is sent.", "`action` is the file that processes the form. For `method`, one choice adds the data to the address, and the other sends it out of sight."],
+          "steps": [
+            "`action` is the server-side file that gets the data.",
+            "`method=\"get\"` adds the data to the end of the address, where anyone can see it.",
+            "`method=\"post\"` sends the data inside the request, so it isn't in the address."
+          ]
+        },
+        {
+          "skill": "What does GET do?",
+          "task": "A user types `Ann` as the name, `15` as the age, and submits this form. What is at the end of the address?",
+          "predict": true,
+          "code": [
+            "<form action=\"join.php\" method=\"get\">",
+            "  Name: <input type=\"text\" name=\"member\" value=\"Ann\">",
+            "  Age: <input type=\"number\" name=\"years\" value=\"15\">",
+            "  <input type=\"submit\" value=\"Join\">",
+            "</form>"
+          ],
+          "options": [
+            "join.php?member=Ann&years=15",
+            "join.php?Name=Ann&Age=15",
+            "join.php?Ann&15",
+            "join.php"
+          ],
+          "hints": ["`get` adds the data to the address. Each piece of data has a label. Which attribute does the label come from?", "The label is the `name` attribute, not the text beside the box. Each pair is `name=value`, with `&` between the pairs."],
+          "steps": [
+            "The address starts with the file in `action`, and then a `?`.",
+            "Each input sends its `name`, an `=`, and what the user typed.",
+            "An `&` goes between the pairs: `member=Ann&years=15`",
+            "Press Join on the page to see it happen."
+          ]
+        },
+        {
+          "skill": "The name attribute",
+          "task": "The PHP file reads the review with `$_POST[\"review\"]`. Which line goes in the form?",
+          "code": [
+            "<form action=\"save.php\" method=\"post\">",
+            "  Review:",
+            "  ____",
+            "  <input type=\"submit\" value=\"Save\">",
+            "</form>"
+          ],
+          "options": [
+            "<textarea name=\"review\" rows=\"4\"></textarea>",
+            "<textarea id=\"review\" rows=\"4\"></textarea>",
+            "<textarea value=\"review\" rows=\"4\"></textarea>",
+            "<input type=\"textarea\" name=\"review\" rows=\"4\">"
+          ],
+          "hints": ["Look at the word in the square brackets. Which attribute of a form element does the server use?", "The server never sees the `id`. It gets the `name` with the data. A box with several lines has its own tag."],
+          "steps": [
+            "PHP finds the data by its `name`: `$_POST[\"review\"]` needs `name=\"review\"`.",
+            "An `id` is for CSS and JavaScript, and isn't sent.",
+            "Several lines of text need a `textarea`, which isn't a type of `input`."
+          ]
+        },
+        {
+          "skill": "Table headings",
+          "task": "Which row gives the table its column headings?",
+          "code": [
+            "<table>",
+            "  ____",
+            "  <tr><td>Ben Nevis</td><td>1345</td></tr>",
+            "  <tr><td>Ben Macdui</td><td>1309</td></tr>",
+            "</table>"
+          ],
+          "options": [
+            "<tr><th>Mountain</th><th>Height (m)</th></tr>",
+            "<th><tr>Mountain</tr><tr>Height (m)</tr></th>",
+            "<tr><td>Mountain</td><td>Height (m)</td></tr>",
+            "<tr><th>Mountain, Height (m)</th></tr>"
+          ],
+          "hints": ["A table is made of rows, and each row is made of cells. Heading cells have their own tag.", "`tr` is a row, so it goes on the outside. Each heading is a separate `th` inside it."],
+          "steps": [
+            "`tr` is a table row.",
+            "Each heading is a `th`. Browsers show it in bold, in the centre.",
+            "There are two columns, so there are two `th` cells in the row."
+          ]
+        },
+        {
+          "skill": "What a list sends",
+          "task": "A user chooses Rugby in this list and submits the form. What does the server get for `sport`?",
+          "predict": true,
+          "code": [
+            "<form action=\"club.php\" method=\"get\">",
+            "  <select name=\"sport\">",
+            "    <option value=\"1\">Football</option>",
+            "    <option value=\"2\" selected>Rugby</option>",
+            "    <option value=\"3\">Shinty</option>",
+            "  </select>",
+            "  <input type=\"submit\" value=\"Go\">",
+            "</form>"
+          ],
+          "options": [
+            "2",
+            "Rugby",
+            "sport",
+            "option"
+          ],
+          "hints": ["The text between the tags is for the user. The server gets something else.", "Look at the attributes of the option for Rugby."],
+          "steps": [
+            "The `name` of the list is `sport`.",
+            "The data is the `value` of the option that was chosen: `2`",
+            "The word Rugby is only shown to the user.",
+            "Press Go on the page to see it happen."
+          ]
+        }
+      ],
+      "blanks": [
+        {
+          "skill": "A table of results",
+          "task": "Finish the table. It has a row of headings and two rows of data.",
+          "code": [
+            "<____>",
+            "  <tr>",
+            "    <____>Team</th>",
+            "    <th>Points</th>",
+            "  </tr>",
+            "  <____>",
+            "    <td>Kelso</td>",
+            "    <td>21</td>",
+            "  </tr>",
+            "  <tr>",
+            "    <td>Hawick</td>",
+            "    <____>14</td>",
+            "  </tr>",
+            "</table>"
+          ],
+          "blanks": [
+            { "answers": ["table"], "hint": "Look at the closing tag at the end." },
+            { "answers": ["th"], "hint": "This is the tag for a heading cell." },
+            { "answers": ["tr"], "hint": "This is the tag for a row." },
+            { "answers": ["td"], "hint": "This is the tag for a cell of data." }
+          ],
+          "steps": [
+            "The whole table goes inside `table`.",
+            "Each row is a `tr`.",
+            "Heading cells are `th` and data cells are `td`."
+          ]
+        },
+        {
+          "skill": "A form for PHP",
+          "task": "The form sends its data to `review.php`, out of sight of the address. The PHP file reads `$_POST[\"title\"]` and `$_POST[\"rating\"]`.",
+          "code": [
+            "<form ____=\"review.php\" method=\"____\">",
+            "  Title: <input type=\"text\" ____=\"title\">",
+            "  Rating: <input type=\"number\" name=\"____\" min=\"1\" max=\"5\">",
+            "  <input type=\"submit\" value=\"Send\">",
+            "</form>"
+          ],
+          "blanks": [
+            { "answers": ["action"], "hint": "This attribute says which file the data goes to." },
+            { "answers": ["post"], "hint": "There are two methods. PHP is reading the data from `$_POST`." },
+            { "answers": ["name"], "hint": "PHP uses this attribute to find each piece of data." },
+            { "answers": ["rating"], "hint": "It has to be the same as the word in the square brackets." }
+          ],
+          "steps": [
+            "`action` is the file that gets the data.",
+            "`method=\"post\"` puts the data in `$_POST`, and not in the address.",
+            "Each input's `name` is what goes in the square brackets in PHP."
+          ]
+        },
+        {
+          "skill": "A list from a database",
+          "task": "A PHP page made this list of films. The list is sent as `film`. Each choice sends the ID of a film: Brave is 7 and Whisky Galore is 9.",
+          "code": [
+            "<form action=\"book.php\" method=\"get\">",
+            "  <select ____=\"film\">",
+            "    <option value=\"____\">Brave</option>",
+            "    <____ ____=\"9\">Whisky Galore</option>",
+            "  </____>",
+            "  <input type=\"submit\" value=\"Book\">",
+            "</form>"
+          ],
+          "blanks": [
+            { "answers": ["name"], "hint": "This attribute is the label that is sent with the data." },
+            { "answers": ["7"], "hint": "This is the ID of the film." },
+            { "answers": ["option"], "hint": "This is the tag for one choice." },
+            { "answers": ["value"], "hint": "This attribute holds what is sent when the choice is made." },
+            { "answers": ["select"], "hint": "This closes the list." }
+          ],
+          "steps": [
+            "The `select` has the `name`, because the list sends one piece of data.",
+            "Each `option` has a `value`, which is what is sent.",
+            "The text between the tags is what the user sees."
+          ]
+        },
+        {
+          "skill": "Change the layout on a phone",
+          "task": "On a wide page, the main part is on the left and the `aside` is on the right. When the page is 700 pixels wide or less, the main part should be the full width, and the `aside` should be hidden.",
+          "lang": "css",
+          "page": [
+            "<header>",
+            "  <h1>Island Ferries</h1>",
+            "</header>",
+            "<nav>",
+            "  <a href=\"times.html\">Times</a>",
+            "  <a href=\"fares.html\">Fares</a>",
+            "</nav>",
+            "<main>",
+            "  <p>Sailings to Arran, Bute and Cumbrae.</p>",
+            "</main>",
+            "<aside><p>Book early in summer.</p></aside>"
+          ],
+          "tests": [
+            { "name": "Wide (900px)", "width": 900, "when": "the page is wide" },
+            { "name": "Narrow (400px)", "width": 400, "when": "the page is 400 pixels wide" }
+          ],
+          "code": [
+            "main {",
+            "  float: left;",
+            "  width: 60%;",
+            "}",
+            "aside {",
+            "  float: right;",
+            "  width: 30%;",
+            "}",
+            "____ screen ____ (____: 700px) {",
+            "  main {",
+            "    width: ____;",
+            "  }",
+            "  aside {",
+            "    display: ____;",
+            "  }",
+            "}"
+          ],
+          "blanks": [
+            { "answers": ["@media"], "hint": "This starts every media query. It has an `@` in front." },
+            { "answers": ["and"], "hint": "This word joins the media type to the feature." },
+            { "answers": ["max-width"], "hint": "700 is the biggest width that this is for." },
+            { "answers": ["100%"], "hint": "The full width is all of it, as a percentage." },
+            { "answers": ["none"], "hint": "This value takes an element off the page." }
+          ],
+          "steps": [
+            "`@media screen and ( )` starts the query.",
+            "`max-width: 700px` is true when the page is 700 pixels wide or less.",
+            "`width: 100%` fills the page.",
+            "`display: none` hides the `aside` on narrow pages. On wide pages the first two rules still apply."
+          ]
+        },
+        {
+          "skill": "A page for printing",
+          "task": "When the page is printed, hide the navigation, and make the text of the page `black` and 12 pixels in size. The page on the screen doesn't change.",
+          "lang": "css",
+          "page": [
+            "<nav>",
+            "  <a href=\"soups.html\">Soups</a>",
+            "  <a href=\"cakes.html\">Cakes</a>",
+            "</nav>",
+            "<main>",
+            "  <h1>Cullen Skink</h1>",
+            "  <img src=\"soup.jpg\" alt=\"A bowl of soup\">",
+            "  <p>Smoked haddock, potatoes, onions and milk.</p>",
+            "</main>"
+          ],
+          "pictures": {
+            "soup.jpg": ["🍲", "#ffe3c2"]
+          },
+          "tests": [
+            { "name": "On screen", "when": "it is on a screen" },
+            { "name": "Printed", "print": true, "when": "it is printed" }
+          ],
+          "code": [
+            "body {",
+            "  color: navy;",
+            "  font-size: 16px;",
+            "}",
+            "@media ____ {",
+            "  ____ {",
+            "    display: ____;",
+            "  }",
+            "  ____ {",
+            "    color: black;",
+            "    font-size: 12px;",
+            "  }",
+            "}"
+          ],
+          "blanks": [
+            { "answers": ["print"], "hint": "This is the media type for paper." },
+            { "answers": ["nav"], "hint": "This is the element with the links in it." },
+            { "answers": ["none"], "hint": "This value takes an element off the page." },
+            { "answers": ["body"], "hint": "To change the text of the whole page, choose the same element as the first rule." }
+          ],
+          "steps": [
+            "`@media print` is only used when the page is printed.",
+            "`nav` with `display: none` takes the links off the printed page. They are no use on paper.",
+            "The second rule for `body` comes later, so it replaces the first one when the page is printed."
+          ]
+        },
+        {
+          "skill": "Cells that span",
+          "task": "`Term 1` goes across two columns. `Kirsty` goes down two rows.",
+          "code": [
+            "<table>",
+            "  <tr>",
+            "    <th>Pupil</th>",
+            "    <th ____=\"2\">Term 1</th>",
+            "  </tr>",
+            "  <tr>",
+            "    <td ____=\"____\">Kirsty</td>",
+            "    <td>Maths</td>",
+            "    <td>A</td>",
+            "  </tr>",
+            "  <____>",
+            "    <td>Art</td>",
+            "    <td>B</td>",
+            "  </tr>",
+            "</table>"
+          ],
+          "blanks": [
+            { "answers": ["colspan"], "hint": "This attribute is for how many columns a cell goes across. It is one word." },
+            { "answers": ["rowspan"], "hint": "This attribute is for how many rows a cell goes down. It is one word." },
+            { "answers": ["2"], "hint": "Kirsty has two subjects, so how many rows are there?" },
+            { "answers": ["tr"], "hint": "This starts a new row." }
+          ],
+          "steps": [
+            "`colspan=\"2\"` makes a cell go across two columns.",
+            "`rowspan=\"2\"` makes a cell go down two rows.",
+            "The last row only has two cells, because Kirsty's cell already fills its first column."
+          ]
+        }
+      ],
+      "write": [
+        {
+          "skill": "Write a table",
+          "task": "Write a table with the headings `Island` and `Population`. The first row of data is `Arran` and `4600`. The second is `Iona` and `170`.",
+          "solution": [
+            "<table>",
+            "  <tr>",
+            "    <th>Island</th>",
+            "    <th>Population</th>",
+            "  </tr>",
+            "  <tr>",
+            "    <td>Arran</td>",
+            "    <td>4600</td>",
+            "  </tr>",
+            "  <tr>",
+            "    <td>Iona</td>",
+            "    <td>170</td>",
+            "  </tr>",
+            "</table>"
+          ],
+          "hints": ["Start with the `table`, and three rows inside it. Then fill in the cells of each row.", "Each row is a `tr`. In the first row the cells are `th`, and in the other two they are `td`."],
+          "steps": [
+            "The table has three rows, so it has three `tr` elements.",
+            "The first row has two heading cells, `th`.",
+            "The other rows have two data cells each, `td`."
+          ]
+        },
+        {
+          "skill": "Hide and show by width",
+          "task": "The page has two versions of its menu. On a wide page, the `div` with the id `small` is hidden. When the page is 600 pixels wide or less, the one with the id `small` is shown (`display: block`) and the one with the id `large` is hidden.",
+          "lang": "css",
+          "page": [
+            "<h1>Fife Coastal Path</h1>",
+            "<div id=\"large\">Home | Maps | Places to stay | Travel | Contact us</div>",
+            "<div id=\"small\">Menu</div>",
+            "<p>117 miles of coast.</p>"
+          ],
+          "tests": [
+            { "name": "Wide (800px)", "width": 800, "when": "the page is wide" },
+            { "name": "Narrow (600px)", "width": 600, "when": "the page is 600 pixels wide" },
+            { "name": "Just over (620px)", "width": 620, "when": "the page is 620 pixels wide" }
+          ],
+          "needs": ["media"],
+          "solution": [
+            "#small {",
+            "  display: none;",
+            "}",
+            "@media screen and (max-width: 600px) {",
+            "  #small {",
+            "    display: block;",
+            "  }",
+            "  #large {",
+            "    display: none;",
+            "  }",
+            "}"
+          ],
+          "hints": ["First write an ordinary rule, for wide pages. The media query comes after it, with two more rules inside.", "The media query is `@media screen and (max-width: 600px) { }`. The rules for `#small` and `#large` both go inside its curly brackets."],
+          "steps": [
+            "An ordinary rule hides `#small`, for every width.",
+            "The media query comes after it, so that its rules win on a narrow page.",
+            "Inside, `#small` gets `display: block` and `#large` gets `display: none`.",
+            "There are two `}` at the end: one for the last rule and one for the media query."
+          ]
+        },
+        {
+          "skill": "A form with a list",
+          "task": "Write a form that sends its data to `order.php`, using `get`. After the text `Size:` there is a drop-down list with the name `size`. Its choices are `Small`, which sends `S`, and `Large`, which sends `L`. The submit button says `Order`.",
+          "solution": [
+            "<form action=\"order.php\" method=\"get\">",
+            "  Size:",
+            "  <select name=\"size\">",
+            "    <option value=\"S\">Small</option>",
+            "    <option value=\"L\">Large</option>",
+            "  </select>",
+            "  <input type=\"submit\" value=\"Order\">",
+            "</form>"
+          ],
+          "hints": ["The form tag needs two attributes: where to send the data, and how. The list goes inside the form.", "The list is a `select` with a `name`. Each choice is an `option`: its `value` is what is sent, and its text is what the user sees."],
+          "steps": [
+            "The form has `action=\"order.php\"` and `method=\"get\"`.",
+            "The `select` has `name=\"size\"`.",
+            "Each `option` has a `value` and some text.",
+            "The button is an `input` with `type=\"submit\"`, and its text is in `value`."
+          ]
+        },
+        {
+          "skill": "A page for screen and paper",
+          "task": "Write CSS so that the image is 200 pixels wide on the screen. When the page is printed, the navigation and the image are hidden, and the main heading is 30 pixels in size.",
+          "lang": "css",
+          "page": [
+            "<nav>",
+            "  <a href=\"soups.html\">Soups</a>",
+            "  <a href=\"cakes.html\">Cakes</a>",
+            "</nav>",
+            "<main>",
+            "  <h1>Cullen Skink</h1>",
+            "  <img src=\"soup.jpg\" alt=\"A bowl of soup\">",
+            "  <p>Smoked haddock, potatoes, onions and milk.</p>",
+            "</main>"
+          ],
+          "pictures": {
+            "soup.jpg": ["🍲", "#ffe3c2"]
+          },
+          "tests": [
+            { "name": "On screen", "when": "it is on a screen" },
+            { "name": "Printed", "print": true, "when": "it is printed" }
+          ],
+          "needs": ["media"],
+          "solution": [
+            "@media screen {",
+            "  img {",
+            "    width: 200px;",
+            "  }",
+            "}",
+            "@media print {",
+            "  nav, img {",
+            "    display: none;",
+            "  }",
+            "  h1 {",
+            "    font-size: 30px;",
+            "  }",
+            "}"
+          ],
+          "hints": ["You need a media query for printing. The width of the image can be an ordinary rule, or go in a media query for the screen.", "Inside `@media print { }` there are rules for `nav`, `img` and `h1`. The first two need `display: none`."],
+          "steps": [
+            "The image is `200px` wide on the screen.",
+            "`@media print` holds the rules for paper.",
+            "`nav, img` is a group, so one rule hides both.",
+            "`h1` gets its own size for paper."
+          ]
+        },
+        {
+          "skill": "A form in a table",
+          "task": "Write a form that sends its data to `review.php`, using `post`. Inside it is a table with three rows and two columns. The first cell of each row is `Title`, `Review`, and then an empty cell. The second cells hold a text input with the name `title`, a `textarea` with the name `review`, and a submit button that says `Post it`.",
+          "any": ["rows", "cols"],
+          "solution": [
+            "<form action=\"review.php\" method=\"post\">",
+            "  <table>",
+            "    <tr>",
+            "      <td>Title</td>",
+            "      <td><input type=\"text\" name=\"title\"></td>",
+            "    </tr>",
+            "    <tr>",
+            "      <td>Review</td>",
+            "      <td><textarea name=\"review\"></textarea></td>",
+            "    </tr>",
+            "    <tr>",
+            "      <td></td>",
+            "      <td><input type=\"submit\" value=\"Post it\"></td>",
+            "    </tr>",
+            "  </table>",
+            "</form>"
+          ],
+          "hints": ["The `form` goes round the `table`. Write the table with its six cells first, then put the parts of the form in the second cell of each row.", "Each row is `<tr><td>Text</td><td>part of the form</td></tr>`. The `textarea` needs a closing tag, even though it is empty."],
+          "steps": [
+            "The form has `action=\"review.php\"` and `method=\"post\"`.",
+            "The table has three `tr`, each with two `td`.",
+            "The second cells hold the `input`, the `textarea` and the submit button.",
+            "The first cell of the last row is empty: `<td></td>`"
+          ]
+        }
+      ]
+    }
+  ]
+}

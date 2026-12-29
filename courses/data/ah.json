@@ -244,6 +244,11 @@
               "type": "slides",
               "title": "AH Web Development - HTML",
               "slides": "1CQuCN1hfPF3QvvT2dXJetquLW2blThN4ZByP1dTkp48"
+            },
+            {
+              "type": "practice",
+              "title": "HTML and CSS practice",
+              "url": "htmlcss/?level=ah"
             }
           ]
         },

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" class="has-sidebar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../assets/js/gate.js"></script>
+<title>HTML and CSS Practice</title>
+<link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="../php/php.css">
+<link rel="stylesheet" href="../p2pc/p2pc.css">
+<link rel="stylesheet" href="htmlcss.css">
+<link rel="stylesheet" href="../courses/sidebar.css">
+<link rel="stylesheet" href="../assets/css/a11y.css">
+<script src="../assets/js/a11y.js"></script>
+</head>
+<body data-page="practice">
+
+<div class="bg"></div>
+
+<div class="wrap" id="page">
+  <nav class="nav">
+    <a class="back-link" href="../">← Back to menu</a>
+    <span class="nav-title">Computing Science</span>
+  </nav>
+
+  <h1>HTML and CSS</h1>
+  <p class="subtitle">Build web pages with HTML, and style them with CSS.</p>
+
+  <div class="levels" id="levels" role="group" aria-label="Level"></div>
+  <div class="stages" id="stages" role="group" aria-label="Stages"></div>
+
+  <div class="work" id="work" hidden>
+    <main>
+      <div class="score-bar">
+        <div>
+          <div class="score-label">Right first time</div>
+          <div class="score-value" id="scoreDisplay">0</div>
+        </div>
+        <div class="q-counter">
+          Question
+          <span id="qCounter">– / –</span>
+        </div>
+      </div>
+
+      <div class="card" id="questionCard">
+        <h2 class="skill" id="skill" tabindex="-1"></h2>
+        <p class="task" id="task"></p>
+        <p class="given" id="given" hidden></p>
+        <div id="answerArea"></div>
+        <div class="feedback-msg" id="feedbackMsg" role="status"></div>
+        <div class="help-box" id="helpBox" role="note" hidden></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnCheck">Check answer</button>
+          <button class="btn btn-secondary" id="btnRun">▶ Show my page</button>
+          <button class="btn btn-success" id="btnNext">Next question →</button>
+          <button class="btn btn-secondary" id="btnSteps" aria-expanded="false" aria-controls="stepper">Look at each part</button>
+        </div>
+      </div>
+
+      <section class="card" id="stepper" aria-label="Look at each part of the code" hidden>
+        <div class="stepper-bar">
+          <button class="btn btn-secondary" id="btnBack">← Back</button>
+          <span id="stepCount" role="status"></span>
+          <button class="btn btn-primary" id="btnStep">Next part →</button>
+        </div>
+        <div class="listing" id="stepCode" tabindex="0" role="region" aria-label="Code, with the current part marked"></div>
+        <h3 class="panel-title" id="varsTitle">This part</h3>
+        <dl class="vars" id="stepVars"></dl>
+      </section>
+
+      <div class="final" id="finalScreen" tabindex="-1">
+        <div class="final-score" id="finalScore"></div>
+        <div class="final-label" id="finalLabel"></div>
+        <div class="final-congrats" id="finalCongrats"></div>
+        <button class="btn btn-primary" id="btnNextStage"></button>
+        <button class="btn btn-secondary" id="btnRestart">Do this stage again</button>
+      </div>
+    </main>
+
+    <aside>
+      <section class="card panel" id="givenPanel" hidden>
+        <h2 class="panel-title"><code id="givenName"></code></h2>
+        <div class="listing given-code" id="givenCode" tabindex="0" role="region" aria-labelledby="givenName"></div>
+        <p class="panel-note" id="givenNote"></p>
+      </section>
+      <div class="views" id="views" role="group" aria-label="How to show the page" hidden></div>
+      <section class="card panel" id="pagePanel" hidden>
+        <h2 class="panel-title" id="pageTitle">Your page</h2>
+        <div class="browser" id="myPage"></div>
+        <p class="php-error" id="codeError" hidden></p>
+      </section>
+      <section class="card panel" id="goalPanel" hidden>
+        <h2 class="panel-title" id="goalTitle">What it should look like</h2>
+        <div class="browser" id="goalPage"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="../courses/courses.js"></script>
+<script src="../courses/sidebar.js"></script>
+<script src="engine.js"></script>
+<script src="../assets/js/code-practice.js"></script>
+<script src="htmlcss.js"></script>
+</body>
+</html>

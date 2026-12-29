@@ -19,6 +19,12 @@
       "levels": ["n5", "higher", "ah"]
     },
     {
+      "title": "HTML and CSS",
+      "emoji": "🌐",
+      "url": "htmlcss/",
+      "levels": ["n5", "higher", "ah"]
+    },
+    {
       "title": "Two's Complement",
       "emoji": "🔢",
       "url": "twos/",
