@@ -1,281 +1,151 @@
-// Pseudocode to Python Converter. Problems come from questions.json.
-// Progress (level, score, attempts, skipped) is kept in the browser's
-// localStorage so it survives a page refresh, like the old server session.
+// Pseudocode to Python practice. Questions come from questions.json, and engine.js runs the code.
+// The levels, stages, hints and worked solutions are in ../assets/js/code-practice.js.
 
 (async function () {
-  const DATA_PATH = 'questions.json';
-  const STORAGE_KEY = 'csteach-p2pc-state';
-  const MISSING_HINT = 'This line is missing from your solution';
+  const byId = id => document.getElementById(id);
+  const { run, fillBlanks, markCode, joined, alignLines } = window.pythonEngine;
 
-  const $ = id => document.getElementById(id);
+  let data;
+  try { data = await loadJSON('questions.json'); } catch (err) { showLoadError(byId('page'), 'p2pc/questions.json', err); return; }
 
-  let levels = [];
-  let problems = [];
+  let q = null;    // the question on the page
+  let last = null; // the last run
 
-  try {
-    const data = await loadJSON(DATA_PATH);
-    levels = data.levels;
-    problems = data.problems.map(p => ({
-      ...p,
-      pseudocode: Array.isArray(p.pseudocode) ? p.pseudocode.join('\n') : String(p.pseudocode),
-      solution: Array.isArray(p.solution) ? p.solution : String(p.solution).split('\n'),
-      hints: p.hints || [],
-    }));
-  } catch (err) {
-    showLoadError($('page'), `p2pc/${DATA_PATH}`, err);
-    return;
-  }
+  /* ── The pseudocode ── */
+  const KEYWORDS = /^(?:[A-Z]{2,})$/;
+  const TOKENS = /#.*|f?"(?:[^"\\]|\\.)*"|f?'(?:[^'\\]|\\.)*'|____|\w+|\s+|./g;
+  const kindWith = words => piece => (piece[0] === '#' ? 'comment' : /^f?["']/.test(piece) ? 'string' : words.test(piece) ? 'word' : '');
 
-  const levelById = Object.fromEntries(levels.map(l => [l.id, l]));
-
-  // ── State ──────────────────────────────────────────────
-  const defaultState = () => ({
-    level: levels[0].id,
-    score: 0,
-    attempts: 0,
-    skipped: 0,
-    current: null,   // index into problems
-    solved: false,   // points already awarded for the current problem
-  });
-
-  let state;
-  try {
-    state = { ...defaultState(), ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
-  } catch {
-    state = defaultState();
-  }
-  if (!levelById[state.level]) state.level = levels[0].id;
-
-  function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* private mode */ }
-  }
-
-  /** Pick a random problem for the current level, avoiding the one just shown. */
-  function pickProblem() {
-    const pool = problems
-      .map((p, i) => i)
-      .filter(i => problems[i].level === state.level);
-    const choices = pool.length > 1 ? pool.filter(i => i !== state.current) : pool;
-    state.current = choices[Math.floor(Math.random() * choices.length)];
-    state.solved = false;
-    save();
-  }
-
-  function currentProblem() {
-    const p = problems[state.current];
-    if (!p || p.level !== state.level) {
-      pickProblem();
-      return problems[state.current];
-    }
-    return p;
-  }
-
-  // ── Rendering ──────────────────────────────────────────
-  function renderLevels() {
-    $('pointsInfo').textContent = 'Points per difficulty: ' +
-      levels.map(l => `${l.label} = ${l.points} points`).join(' | ');
-
-    const selector = $('difficultySelector');
-    selector.innerHTML = '';
-    levels.forEach(level => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'difficulty-button' + (level.id === state.level ? ' active' : '');
-      btn.textContent = level.label;
-      btn.addEventListener('click', () => {
-        state.level = level.id;
-        pickProblem();
-        $('userCode').value = '';
-        render();
-      });
-      selector.appendChild(btn);
+  /** Marks one line of the pseudocode, or none for -1. */
+  function markPseudocode(at) {
+    const box = byId('pseudocode');
+    Array.from(box.children).forEach((line, i) => {
+      line.classList.toggle('now', i === at);
+      if (i === at) line.setAttribute('aria-current', 'true'); else line.removeAttribute('aria-current');
     });
+    // Keep it in view in a long listing, without moving the page.
+    const line = box.children[at];
+    const aside = box.closest('aside');
+    if (line && aside.scrollHeight > aside.clientHeight) {
+      const [a, b] = [line.getBoundingClientRect(), aside.getBoundingClientRect()];
+      if (a.top < b.top || a.bottom > b.bottom) aside.scrollTop += a.top - b.top - b.height / 2;
+    }
   }
 
-  function render() {
-    renderLevels();
-    $('scoreDisplay').textContent =
-      `Score: ${state.score} | Attempts: ${state.attempts} | Skipped: ${state.skipped}`;
-
-    const p = currentProblem();
-    const level = levelById[p.level];
-    $('topicText').textContent = `Topic: ${p.topic}`;
-    const tag = $('difficultyTag');
-    tag.className = `difficulty-tag ${level.tagClass || ''}`;
-    tag.textContent = `${level.label} (${level.points} points)`;
-    $('pseudocode').textContent = p.pseudocode;
+  /** The pseudocode line for the nth ____ in this question's code, or -1. */
+  function lineOfBlank(n) {
+    const code = joined(q.code);
+    const map = alignLines(q.pseudocode, code);
+    let at = -1;
+    for (let i = 0; i <= n; i++) at = code.indexOf('____', at + 1);
+    return map ? map[code.slice(0, at).split('\n').length - 1] : -1;
   }
 
-  // ── Checking ───────────────────────────────────────────
-  const meaningful = lines => lines.map(l => l.trim()).filter(l => l !== '');
+  /* ── Screens ── */
+  /** Shows what a program displayed, with what the user typed in another colour. */
+  function showScreen(box, pieces) {
+    box.textContent = '';
+    pieces.forEach(piece => box.append(piece.kind === 'typed' ? make('span', 'typed', piece.text) : piece.text));
+    if (!box.textContent.trim()) { box.textContent = ''; box.append(make('span', 'nothing', '(nothing is displayed)')); }
+  }
 
-  function check(userCode, problem) {
-    const user = meaningful(userCode.split('\n'));
-    const expected = meaningful(problem.solution);
-    const feedback = [];
-    const userClasses = [];
-    let allCorrect = user.length === expected.length;
+  const page = {
+    resource: 'p2pc',
+    inline: /`([^`]+)`/,
+    tokens: TOKENS,
+    kindOf: kindWith(/^(and|as|break|class|continue|def|elif|else|except|for|from|global|if|import|in|is|lambda|not|or|pass|raise|return|try|while|True|False|None)$/),
+    wording: {
+      label: 'Your Python code',
+      tip: 'You can use your own variable names, and messages in input( ).',
+      gap: 'What goes in the gap?',
+      right: 'What it displays',
+      wrong: 'The screen with that choice',
+      yours: 'Your screen',
+      ran: 'Your code ran. Look at your screen, then check your answer when you are ready.'
+    },
+    fillBlanks, joined,
+    wholeCode: (question, answer) => answer,
+    run: (code, question, test) => run(code, test || (question.tests || [{}])[0]),
+    mark: markCode,
+    markChoice(question, code, model) {
+      const marked = markCode(Object.assign({}, question, { solution: model }), code);
+      if (!marked.result.error) marked.reason = 'The program runs, but it doesn\'t do what the pseudocode says.';
+      return marked;
+    },
+    given(question) {
+      const { inputs = [] } = (question.tests || [{}])[0];
+      return inputs.length ? `When the program runs here, the user types ${inputs.join(', then ')}.` : '';
+    },
 
-    const total = Math.max(user.length, expected.length);
-    for (let i = 0; i < total; i++) {
-      const hint = problem.hints[i] || MISSING_HINT;
-      if (i >= expected.length) {
-        feedback.push({ ok: false, text: `Line ${i + 1}: Extra line not needed` });
-        userClasses.push('extra');
-        allCorrect = false;
-      } else if (i >= user.length) {
-        feedback.push({ ok: false, text: `Line ${i + 1}: Missing. Hint: ${hint}` });
-        allCorrect = false;
-      } else if (user[i] === expected[i]) {
-        feedback.push({ ok: true, text: `Line ${i + 1}: Correct!` });
-        userClasses.push('correct');
-      } else {
-        feedback.push({ ok: false, text: `Line ${i + 1}: Incorrect. Hint: ${hint}` });
-        userClasses.push('incorrect');
-        allCorrect = false;
+    showQuestion(question) {
+      q = question;
+      last = null;
+      fillListing(byId('pseudocode'), joined(q.pseudocode), { tokens: TOKENS, kindOf: kindWith(KEYWORDS) });
+      byId('pseudoPanel').hidden = false;
+      byId('pseudocode').closest('aside').scrollTop = 0;
+      byId('pseudoNote').textContent = q.options ? 'The marked line is the one to turn into Python.'
+        : q.blanks ? 'When you click in a blank, its line is marked here.'
+          : 'When you step through your code, the matching line is marked here if your program follows the pseudocode line by line.';
+      if (q.options) markPseudocode(lineOfBlank(0));
+      const editor = document.querySelector('.editor');
+      if (editor) editor.classList.toggle('short', q.solution.length < 11);
+    },
+    onBlank(n) { if (byId('stepper').hidden) markPseudocode(lineOfBlank(n)); },
+
+    showResult(result, title) {
+      last = result;
+      byId('pagePanel').hidden = false;
+      byId('screenTitle').textContent = title;
+      showScreen(byId('screen'), result.screen);
+      byId('codeError').hidden = !result.error;
+      if (result.error) byId('codeError').textContent = `${result.error.line ? `Line ${result.error.line}: ` : ''}${result.error.message}`;
+    },
+    testGoal: true, // the screen to compare with is the one for the inputs that went wrong
+    showGoal(result, question, test) {
+      byId('goalPanel').hidden = !result;
+      if (!result) return;
+      byId('goalTitle').textContent = `What it should show${test && test.when ? ` when ${test.when}` : ''}`;
+      showScreen(byId('goalScreen'), result.screen);
+    },
+    finish() { byId('pseudoPanel').hidden = true; },
+
+    stepsIn: result => result.trace.length,
+    drawStep(result, n, ran) {
+      const now = result.trace[n];
+      if (byId('stepCode').dataset.code !== ran) {
+        fillListing(byId('stepCode'), ran, page);
+        byId('stepCode').dataset.code = ran;
       }
+      Array.from(byId('stepCode').children).forEach((line, i) => line.classList.toggle('now', i === now.line - 1));
+      const lines = alignLines(q.pseudocode, ran);
+      markPseudocode(lines ? lines[now.line - 1] : -1);
+      byId('varsTitle').textContent = now.where ? `Variables in ${now.where}( )` : 'Variables';
+      const box = byId('stepVars');
+      box.textContent = '';
+      now.vars.forEach(v => box.append(make('dt', '', v.name), make('dd', '', v.value)));
+      if (!now.vars.length) box.append(make('dd', '', 'None yet'));
+      showScreen(byId('screen'), result.screen.slice(0, now.screen));
+      return `after line ${now.line}${result.cut && n === result.trace.length - 1 ? ' (the program goes on, but the steps stop here)' : ''}`;
+    },
+    hideSteps() {
+      if (!last) return;
+      markPseudocode(q.options ? lineOfBlank(0) : -1);
+      showScreen(byId('screen'), last.screen);
+    },
+
+    indent: '    ',
+    /** The indentation for a new line that follows `line`. */
+    nextIndent(line) {
+      const indent = line.match(/^\s*/)[0];
+      // Blank out strings and drop comments, so a ':' or '#' inside them doesn't count.
+      const code = line.replace(/"[^"]*"|'[^']*'/g, '""').replace(/#.*/, '').trim();
+      if (code.endsWith(':')) return indent + page.indent;
+      const bracketsClosed = code.split(/[([{]/).length <= code.split(/[)\]}]/).length;
+      // Nothing can follow these in the same block, so step back out of it.
+      if (bracketsClosed && /^(return|break|continue|pass)\b/.test(code)) return indent.slice(0, -page.indent.length);
+      return indent;
     }
-    return { user, userClasses, feedback, correct: allCorrect && user.length > 0 };
-  }
+  };
 
-  function codeLine(text, cls) {
-    const div = document.createElement('div');
-    div.className = 'code-line' + (cls ? ` ${cls}` : '');
-    div.textContent = text;
-    return div;
-  }
-
-  function showFeedback(result, problem) {
-    $('modalTitle').textContent = result.correct
-      ? 'Congratulations! Your solution is correct!'
-      : 'Let\'s review your solution';
-
-    const userView = $('userCodeView');
-    userView.querySelectorAll('.code-line').forEach(el => el.remove());
-    result.user.forEach((line, i) => userView.appendChild(codeLine(line, result.userClasses[i])));
-
-    const correctView = $('correctCodeView');
-    correctView.querySelectorAll('.code-line').forEach(el => el.remove());
-    problem.solution.forEach(line => correctView.appendChild(codeLine(line)));
-
-    const list = $('feedbackList');
-    list.querySelectorAll('.feedback-item').forEach(el => el.remove());
-    result.feedback.forEach(item => {
-      const div = document.createElement('div');
-      div.className = `feedback-item ${item.ok ? 'correct' : 'incorrect'}`;
-      div.textContent = item.text;
-      list.appendChild(div);
-    });
-
-    $('nextBtn').style.display = result.correct ? 'inline-block' : 'none';
-    $('tryAgainBtn').style.display = result.correct ? 'none' : 'inline-block';
-    $('feedbackModal').classList.add('show');
-  }
-
-  function hideModal() {
-    $('feedbackModal').classList.remove('show');
-  }
-
-  // ── Events ─────────────────────────────────────────────
-  $('answerForm').addEventListener('submit', e => {
-    e.preventDefault();
-    const problem = currentProblem();
-    const result = check($('userCode').value, problem);
-
-    state.attempts++;
-    if (result.correct && !state.solved) {
-      state.score += levelById[problem.level].points;
-      state.solved = true;
-    }
-    save();
-    render();
-    showFeedback(result, problem);
-
-    // Each check is one attempt: score is the lines right out of the lines in the solution.
-    const level = levelById[problem.level];
-    reportScore({
-      resource: 'p2pc',
-      score: result.feedback.filter(item => item.ok).length,
-      max: meaningful(problem.solution).length,
-      detail: `${level.label} · ${problem.topic} · ${result.correct ? 'correct' : 'not yet correct'}`
-    });
-  });
-
-  $('btnSkip').addEventListener('click', () => {
-    state.skipped++;
-    pickProblem();
-    $('userCode').value = '';
-    render();
-  });
-
-  $('nextBtn').addEventListener('click', () => {
-    hideModal();
-    pickProblem();
-    $('userCode').value = '';
-    render();
-  });
-
-  $('btnReset').addEventListener('click', () => {
-    state = defaultState();
-    pickProblem();
-    $('userCode').value = '';
-    render();
-  });
-
-  $('tryAgainBtn').addEventListener('click', hideModal);
-  $('btnClose').addEventListener('click', hideModal);
-  window.addEventListener('click', e => {
-    if (e.target === $('feedbackModal')) hideModal();
-  });
-
-  // ── Indentation in the code box ────────────────────────
-  // Typing support only: check() ignores indentation, as exam marking does.
-  const INDENT = '    ';
-
-  /** Replace part of the box's text, keeping Ctrl+Z working where the browser allows it. */
-  function replaceText(box, start, end, text) {
-    box.setSelectionRange(start, end);
-    const done = document.execCommand(text ? 'insertText' : 'delete', false, text);
-    if (!done) box.setRangeText(text, start, end, 'end');
-  }
-
-  /** The indentation for a new line that follows `line`. */
-  function nextIndent(line) {
-    const indent = line.match(/^\s*/)[0];
-    // Blank out strings and drop comments, so a ':' or '#' inside them doesn't count.
-    const code = line.replace(/"[^"]*"|'[^']*'/g, '""').replace(/#.*/, '').trim();
-    if (code.endsWith(':')) return indent + INDENT;
-    const bracketsClosed = code.split(/[([{]/).length <= code.split(/[)\]}]/).length;
-    // Nothing can follow these in the same block, so step back out of it.
-    if (bracketsClosed && /^(return|break|continue|pass)\b/.test(code)) {
-      return indent.slice(0, -INDENT.length);
-    }
-    return indent;
-  }
-
-  $('userCode').addEventListener('keydown', e => {
-    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-    const box = e.target;
-    const { selectionStart: start, selectionEnd: end, value } = box;
-    const before = value.slice(value.lastIndexOf('\n', start - 1) + 1, start);
-
-    if (e.key === 'Tab' && !e.shiftKey) {
-      // Indent instead of leaving the box. Shift+Tab still leaves it, for keyboard users.
-      e.preventDefault();
-      replaceText(box, start, end, INDENT);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      // Splitting a line: its spaces at the split would add to the new indentation.
-      const spaces = before.trim() ? value.slice(end).match(/^ */)[0].length : 0;
-      replaceText(box, start, end + spaces, '\n' + nextIndent(before));
-      // Browsers only scroll to the cursor for their own Enter key.
-      if (!value.slice(end).trim()) box.scrollTop = box.scrollHeight;
-    } else if (e.key === 'Backspace' && start === end && /^ +$/.test(before)) {
-      // In the indentation, remove a whole level at a time.
-      e.preventDefault();
-      replaceText(box, start - ((before.length - 1) % INDENT.length + 1), start, '');
-    }
-  });
-
-  render();
+  codePractice(data, page);
 })();

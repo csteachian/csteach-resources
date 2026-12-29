@@ -650,8 +650,9 @@ Pseudocode → Python, SQL and databases or PHP and databases), each attempt is 
 | --- | --- | --- |
 | `twos` | A full round of questions, when the final score shows | Rows right first time / rows asked (3 per question) |
 | `floatingpoint` | A full round of questions, when the final score shows | Sections right first time / sections asked (3 per question) |
-| `p2pc` | Each press of *Check Solution* | Lines right / lines in the model solution; `detail` gives the level, topic and whether it was correct |
-| `sql`, `php` | A finished stage | Questions right first time / questions in the stage; `detail` says which stage |
+| `p2pc`, `sql`, `php` | A finished stage | Questions right first time / questions in the stage; `detail` says which stage, and the level for `p2pc` |
+
+Before the new version, `p2pc` saved a row for each press of *Check Solution*, scored by lines right. Those rows are kept.
 
 `item`, `unit` and `step` say which lesson item the page was opened from, so the same practice page
 in two units is kept apart. Every attempt gets its own row, so you can see improvement over time;

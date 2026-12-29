@@ -58,7 +58,7 @@ n5,sdd,7,Design,slides,Lesson 307 - Program Wireframes,https://docs.google.com/p
 n5,sdd,8,Standard algorithms,slides,Lesson 308a - Input Validation,https://docs.google.com/presentation/d/1MHZ5H5C8YAVe5FGuJ6gt96lK9yBaigTB2lP4bhsf4AE/present,,,Input validation
 n5,sdd,9,Standard algorithms,slides,Lesson 308b - Running Total,https://docs.google.com/presentation/d/1FdQrCxZAkWm5j6IBoA0QpWkLoKtLifUBxUaP5pO10ys/present,,,Running total
 n5,sdd,10,Standard algorithms,slides,Lesson 308c - Traversing a 1D Array,https://docs.google.com/presentation/d/1okO_96g55GLBCCSEyvrkDcOltU479a8UZFq1Qqnt7p0/present,,,Traversing a 1D array
-n5,sdd,10,Standard algorithms,practice,Pseudocode to Python practice,https://csteachian.github.io/csteach-resources/p2pc/,,,
+n5,sdd,10,Standard algorithms,practice,Pseudocode to Python practice,https://csteachian.github.io/csteach-resources/p2pc/?level=n5,,,
 n5,sdd,11,Testing and evaluation,slides,Lesson 309 - Testing,https://docs.google.com/presentation/d/1WR5x_ZO-iaZIa229crmSkI6aTJi7gbZ5dBBNK_X-FU4/present,,,Software testing
 n5,sdd,12,Testing and evaluation,slides,Lesson 310 - Evaluation,https://docs.google.com/presentation/d/18Xn49o-nxpLy0HgY-YiyM3AQGBeQQ0K32iLODojhBrI/present,,,Software evaluation
 n5,sdd,13,Python,slides,Lesson 311a - Python: Variables + Operations,https://docs.google.com/presentation/d/1npqs2zAS2-7QSUxDcKJ_daFsQRjvHaqkN_8Hz3xUrbA/present,,,Python: variables and operations
@@ -120,7 +120,7 @@ n5,assignment,3,2020-21 practice assignment,video,Task 3f,https://www.youtube.co
 n5,revision,1,Past papers and practice,link,Video playlist for this course,https://www.youtube.com/playlist?list=PLDiDmxRlRCdE04Jy6_es44rvIay3MaO2n,,,
 n5,revision,1,Past papers and practice,sheet,Past papers aligned to course specification,https://docs.google.com/spreadsheets/d/1Jsj9YSlRvhQf_CQSh2TcViksFyQ4q2fdMij84G3yRtg/view,,,
 n5,revision,1,Past papers and practice,link,SQA past papers,https://www.sqa.org.uk/pastpapers/findpastpaper.htm,,,
-n5,revision,1,Past papers and practice,practice,Pseudocode to Python converter,https://csteachian.github.io/csteach-resources/p2pc/,,,
+n5,revision,1,Past papers and practice,practice,Pseudocode to Python converter,https://csteachian.github.io/csteach-resources/p2pc/?level=n5,,,
 n5,revision,2,Useful revision websites,link,Course files on GitHub,https://github.com/csteachian/SQA_N5_ComputingScience,,,
 n5,revision,2,Useful revision websites,link,GitHub files (all N5 projects),https://github.com/stars/csteachian/lists/5-n5-computing-science,,,
 n5,revision,2,Useful revision websites,link,Achieve (Hashtag Learning),https://achieve.hashtag-learning.co.uk/,,,

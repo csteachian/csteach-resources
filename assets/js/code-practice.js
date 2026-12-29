@@ -1,9 +1,10 @@
-// The parts shared by the practice pages where students write code: php/ and sql/.
+// The parts shared by the practice pages where students write code: php/, sql/ and p2pc/.
 //
 // There are three stages: choose the code, fill in the blanks, then write it. Finishing a stage
 // opens the next one. Each question must be right before the next. The first and second wrong
 // answers give a hint and the third gives a worked solution, which the student then enters.
 // The score for a stage is the number of questions right first time.
+// If questions.json has levels, each has its own questions and its own progress through the stages.
 //
 // A page calls codePractice(data, page). data is its questions.json, and page has what is different:
 //   resource            the name scores are saved under, and progress in this browser
@@ -19,6 +20,11 @@
 //   stepsIn(result)     how many steps "step through" has
 //   drawStep(result, n, ran, given)   draws step n and gives its label
 //   hideSteps()         optional: when the steps are closed
+//   markChoice(q, value, model)   optional: marks a choice as mark does, for its result, reason and test
+//   testGoal            optional: true to call showGoal again with the test that was marked
+//   onBlank(n)          optional: when the student goes to blank n
+//   finish()            optional: when the final screen shows
+//   indent, nextIndent(line)      optional: one level of indentation, and the indentation after a line
 
 /** Makes an element, with a class and text if given. */
 function make(tag, className, text) {
@@ -57,24 +63,38 @@ function codePractice(data, page) {
   const WORKED_AFTER = 3; // as in assets/js/bit-practice.js
   const byId = id => document.getElementById(id);
   const { fillBlanks, wholeCode, joined } = page;
-  const { stages } = data;
+  const { stages, levels } = data;
 
   /* ── Progress, kept in this browser for each student ── */
   const user = signedInUser();
   const STORAGE_KEY = `csteach-${page.resource}:${user ? user.email : ''}`;
   const isTeacher = Boolean(user) && user.email === (localStorage.getItem('csteach-admin') || '').toLowerCase();
   const fresh = () => ({ at: 0, score: 0, misses: 0, draft: '' });
-  let progress = { stage: 0, done: [], places: {} };
-  try { progress = Object.assign(progress, JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')); } catch (err) { /* start again */ }
-  const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (err) { /* private mode */ } };
+  const start = () => ({ stage: 0, done: [], places: {} });
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch (err) { /* start again */ }
+  const store = Object.assign(levels ? { level: levels[0].id, levels: {} } : start(), saved);
+  const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (err) { /* private mode */ } };
+
+  let level = null;     // the level the student is on, if there are levels
+  let progress = store; // { stage, done, places }, for this level
+  function setLevel(id) {
+    level = levels.find(l => l.id === id) || levels[0];
+    store.level = level.id;
+    progress = store.levels[level.id] = Object.assign(start(), store.levels[level.id]);
+  }
+  // A link can open the page at a level: ?level=higher
+  const asked = new URLSearchParams(location.search).get('level');
+  if (levels) setLevel(levels.some(l => l.id === asked) ? asked : store.level);
 
   if (!stages[progress.stage]) progress.stage = 0;
   const stage = () => stages[progress.stage];
+  const questions = () => (level ? level[stage().id] : stage().questions);
   const isOpen = i => isTeacher || i === 0 || progress.done.includes(stages[i - 1].id);
   function place() {
     const id = stage().id;
-    const saved = progress.places[id];
-    if (!saved || !(saved.at < stage().questions.length)) progress.places[id] = fresh();
+    const old = progress.places[id];
+    if (!old || !(old.at < questions().length)) progress.places[id] = fresh();
     return progress.places[id];
   }
 
@@ -203,6 +223,11 @@ function codePractice(data, page) {
         // For "what will it display?", running the code would give the answer away.
         if (q.predict && !ok) return { right: false, reason: page.wording.notThat };
         this.ran = q.predict ? code : fillBlanks(code, [value]);
+        if (page.markChoice) {
+          const marked = page.markChoice(q, this.ran, this.model);
+          const when = marked.test && marked.test.when;
+          return Object.assign(marked, { right: ok, title: `${ok ? page.wording.right : page.wording.wrong}${when ? `, when ${when}` : ''}` });
+        }
         const result = page.run(this.ran, q);
         return { right: ok, result, title: ok ? page.wording.right : page.wording.wrong, reason: result.error ? `${result.error.message.replace(/\.$/, '')}.` : 'That doesn\'t do the job.' };
       },
@@ -218,12 +243,14 @@ function codePractice(data, page) {
     const inputs = [];
     const fit = input => { input.style.width = `${Math.max(9, input.value.length + 2)}ch`; };
     area.append(listing(code, () => {
+      const n = inputs.length;
       const input = make('input', 'blank');
       input.type = 'text';
       input.autocomplete = 'off';
       input.spellcheck = false;
       input.setAttribute('autocapitalize', 'off');
       input.setAttribute('aria-label', `Blank ${inputs.length + 1} of ${q.blanks.length}`);
+      if (page.onBlank) input.addEventListener('focus', () => page.onBlank(n));
       input.addEventListener('input', () => { fit(input); input.className = 'blank'; input.removeAttribute('aria-invalid'); });
       input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.repeat && !e.isComposing) { e.preventDefault(); check(); } });
       fit(input);
@@ -282,7 +309,7 @@ function codePractice(data, page) {
     editor.append(numbers, box);
     const [above, below] = (page.wording.around || []).map(tag => make('div', 'php-tag', tag));
     area.append(...[above, editor, below].filter(Boolean),
-      make('p', 'editor-tip', 'Tab indents, and Shift+Tab leaves the box. Running the code doesn\'t use up a try.'));
+      make('p', 'editor-tip', `${page.wording.tip || ''} Tab indents, and Shift+Tab leaves the box. Running the code doesn't use up a try.`.trim()));
     return {
       model: joined(q.solution),
       yourTurn: 'now write the code in the box yourself to finish this question.',
@@ -297,31 +324,60 @@ function codePractice(data, page) {
     };
   }
 
-  /** Tab, Enter and } in the code box, keeping Ctrl+Z working. */
+  /** Tab, Enter, Backspace and } in the code box, keeping Ctrl+Z working. */
   function codeKeys(e) {
     if (e.isComposing || e.altKey) return;
     const box = e.target;
     const { selectionStart: start, selectionEnd: end, value } = box;
     if (box.readOnly) return;
     const before = value.slice(value.lastIndexOf('\n', start - 1) + 1, start);
-    const type = (from, text) => {
+    const indent = page.indent || '  ';
+    const type = (from, text, to = end) => {
       e.preventDefault();
-      box.setSelectionRange(from, end);
-      if (!document.execCommand('insertText', false, text)) {
-        box.setRangeText(text, from, end, 'end');
+      box.setSelectionRange(from, to);
+      if (!document.execCommand(text ? 'insertText' : 'delete', false, text)) {
+        box.setRangeText(text, from, to, 'end');
         box.dispatchEvent(new Event('input'));
       }
     };
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runOnly(); return; }
     if (e.ctrlKey || e.metaKey) return;
-    if (e.key === 'Tab' && !e.shiftKey) type(start, '  ');
-    else if (e.key === 'Enter') type(start, `\n${before.match(/^\s*/)[0]}${page.indentAfter.test(before) ? '  ' : ''}`);
-    else if (e.key === '}' && /^ {2,}$/.test(before)) type(start - 2, '}');
+    if (e.key === 'Tab' && !e.shiftKey) type(start, indent);
+    else if (e.key === 'Enter' && page.nextIndent) {
+      // Splitting a line: its spaces at the split would add to the new indentation.
+      const spaces = before.trim() ? value.slice(end).match(/^ */)[0].length : 0;
+      type(start, `\n${page.nextIndent(before)}`, end + spaces);
+      // Browsers only scroll to the cursor for their own Enter key.
+      if (!value.slice(end).trim()) box.scrollTop = box.scrollHeight;
+    } else if (e.key === 'Enter') type(start, `\n${before.match(/^\s*/)[0]}${page.indentAfter.test(before) ? indent : ''}`);
+    else if (e.key === 'Backspace' && page.indent && start === end && /^ +$/.test(before)) {
+      // In the indentation, remove a whole level at a time.
+      type(start - ((before.length - 1) % indent.length + 1), '');
+    } else if (e.key === '}' && /^ {2,}$/.test(before)) type(start - 2, '}');
   }
 
   /* ── Moving through the questions ── */
 
+  function drawLevels() {
+    const box = byId('levels');
+    box.textContent = '';
+    levels.forEach(l => {
+      const { done = [] } = store.levels[l.id] || {};
+      const button = make('button', 'level', `${l.label}${done.length === stages.length ? ' ✓' : ''}`);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(l === level));
+      button.addEventListener('click', () => {
+        if (l === level) return;
+        setLevel(l.id);
+        openStage(isOpen(progress.stage) ? progress.stage : 0, false);
+        byId('levels').querySelector('[aria-pressed="true"]').focus();
+      });
+      box.append(button);
+    });
+  }
+
   function drawStages() {
+    if (levels) drawLevels();
     const box = byId('stages');
     box.textContent = '';
     stages.forEach((s, i) => {
@@ -338,6 +394,7 @@ function codePractice(data, page) {
   }
 
   function openStage(i, focus = true) {
+    finished = null;
     progress.stage = i;
     save();
     drawStages();
@@ -346,7 +403,7 @@ function codePractice(data, page) {
 
   function showQuestion(focus) {
     const { at, score, misses } = place();
-    q = stage().questions[at];
+    q = questions()[at];
     solved = false;
     lastWrong = '';
     shown = null;
@@ -354,7 +411,7 @@ function codePractice(data, page) {
     byId('questionCard').hidden = false;
     byId('finalScreen').className = 'final';
     byId('scoreDisplay').textContent = score;
-    byId('qCounter').textContent = `${at + 1} / ${stage().questions.length}`;
+    byId('qCounter').textContent = `${at + 1} / ${questions().length}`;
     byId('skill').textContent = q.skill;
     withCode(byId('task'), q.task);
     const given = page.given ? page.given(q) : '';
@@ -388,6 +445,7 @@ function codePractice(data, page) {
     if (marked.result) {
       const when = marked.test && marked.test.when;
       showResult(marked.result, marked.title || (when ? `${page.wording.yours} when ${when}` : page.wording.yours));
+      if (page.testGoal && answer.goal) page.showGoal(page.run(answer.goal, q, marked.test), q, marked.test);
     }
     const now = place();
     if (marked.right) {
@@ -395,7 +453,7 @@ function codePractice(data, page) {
       if (now.misses === 0) now.score++;
       // Move on now, so closing the page here doesn't lose the question.
       const firstTime = now.misses === 0;
-      const last = now.at === stage().questions.length - 1;
+      const last = now.at === questions().length - 1;
       if (now.misses < WORKED_AFTER) byId('helpBox').hidden = true;
       byId('scoreDisplay').textContent = now.score;
       feedback(firstTime ? '✓ Right first time!' : '✓ That\'s it, it works now!', 'ok');
@@ -425,6 +483,7 @@ function codePractice(data, page) {
     if (!value.trim()) { feedback('Write some code first.', 'bad'); answer.focus(); return; }
     const result = answer.run(value);
     showResult(result, page.wording.yours);
+    if (page.testGoal) page.showGoal(page.run(answer.goal, q), q);
     byId('feedbackMsg').className = 'feedback-msg';
     if (result.error) feedback(`${byId('codeError').textContent.replace(/\.$/, '')}. ${result.error.tip}`.trim(), 'bad');
     else feedback(page.wording.ran, 'ok');
@@ -433,7 +492,7 @@ function codePractice(data, page) {
   let finished = null; // the result of the stage just finished, for the final screen
 
   function finishStage(now) {
-    const max = stage().questions.length;
+    const max = questions().length;
     finished = { score: now.score, max };
     if (!progress.done.includes(stage().id)) progress.done.push(stage().id);
     progress.places[stage().id] = fresh();
@@ -442,7 +501,7 @@ function codePractice(data, page) {
       resource: page.resource,
       score: finished.score,
       max,
-      detail: `Stage ${progress.stage + 1}: ${stage().title} · ${finished.score} of ${max} questions right first time`
+      detail: `${level ? `${level.label} · ` : ''}Stage ${progress.stage + 1}: ${stage().title} · ${finished.score} of ${max} questions right first time`
     });
   }
 
@@ -453,8 +512,9 @@ function codePractice(data, page) {
     byId('questionCard').hidden = true;
     byId('pagePanel').hidden = true;
     page.showGoal(null);
+    if (page.finish) page.finish();
     byId('finalScore').textContent = `${score} / ${max}`;
-    byId('finalLabel').textContent = `Stage ${progress.stage + 1} complete: questions right first time`;
+    byId('finalLabel').textContent = `${level ? `${level.label}, stage` : 'Stage'} ${progress.stage + 1} complete: questions right first time`;
     byId('finalCongrats').textContent = congratsFor(score, max);
     const next = stages[progress.stage + 1];
     byId('btnNextStage').hidden = !next;
