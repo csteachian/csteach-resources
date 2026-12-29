@@ -33,7 +33,7 @@
     rows.forEach((row, i) => {
       const tr = body.insertRow();
       if (kept) { tr.className = kept[i] ? 'kept' : ''; tr.append(make('td', 'verdict', kept[i] ? '✓ Yes' : '✗ No')); }
-      row.forEach(value => tr.append(make('td', value === null ? 'null' : '', engine.show(value))));
+      row.forEach(value => tr.append(make('td', value === null ? 'null' : /^\d{4}-/.test(value) ? 'date' : '', engine.show(value))));
     });
     scroll.append(table);
     return scroll;
