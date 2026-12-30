@@ -593,7 +593,7 @@ Questions come from the **Checks** tab and an optional **Challenges** tab, which
 finished that step. [`challenges-example.csv`](challenges-example.csv) has 25 example Higher questions:
 import it into Challenges. Answers are never sent to the browser.
 
-**My activity**, on *My courses*, beside the streak (under the courses on a phone), is a map of up to 26 weeks with a square for each day, darker
+**My activity**, on *My courses*, beside the streak (above it on a phone), is a map of up to 26 weeks with a square for each day, darker
 or brighter the more steps and practice were finished. Holiday weeks are striped. Only the student sees it.
 
 Try it in the demo: `courses/my.html?demo` has *Pretend I missed a week*, *Pretend I missed two weeks* and
