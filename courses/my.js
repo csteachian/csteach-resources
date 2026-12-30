@@ -142,13 +142,6 @@
   setInterval(checkStillSignedIn, 60000);
 
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
-  document.getElementById('signOut').addEventListener('click', () => {
-    forgetSignIn();
-    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
-    demo = false;
-    closeSheet();
-    showSignIn('You have signed out.');
-  });
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
     Streak.demoReset();
@@ -373,7 +366,13 @@
     reflectBox.hidden = true;
     mineBox.classList.remove('reflecting');
   }
-  window.addEventListener('beforeunload', e => { if ((sheet && sheet.dirty()) || ticking.size) { e.preventDefault(); e.returnValue = ''; } });
+  const unsaved = () => Boolean((sheet && sheet.dirty()) || ticking.size);
+  let signingOut = false; // they have already said yes to leaving
+  window.addEventListener('csteach-sign-out', e => { // from the menu
+    if (unsaved() && !window.confirm('You have changes that are not saved. Sign out anyway?')) e.preventDefault();
+    else signingOut = true;
+  });
+  window.addEventListener('beforeunload', e => { if (!signingOut && unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
   // A study session that ends, or is saved, while this page is open goes on the map.
   window.addEventListener('csteach-study-saved', async e => {
@@ -393,8 +392,6 @@
     if ('streak' in result) showStreak(result.streak);
     if ('recall' in result) showRecall(result.recall);
     if (location.hash === '#activity') setTimeout(() => document.getElementById('activity').scrollIntoView({ block: 'center' }), 0); // from the Study page
-    document.getElementById('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${result.email}`;
-    document.getElementById('resetDemo').hidden = !demo;
     document.getElementById('demoBanner').hidden = !demo;
     document.getElementById('studyLink').href = demo ? 'study.html?demo' : 'study.html';
     list.innerHTML = '';

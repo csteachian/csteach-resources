@@ -65,13 +65,6 @@
   }
 
   $('demoButton').addEventListener('click', () => { demo = true; load(); });
-  $('signOut').addEventListener('click', () => {
-    forgetSignIn();
-    localStorage.removeItem(ADMIN_KEY);
-    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
-    demo = false;
-    showSignIn('You have signed out.');
-  });
 
   /* ── Getting the counts ── */
 
@@ -97,7 +90,6 @@
       if (turn !== asked) return;
       stats = result;
       if (!demo) localStorage.setItem(ADMIN_KEY, result.email);
-      $('who').textContent = demo ? 'Demo teacher' : `Signed in as ${result.email}`;
       $('demoBanner').hidden = !demo;
       $('backToDash').href = './' + (demo ? '?demo' : '');
       show(main);

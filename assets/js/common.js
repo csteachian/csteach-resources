@@ -168,6 +168,7 @@ function signedInUser() {
 function newGoogleSignIn(credential) {
   localStorage.removeItem(SESSION_KEY);
   localStorage.setItem(GOOGLE_TOKEN_KEY, credential);
+  window.dispatchEvent(new Event('csteach-signed-in')); // the menu shows their name
 }
 
 /** Keeps the long session token the course sheet sends back. */

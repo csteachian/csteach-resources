@@ -89,13 +89,6 @@
 
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
   document.getElementById('refresh').addEventListener('click', () => load());
-  document.getElementById('signOut').addEventListener('click', () => {
-    forgetSignIn();
-    localStorage.removeItem(ADMIN_KEY);
-    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
-    demo = false;
-    showSignIn('You have signed out.');
-  });
 
   /* ── Data ── */
 
@@ -128,7 +121,6 @@
       await Promise.all(courses.map(c => courseInfo(c.course)));
       loadingBox.hidden = true;
       dash.hidden = false;
-      document.getElementById('who').textContent = demo ? 'Demo teacher' : `Signed in as ${result.email}`;
       if (!demo) localStorage.setItem(ADMIN_KEY, result.email); // lets the course hub show the dashboard link
       document.getElementById('builderLink').href = 'builder.html' + (demo ? '?demo' : '');
       document.getElementById('marksLink').href = 'marks.html' + (demo ? '?demo' : '');

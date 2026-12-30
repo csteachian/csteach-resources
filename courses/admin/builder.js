@@ -78,14 +78,6 @@
   }
 
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; start(); });
-  document.getElementById('signOut').addEventListener('click', () => {
-    forgetSignIn();
-    localStorage.removeItem(ADMIN_KEY);
-    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
-    demo = false;
-    dirty = false;
-    showSignIn('You have signed out.');
-  });
 
   /* ── Talking to the sheet (or the demo) ── */
 
@@ -262,7 +254,6 @@
     loadingBox.hidden = true;
     signInBox.hidden = true;
     builderBox.hidden = false;
-    document.getElementById('who').textContent = demo ? 'Demo teacher' : `Signed in as ${email}`;
     document.getElementById('demoBanner').hidden = !demo;
     document.getElementById('backToDash').href = './' + (demo ? '?demo' : '');
     if (!demo) localStorage.setItem(ADMIN_KEY, email);
@@ -416,6 +407,10 @@
     saveState.textContent = on ? 'Unsaved changes' : 'No changes';
     saveState.className = on ? 'warn' : '';
   }
+  window.addEventListener('csteach-sign-out', e => { // from the menu
+    if (dirty && !window.confirm('You have unsaved changes. Sign out anyway?')) e.preventDefault();
+    else dirty = false;
+  });
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ── Editor ── */
