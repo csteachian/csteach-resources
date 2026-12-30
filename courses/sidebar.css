@@ -92,6 +92,11 @@ html[data-motion="reduced"] .sb-chev, html[data-motion="reduce"] .sb-chev, html[
 .sb-foot { flex: none; display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.2rem; }
 .sb-me { display: flex; align-items: center; gap: 10px; padding: 0.45rem 0.6rem; border-radius: 12px; text-decoration: none; color: var(--text); }
 .sb-me:hover { background: var(--purple-pale); }
+button.sb-me { width: 100%; border: none; background: none; cursor: pointer; font-family: 'DM Sans', sans-serif; text-align: left; }
+button.sb-me:hover, button.sb-me[aria-expanded="true"] { background: var(--purple-pale); }
+/* The menu opens above the name, so the name stays under the pointer and a double-click can't sign out. */
+.sb-account { display: flex; flex-direction: column-reverse; }
+.sb-account-menu { padding-bottom: 4px; }
 .sb-avatar {
   width: 32px; height: 32px; flex: none; border-radius: 50%;
   display: grid; place-items: center; font: 700 0.9rem 'DM Sans', sans-serif;

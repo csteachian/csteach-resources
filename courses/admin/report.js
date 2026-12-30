@@ -64,14 +64,6 @@
   }
 
   $('demoButton').addEventListener('click', () => { demo = true; start(); });
-  $('signOut').addEventListener('click', () => {
-    forgetSignIn();
-    localStorage.removeItem(ADMIN_KEY);
-    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
-    demo = false;
-    clearReport();
-    showSignIn('You have signed out.');
-  });
 
   /* ── Talking to the sheet (or the demo) ── */
 
@@ -127,7 +119,6 @@
         try { (await loadJSON('../' + entry.data)).units.forEach(u => { unitNames[u.id] = u.title; }); } catch (err) { /* ids instead */ }
       }
       if (!demo) localStorage.setItem(ADMIN_KEY, result.email);
-      $('who').textContent = demo ? 'Demo teacher' : `Signed in as ${result.email}`;
       $('demoBanner').hidden = !demo;
       $('backToDash').href = './' + (demo ? '?demo' : '') + '#' + id;
       const pick = $('student');

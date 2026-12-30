@@ -57,12 +57,6 @@
   }
 
   byId('demoButton').addEventListener('click', () => { demo = true; load(); });
-  byId('signOut').addEventListener('click', () => {
-    forgetSignIn();
-    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
-    demo = false;
-    showSignIn('You have signed out.');
-  });
 
   /* ── The page ── */
 
@@ -91,7 +85,6 @@
         }
       }
       mineBox.hidden = false;
-      byId('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${me}`;
       byId('demoBanner').hidden = !demo;
       draw();
     } catch (err) {

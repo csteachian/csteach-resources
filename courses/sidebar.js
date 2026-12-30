@@ -32,6 +32,7 @@
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
+    signout: '<path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8"/><path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5"/>',
     external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
   };
   function icon(name, cls) {
@@ -49,7 +50,7 @@
   }
 
   /* ── Who is signed in (read from the sign-in token by courses.js; nothing is sent anywhere) ── */
-  const user = typeof signedInUser === 'function' ? signedInUser() : null;
+  let user = typeof signedInUser === 'function' ? signedInUser() : null;
   const admin = (localStorage.getItem('csteach-admin') || '').toLowerCase();
   let isAdmin = Boolean(demo && /^(admin|builder|marks|counts)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
 
@@ -251,25 +252,75 @@
   }
   showTeacherLinks(isAdmin);
 
-  // Who is signed in, like an account row.
+  // Who is signed in, like an account row. Their name opens a menu with Sign out in it; if nobody is
+  // signed in, it is a link to the sign-in instead.
   const foot = make('div', 'sb-foot');
-  const me = make('a', 'sb-me');
-  me.href = at('my.html' + demo);
-  me.title = user ? `Signed in as ${user.email}` : 'Sign in';
-  const avatar = make('span', 'sb-avatar', user ? user.name.charAt(0).toUpperCase() : '?');
-  avatar.setAttribute('aria-hidden', 'true');
-  const who = make('span', 'sb-who');
-  who.append(make('span', 'sb-name', user ? user.name : 'Not signed in'), make('span', 'sb-role', user ? (isAdmin ? 'Teacher' : 'Student') : 'Sign in to save progress'));
+  const account = make('div', 'sb-account');
+  function drawAccount() {
+    const me = make(user ? 'button' : 'a', 'sb-me');
+    const avatar = make('span', 'sb-avatar', user ? user.name.charAt(0).toUpperCase() : '?');
+    avatar.setAttribute('aria-hidden', 'true');
+    const who = make('span', 'sb-who');
+    who.append(make('span', 'sb-name', user ? user.name : 'Not signed in'), make('span', 'sb-role', user ? (isAdmin ? 'Teacher' : 'Student') : 'Sign in to save progress'));
+    me.append(avatar, who, icon('chevron', 'sb-end sb-chev'));
+    account.replaceChildren(me);
+    if (!user) {
+      me.href = at('my.html' + demo);
+      me.title = 'Sign in';
+      return;
+    }
+    me.type = 'button';
+    me.title = user.email;
+    me.setAttribute('aria-label', `${user.name}: account menu`);
+    me.setAttribute('aria-controls', 'sbAccountMenu');
+    const list = make('div', 'sb-account-menu');
+    list.id = 'sbAccountMenu';
+    const out = make('button', 'sb-item');
+    out.type = 'button';
+    out.title = 'Sign out';
+    out.append(icon('signout'), make('span', 'sb-label', 'Sign out'));
+    out.addEventListener('click', signOut);
+    list.appendChild(out);
+    account.appendChild(list);
+    me.addEventListener('click', () => showAccountMenu(list.hidden));
+    showAccountMenu(false);
+  }
+  function showAccountMenu(open) {
+    const list = account.querySelector('.sb-account-menu');
+    if (!list) return;
+    list.hidden = !open;
+    account.querySelector('.sb-me').setAttribute('aria-expanded', String(open));
+  }
+  const accountMenuOpen = () => Boolean(account.querySelector('.sb-account-menu:not([hidden])'));
+  document.addEventListener('click', e => { if (!account.contains(e.target)) showAccountMenu(false); });
+
+  /** Signs out in this browser. A page with unsaved work listens for csteach-sign-out, and can cancel it. */
+  function signOut() {
+    if (!window.dispatchEvent(new Event('csteach-sign-out', { cancelable: true }))) return;
+    localStorage.removeItem('csteach-admin');
+    if (window.google && window.google.accounts) window.google.accounts.id.disableAutoSelect();
+    forgetSignIn(); // goes to the sign-in page
+    if (!window.csteachGate || window.csteachGate.off) location.reload(); // on your own computer there isn't one
+  }
+
+  // Someone signed in on this page, after the last sign-in ran out.
+  window.addEventListener('csteach-signed-in', () => {
+    user = signedInUser();
+    window.dispatchEvent(new Event('csteach-admin-change'));
+    drawAccount();
+    drawMyCourses();
+    showBellCount();
+  });
   window.addEventListener('csteach-admin-change', () => {
     const now = (localStorage.getItem('csteach-admin') || '').toLowerCase();
     isAdmin = Boolean(user && now && user.email === now);
     showTeacherLinks(isAdmin);
     loadTeachersCourses();
-    const role = who.querySelector('.sb-role');
+    const role = account.querySelector('.sb-role');
     if (role && user) role.textContent = isAdmin ? 'Teacher' : 'Student';
   });
-  me.append(avatar, who, icon('chevron', 'sb-end'));
-  foot.append(rule(), me);
+  drawAccount();
+  foot.append(rule(), account);
 
   // The highlighted button: colours, text size and font (assets/js/a11y.js).
   const display = make('button', 'sb-cta');
@@ -328,13 +379,20 @@
   function closeDrawer() {
     if (!root.classList.contains('sb-open')) return;
     root.classList.remove('sb-open');
+    showAccountMenu(false);
     menu.setAttribute('aria-expanded', 'false');
     menu.focus();
   }
   menu.addEventListener('click', openDrawer);
   closeBtn.addEventListener('click', closeDrawer);
   shade.addEventListener('click', closeDrawer);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (accountMenuOpen()) { // Escape closes the innermost thing first
+      if (account.contains(document.activeElement)) account.querySelector('.sb-me').focus();
+      showAccountMenu(false);
+    } else closeDrawer();
+  });
 
   document.body.prepend(bar, side, shade, alertBox);
   window.addEventListener('csteach-study-change', showStudy);

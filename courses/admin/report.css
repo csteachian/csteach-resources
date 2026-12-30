@@ -62,7 +62,7 @@
 @page { size: A4; margin: 15mm; }
 @media print {
   html, body { background: #fff !important; min-height: 0; }
-  .bg, .nav, .header, .footer, .who-bar, .demo-banner, .r-form, .a11y-button, .a11y-panel { display: none !important; }
+  .bg, .nav, .header, .footer, .demo-banner, .r-form, .a11y-button, .a11y-panel { display: none !important; }
   .wrap.admin { max-width: none; padding: 0; }
   .r-paper { max-width: none; margin: 0; padding: 0; border-radius: 0; font-size: 10pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .r-stats { grid-template-columns: repeat(3, 1fr); }

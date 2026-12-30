@@ -763,7 +763,7 @@ browser its own **session token**, which keeps the student signed in on every co
 practice page for **7 days** (`SESSION_DAYS` at the top of Code.gs). The token holds the
 student's email and name and is signed with a secret the script makes and keeps in its
 Script Properties (`SESSION_SECRET`), so it can't be changed or made up by anyone else.
-*Sign out* forgets it. To sign everyone out at once, delete `SESSION_SECRET` in
+*Sign out*, in the menu that opens from your name at the bottom of the sidebar, forgets it. To sign everyone out at once, delete `SESSION_SECRET` in
 *Project Settings → Script Properties*; the script makes a new one.
 
 If a sign-in still runs out while a page is open (for example a tab left open for a week),

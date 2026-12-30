@@ -117,12 +117,6 @@
 
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
   document.getElementById('refresh').addEventListener('click', () => load());
-  document.getElementById('signOut').addEventListener('click', () => {
-    forgetSignIn();
-    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
-    demo = false;
-    showSignIn('You have signed out.');
-  });
 
   /* ── The list ── */
 
@@ -159,7 +153,6 @@
 
   function show(result) {
     mineBox.hidden = false;
-    document.getElementById('who').textContent = demo ? 'Demo student (saved in this browser only)' : `Signed in as ${result.email}`;
     document.getElementById('demoBanner').hidden = !demo;
     const todo = result.list.filter(n => n.open);
     const done = result.list.filter(n => !n.open);

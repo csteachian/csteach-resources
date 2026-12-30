@@ -239,9 +239,9 @@
 .sign-in #googleButton { display: flex; justify-content: center; margin-bottom: 1rem; }
 .sign-in-msg { color: var(--amber); font-size: 0.85rem; min-height: 1.2em; margin-bottom: 1rem; }
 
-.who-bar {
+.page-actions {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
@@ -249,7 +249,7 @@
   color: var(--muted);
   margin-bottom: 1rem;
 }
-.who-bar .btn { padding: 0.4rem 0.9rem; font-size: 0.75rem; }
+.page-actions .btn, .demo-banner .btn { padding: 0.4rem 0.9rem; font-size: 0.75rem; }
 .demo-banner {
   font-size: 0.8rem;
   color: var(--amber);
@@ -712,7 +712,7 @@
 .notify-answer { font-size: 0.85rem; color: var(--text); margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
 /* ── Reflection after a check test (reflect.js, my.js) ── */
-#mine.reflecting > :not(#reflection):not(.demo-banner):not(.who-bar) { display: none; }
+#mine.reflecting > :not(#reflection):not(.demo-banner) { display: none; }
 .my-marks h2, .my-marks, .my-marks-course li { scroll-margin-top: 80px; } /* below the top bar on phones */
 .my-marks-course li.my-reflection { display: block; border-top: 0; padding: 0.1rem 0 0.9rem; }
 /* The card is as wide as the ones above it, but the action plan in it keeps to a comfortable line. */

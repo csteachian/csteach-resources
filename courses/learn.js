@@ -18,7 +18,6 @@
   const learnBox = document.getElementById('learn');
   const tabs = document.getElementById('unitTabs');
   const content = document.getElementById('content');
-  const who = document.getElementById('who');
 
   const courseTitles = {}; // names of the other courses that steps link to
   let config, course;
@@ -172,12 +171,6 @@
   setInterval(checkStillSignedIn, 60000);
 
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
-  document.getElementById('signOut').addEventListener('click', () => {
-    forgetSignIn();
-    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
-    demo = false;
-    showSignIn('You have signed out.');
-  });
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
     Streak.demoReset();
@@ -241,8 +234,6 @@
     studentEmail = result.email || '';
     signInBox.hidden = true;
     learnBox.hidden = false;
-    who.textContent = demo ? 'Demo student (progress saved in this browser only)' : `Signed in as ${result.email}`;
-    document.getElementById('resetDemo').hidden = !demo;
     document.getElementById('demoBanner').hidden = !demo;
 
     tabs.innerHTML = '';

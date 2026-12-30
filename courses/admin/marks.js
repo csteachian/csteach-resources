@@ -68,15 +68,6 @@
   }
 
   $('demoButton').addEventListener('click', () => { demo = true; start(); });
-  $('signOut').addEventListener('click', () => {
-    if (!mayLeave()) return;
-    forgetSignIn();
-    localStorage.removeItem(ADMIN_KEY);
-    if (window.google && googleReady) window.google.accounts.id.disableAutoSelect();
-    demo = false;
-    closeEditor();
-    showSignIn('You have signed out.');
-  });
 
   /* ── Talking to the sheet (or the demo) ── */
 
@@ -151,7 +142,6 @@
         localStorage.setItem(ADMIN_KEY, result.email);
         localStorage.setItem('csteach-marks-course', id);
       }
-      $('who').textContent = demo ? 'Demo teacher' : `Signed in as ${result.email}`;
       $('demoBanner').hidden = !demo;
       $('backToDash').href = './' + (demo ? '?demo' : '') + '#' + id;
       loadingBox.hidden = true;
@@ -414,7 +404,13 @@
   const allDetails = () => JSON.stringify([details(), setupValue()]);
   const dirty = () => Boolean(open) && (changedEntries().length > 0 || allDetails() !== detailsBefore);
   const mayLeave = () => !dirty() || window.confirm('You have marks that are not saved. Leave them?');
-  window.addEventListener('beforeunload', e => { if (dirty() || [...showing.values()].some(s => s.state === 'saving')) { e.preventDefault(); e.returnValue = ''; } });
+  const unsaved = () => dirty() || [...showing.values()].some(s => s.state === 'saving');
+  let signingOut = false; // they have already said yes to leaving
+  window.addEventListener('csteach-sign-out', e => { // from the menu
+    if (unsaved() && !window.confirm('You have marks that are not saved. Sign out anyway?')) e.preventDefault();
+    else signingOut = true;
+  });
+  window.addEventListener('beforeunload', e => { if (!signingOut && unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
   /** What is wrong with a typed mark, or ''. */
   function problem(e) {
