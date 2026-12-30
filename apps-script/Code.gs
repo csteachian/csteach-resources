@@ -50,6 +50,9 @@
  *             their action plan and message are read; the other columns are for reading here.
  *   CheckTests course | unit | source | task | topics | questions | revision
  *             what is in each check test, written by the markbook, to fill in the reflection sheet
+ *   UnitPasses email | course | unit | standards | passed | by | updated
+ *             official unit passes, for students who are not sitting the exam: one row per student per unit, written by
+ *             courses/admin/passes.html. standards is the assessment standards met ("1.1, 1.3") and passed is the date
  *   PracticeCounts week | resource | level | stage | question | opens | starts | finishes | helped | not_helped | answered | right_first
  *             written by the script: how much each practice resource was used in each week (from Monday), by everyone,
  *             signed in or not. Nothing about who. courses/admin/practice.html shows it
@@ -84,12 +87,13 @@ const SHEETS = {
   Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released', 'hidden'],
   Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'action_plan', 'for_teacher', 'chat', 'questions', 'time', 'answers'],
   CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision'],
+  UnitPasses: ['email', 'course', 'unit', 'standards', 'passed', 'by', 'updated'],
   PracticeCounts: ['week', 'resource', 'level', 'stage', 'question', 'opens', 'starts', 'finishes', 'helped', 'not_helped', 'answered', 'right_first']
 };
 
 // Tabs the script writes to on its own. If one is missing it is made on the spot, so a
 // new feature works before the teacher has run CSTeach → Set up sheets again.
-const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'PracticeCounts'];
+const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'UnitPasses', 'PracticeCounts'];
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
@@ -173,7 +177,7 @@ function onEdit(e) {
   const name = e && e.range ? e.range.getSheet().getName() : '';
   if (!name || ['Access', 'Lessons', 'Checks', 'Quizzes', 'Settings', 'Links', 'Challenges', 'Courses', 'Admins', 'Holidays'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
-  if (!name || ['Progress', 'Activity', 'Scores'].includes(name)) forget('students');
+  if (!name || ['Progress', 'Activity', 'Scores', 'UnitPasses'].includes(name)) forget('students');
   if (!name || ['Marks', 'Reflections', 'CheckTests'].includes(name)) forget('marks');
 }
 
@@ -411,6 +415,8 @@ function doGet(e) {
  *   { action: 'marks-load', token, course }                    admins: a course's students and marked tasks
  *   { action: 'marks-save', token, course, key, task, marks }  admins: saves one task's marks (saveMarks in Rules.gs)
  *   { action: 'marks-delete', token, course, key }             admins: removes a task and all its marks
+ *   { action: 'passes-load', token, course }                   admins: students on a unit course and the standards they have met
+ *   { action: 'passes-save', token, course, email, unit, ticks, pass }   admins: ticks standards, or confirms a pass (savePass in Rules.gs)
  *   { action: 'notifications', token }   the student's review requests and check tests to reflect on, on every course
  *   { action: 'reflect', token, course, key, answers, finish }   a student's reflection on a check test,
  *                                                            or with tick, review or answer instead of answers, one of its actions
@@ -524,6 +530,18 @@ function doPost(e) {
       return json(Object.assign({ ok: true, email: email }, markbook(course, sharedData())));
     }
 
+    // Official unit passes (courses/admin/passes.html).
+    if (request.action === 'passes-load' || request.action === 'passes-save') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      if (!UNIT_COURSES[course]) return json({ ok: false, error: 'That course has no official units.' });
+      if (request.action === 'passes-save') {
+        const saved = changePass(course, request, email);
+        if (!saved.ok) return json({ ok: false, error: saved.error });
+      }
+      const shared = sharedData();
+      return json(Object.assign({ ok: true, email: email }, passesView(course, { access: shared.access, lessons: shared.lessons, progress: readTab('Progress'), activity: readTab('Activity'), unitPasses: readOptional('UnitPasses') })));
+    }
+
     // The website only opens for people in Access or Admins (assets/js/gate.js).
     if (request.action === 'registered') {
       const shared = sharedData();
@@ -536,7 +554,7 @@ function doPost(e) {
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine, testMarks(email, shared));
       const marks = studentMarks(email, shared);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks), courses: myCourses(email, data), marks: marks, streak: streakFor(email, shared, mine), recall: recallView(email, data, Date.now()) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks), courses: myCourses(email, data), passes: unitPassesOf(email, mine.unitPasses), marks: marks, streak: streakFor(email, shared, mine), recall: recallView(email, data, Date.now()) });
     }
 
     // Everything the student's teacher has asked them to do (courses/notifications.html).
@@ -740,6 +758,22 @@ function changeMarks(course, request) {
     SpreadsheetApp.flush();
     forget('marks'); // students see the change on their next click
     return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Saves one student's standards, or their pass, for one unit. */
+function changePass(course, request, teacher) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const made = savePass(course, request, { access: sharedData().access, unitPasses: readOptional('UnitPasses') }, teacher, ukDay(new Date()));
+    if (!made.ok) return made;
+    putRow('UnitPasses', made.index, Object.assign({ updated: new Date() }, made.row));
+    SpreadsheetApp.flush();
+    forget('students'); // the student sees it on their next click
+    return made;
   } finally {
     lock.releaseLock();
   }
@@ -1304,17 +1338,17 @@ function sharedData() {
 }
 
 /**
- * One student's Progress, Activity and Badges rows, and how many scores they have for each day. On a cache
+ * One student's Progress, Activity, Badges and UnitPasses rows, and how many scores they have for each day. On a cache
  * miss the whole of those tabs is read once and every student in Access gets a saved copy, so the next students are quick too.
  * That rebuild holds the lock, so a save can't land between reading the sheet and saving the copies.
  */
 function studentData(email, shared, haveLock) {
   const gen = generation('students');
-  const key = 'stu6:' + gen + ':' + email;
+  const key = 'stu7:' + gen + ':' + email;
   const saved = getBig(key);
   if (saved) return unpackStudent(email, gen, saved);
   // Someone who isn't in Access has no lessons, so there is nothing to read.
-  if (!shared.access.some(row => norm(row.email) === email)) return { email: email, gen: gen, progress: [], activity: [], badges: [], scoreDays: {} };
+  if (!shared.access.some(row => norm(row.email) === email)) return { email: email, gen: gen, progress: [], activity: [], badges: [], unitPasses: [], scoreDays: {} };
 
   const lock = haveLock ? null : LockService.getScriptLock();
   if (lock) lock.waitLock(30000);
@@ -1322,7 +1356,7 @@ function studentData(email, shared, haveLock) {
     const again = getBig(key); // another request may have just rebuilt the copies
     if (again) return unpackStudent(email, gen, again);
     const packs = {};
-    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { p: [], a: [], b: [], s: {} }; });
+    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { p: [], a: [], b: [], u: [], s: {} }; });
     readTab('Progress').forEach(row => {
       const who = norm(row.email);
       if (packs[who]) packs[who].p.push([row.course, row.unit, row.step, row.completed]);
@@ -1335,12 +1369,16 @@ function studentData(email, shared, haveLock) {
       const who = norm(row.email);
       if (packs[who]) packs[who].b.push([row.course, row.unit, row.earned, row.how || '']);
     });
+    readOptional('UnitPasses').forEach(row => {
+      const who = norm(row.email);
+      if (packs[who]) packs[who].u.push([row.course, row.unit, String(row.standards), passDay(row.passed)]);
+    });
     readOptional('Scores').forEach(row => {
       const who = norm(row.email), day = packs[who] ? ukDay(row.time) : '';
       if (day) packs[who].s[day] = (packs[who].s[day] || 0) + 1;
     });
     const entries = {};
-    Object.keys(packs).forEach(who => addBig(entries, 'stu6:' + gen + ':' + who, packs[who]));
+    Object.keys(packs).forEach(who => addBig(entries, 'stu7:' + gen + ':' + who, packs[who]));
     putAll(entries, STUDENT_SECONDS);
     return unpackStudent(email, gen, packs[email]);
   } finally {
@@ -1355,7 +1393,8 @@ function unpackStudent(email, gen, pack) {
     scoreDays: pack.s,
     progress: pack.p.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], completed: r[3] })),
     activity: pack.a.map(r => ({ email: email, course: r[0], unit: r[1], step: r[2], item: r[3], event: r[4], detail: r[5] == null ? '' : r[5], time: r[6] || '' })),
-    badges: pack.b.map(r => ({ email: email, course: r[0], unit: r[1], earned: r[2], how: r[3] }))
+    badges: pack.b.map(r => ({ email: email, course: r[0], unit: r[1], earned: r[2], how: r[3] })),
+    unitPasses: pack.u.map(r => ({ email: email, course: r[0], unit: r[1], standards: r[2], passed: r[3] }))
   };
 }
 
@@ -1374,10 +1413,11 @@ function saveStudent(mine) {
     p: mine.progress.map(r => [r.course, r.unit, r.step, r.completed]),
     a: mine.activity.map(packActivity),
     b: mine.badges.map(r => [r.course, r.unit, r.earned, r.how || '']),
+    u: mine.unitPasses.map(r => [r.course, r.unit, r.standards, r.passed]),
     s: mine.scoreDays
   };
   const entries = {};
-  addBig(entries, 'stu6:' + mine.gen + ':' + mine.email, pack);
+  addBig(entries, 'stu7:' + mine.gen + ':' + mine.email, pack);
   putAll(entries, STUDENT_SECONDS);
 }
 
@@ -1471,7 +1511,7 @@ function saveStreak(found, row, email) {
 /** marks is the student's released marks (testMarks), only needed where badges are shown or earned. */
 function withStudent(shared, mine, marks) {
   return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], links: shared.links || [], challenges: shared.challenges || [], progress: mine.progress, activity: mine.activity,
-    badges: mine.badges, marks: marks || [], badgeMark: shared.badgeMark, passMarks: shared.passMarks };
+    badges: mine.badges, unitPasses: mine.unitPasses, marks: marks || [], badgeMark: shared.badgeMark, passMarks: shared.passMarks };
 }
 
 // The rules (courseView, handleRequest and helpers) are in Rules.gs,

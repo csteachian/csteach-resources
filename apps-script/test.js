@@ -1200,4 +1200,83 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   assert.strictEqual(send({ action: 'practice-stats', token: 'head@s.org', from: '' }).rows.length, 2);
 }
 
+// Official unit passes: N5 Units, for students who are not sitting the exam.
+{
+  const fs = require('fs'), vm = require('vm'), root = path.join(__dirname, '..');
+  const { UNIT_COURSES, unitPassesOf, passesView, savePass } = require(path.join(root, 'courses', 'vle-rules.js'));
+  const file = id => lessonRows(JSON.parse(fs.readFileSync(path.join(root, 'courses', 'data', id + '.json'), 'utf8')), 'https://site/');
+  const n5 = file('n5'), units = file('n5units'), who = 'amy@s.org';
+  units.forEach(l => assert(n5.some(x => x.title === l.title && x.link === l.link), `${l.title} is not a National 5 lesson`));
+  Object.entries(UNIT_COURSES.n5units.units).forEach(([unit, about]) => assert.deepStrictEqual([...new Set(units.filter(l => l.unit === unit).map(l => l.section))],
+    about.standards.map(([id, part, text]) => `${part} ${id}: ${text}`), 'a section of lessons for each standard'));
+
+  const at = title => { const l = n5.find(x => x.title.startsWith(title)); return { email: who, course: 'n5', unit: l.unit, step: l.step }; };
+  const data = { access: [{ email: who, course: 'n5units', units: 'all' }], lessons: n5.concat(units), unitPasses: [], // National 5 has been taken off them
+    progress: [Object.assign(at('Lesson 303'), { completed: '2026-11-02T10:00:00.000Z' }), Object.assign(at('Lesson 306'), { completed: '2026-11-03T10:00:00.000Z' })],
+    activity: [Object.assign(at('Lesson 304'), { item: 'Lesson 304 - Structure Diagrams', event: 'opened' })] };
+  const sdd = () => courseView(who, 'n5units', data).find(u => u.unit === 'sdd');
+  const step = title => sdd().steps.find(s => s.items.some(i => i.title.startsWith(title)));
+  assert.deepStrictEqual(['303', '306', '304', '308a'].map(n => [step('Lesson ' + n).state, step('Lesson ' + n).carried]), [['done', true], ['done', true], ['open', false], ['open', false]], 'finished in National 5, and nothing is locked');
+  assert.strictEqual(step('Lesson 304').ready, true, 'opened in National 5, but not finished');
+  assert.strictEqual(step('Lesson 308a').ready, false);
+  assert.deepStrictEqual([sdd().badge, sdd().official.need, sdd().official.standards.length], [null, 6, 8]);
+  assert.strictEqual(myCourses(who, data)[0].done, 2);
+  assert.strictEqual(adminView(Object.assign({ scores: [] }, data)).find(c => c.course === 'n5units').students[0].done, 2, 'the dashboard agrees');
+  assert.strictEqual(studentReport({ email: who, course: 'n5units', from: '2026-10-01', to: '2026-12-01' }, data).report.progress.done, 2, 'and so do progress reports');
+  const finish = handleRequest(who, 'n5units', { action: 'complete', unit: 'sdd', step: step('Lesson 304').step }, data);
+  assert.deepStrictEqual([finish.ok, finish.add.Progress.length, finish.add.Badges.length], [true, 1, 0], 'only what they do here is written');
+  assert.strictEqual(courseView(who, 'n5units', Object.assign({}, data, { access: [] })).length, 0);
+
+  const save = request => {
+    const made = savePass('n5units', Object.assign({ email: who, unit: 'sdd' }, request), data, 'head@s.org', '2027-01-05');
+    if (made.ok) data.unitPasses[made.index < 0 ? data.unitPasses.length : made.index] = made.row;
+    return made;
+  };
+  assert.strictEqual(save({ ticks: { 1.1: true, 1.2: true, 1.3: true, 2.1: true, 2.2: true } }).row.standards, '1.1, 1.2, 1.3, 2.1, 2.2');
+  assert.match(save({ pass: true }).error, /needs 6 standards, and 5 are ticked/);
+  assert.deepStrictEqual(unitPassesOf(who, data.unitPasses), []);
+  assert.strictEqual(save({ ticks: { 2.4: true } }).row.passed, '', 'enough standards is not a pass until the teacher says so');
+  assert.strictEqual(save({ pass: true }).row.passed, '2027-01-05');
+  assert.match(save({ ticks: { 1.1: false } }).error, /Take back the pass/);
+  assert.deepStrictEqual(unitPassesOf(who, data.unitPasses).map(p => [p.title, p.passed]), [['Software Design and Development', '2027-01-05']]);
+  assert.strictEqual(data.unitPasses.length, 1);
+  assert.deepStrictEqual([save({ email: 'ben@s.org', ticks: {} }).ok, save({ unit: 'cs', ticks: {} }).ok, save({ unit: 'constructor' }).ok, save({ ticks: { 9.9: true } }).ok], [false, false, false, false]);
+  const gone = passesView('n5units', Object.assign({}, data, { access: [] })).students[0];
+  assert.deepStrictEqual([gone.left, gone.units.sdd.passed, gone.units.isdd], [true, '2027-01-05', undefined], 'kept when the course is taken off them');
+  assert.strictEqual(save({ pass: false }).row.passed, '');
+
+  // Through the script, with a pretend sheet that turns text into numbers and dates as Sheets does.
+  const tabs = { Admins: [['email', 'name'], ['head@s.org', '']], Access: [['email', 'course', 'units', 'groups'], [who, 'n5units', 'all', '']], Activity: [['email']], Checks: [['course']],
+    Progress: [['email', 'course', 'unit', 'step', 'completed']], Lessons: [['course', 'unit', 'step', 'title', 'link', 'type']].concat(units.map(l => [l.course, l.unit, l.step, l.title, l.link, l.type])) };
+  const cell = v => (typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d+(\.\d+)?$/.test(v) ? Number(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? new Date(v + 'T00:00:00Z') : v);
+  const sheet = name => tabs[name] && { getLastRow: () => tabs[name].length, getMaxRows: () => 1000, getLastColumn: () => tabs[name][0].length, appendRow: row => tabs[name].push(row.map(cell)), setFrozenRows() {}, hideColumns() {},
+    getDataRange: () => ({ getValues: () => tabs[name].map(r => r.slice()) }),
+    getRange: (row, col, n = 1, width = 1) => ({ setFontWeight() {}, getValues: () => tabs[name].slice(row - 1, row - 1 + n).map(r => r.slice(col - 1, col - 1 + width)), setValues: v => v.forEach((r, i) => { tabs[name][row - 1 + i] = r.map(cell); }) }) };
+  const store = new Map();
+  const cache = { get: k => (store.has(k) ? store.get(k) : null), put: (k, v) => store.set(k, v), putAll: o => Object.keys(o).forEach(k => store.set(k, o[k])), getAll: keys => Object.fromEntries(keys.filter(k => store.has(k)).map(k => [k, store.get(k)])), remove: k => store.delete(k) };
+  let uuid = 0;
+  const context = vm.createContext({ console: { error() {} }, Intl, Date, module: undefined,
+    SpreadsheetApp: { getActive: () => ({ getSheetByName: name => sheet(name) || null, getSpreadsheetTimeZone: () => 'Europe/London', insertSheet: name => { tabs[name] = []; return Object.assign(sheet('Admins'), { appendRow: row => tabs[name].push(row), setFrozenRows() {}, getRange: () => ({ setFontWeight() {} }), getLastRow: () => tabs[name].length }); } }), flush() {} },
+    CacheService: { getScriptCache: () => cache }, Utilities: { getUuid: () => `id${String(++uuid).padStart(8, '0')}`, formatDate: d => d.toISOString().slice(0, 10) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
+    ContentService: { MimeType: {}, createTextOutput: text => ({ setMimeType: () => JSON.parse(text) }) } });
+  ['courses/vle-rules.js', 'apps-script/Code.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context));
+  context.verifiedEmail = token => token;
+  const send = body => context.doPost({ postData: { contents: JSON.stringify(Object.assign({ course: 'n5units' }, body)) } });
+  const teach = body => send(Object.assign({ token: 'head@s.org', action: 'passes-save', email: who, unit: 'sdd' }, body));
+  assert.match(send({ action: 'passes-save', token: who, email: who, unit: 'sdd', pass: true }).error, /not an administrator/);
+  assert.deepStrictEqual(send({ action: 'mycourses', token: who }).passes, []);
+  assert.deepStrictEqual(teach({ ticks: { 1.1: true } }).students[0].units.sdd.met, ['1.1'], 'one standard is not read back as a number');
+  assert.strictEqual(tabs.UnitPasses[1][3], '1.1');
+  assert.strictEqual(send({ action: 'course', token: who }).units.find(u => u.unit === 'sdd').official.standards[0].met, true, "the student's saved copy is thrown away");
+  assert.strictEqual(teach({ pass: true }).ok, false);
+  teach({ ticks: { 1.2: true, 1.3: true, 1.4: true, 2.1: true, 2.2: true } });
+  assert.strictEqual(teach({ pass: true }).ok, true);
+  assert.strictEqual(tabs.UnitPasses.length, 2, 'one row for each student and unit');
+  assert.strictEqual(send({ action: 'mycourses', token: who }).passes[0].title, 'Software Design and Development');
+  tabs.UnitPasses[1][4] = new Date('2027-01-05T00:00:00Z'); // typed in by hand
+  context.forget('students');
+  assert.strictEqual(send({ action: 'mycourses', token: who }).passes[0].passed, '2027-01-05');
+}
+
 console.log('All access rule tests passed.');

@@ -206,11 +206,16 @@ function awardBadge(email, course, unit, add, data) {
  * Each item has a kind: core, support or extension. Support and extension rows appear
  * in the step with the same number, only for the students they are given to, and
  * never stop a student finishing the step.
+ * In a course for official unit passes (UNIT_COURSES) nothing is locked, there are no badges, and each unit has official:
+ * its standards and which the teacher has ticked off.
  */
 function courseView(email, course, data) {
   const allowed = allowedUnits(email, course, data.access);
   if (!allowed.length) return [];
   const groups = studentGroups(email, course, data.access);
+  const official = UNIT_COURSES[norm(course)]; // a course for official unit passes: its steps can be done in any order
+  const carried = carriedOver(email, course, data);
+  if (carried.steps.size) data = Object.assign({}, data, { progress: (data.progress || []).concat(carried.progress), activity: (data.activity || []).concat(carried.activity) });
 
   const byUnit = new Map();
   data.lessons.forEach(row => {
@@ -256,7 +261,7 @@ function courseView(email, course, data) {
       let state;
       if (done.has(s.step)) state = 'done';
       else if (shown.knew.has(s.step)) state = 'known';
-      else if (open) { state = 'open'; open = false; }
+      else if (open || official) { state = 'open'; open = false; }
       else state = 'locked';
 
       if (state === 'locked') {
@@ -292,7 +297,7 @@ function courseView(email, course, data) {
         quiz: items.filter(i => i.need === 'quiz' && !(letThrough ? i.tries : reachesMark(i.tries, mark))).length
       };
       const rating = rated.get(s.step);
-      return { step: s.step, section: s.section, focus: s.focus, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer && !todo.quiz,
+      return { step: s.step, section: s.section, focus: s.focus, state: state, carried: carried.steps.has(unit + '|' + s.step), items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer && !todo.quiz,
         links: links,
         confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
         review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
@@ -300,10 +305,165 @@ function courseView(email, course, data) {
     // A step they showed they know counts as finished.
     const complete = steps.length > 0 && steps.every(isPassed);
     const understanding = understandingOf(email, course, unit, steps.map(st => ({ step: st.step, items: stepMap.get(st.step).items.map(row => withQuiz(row, quizzes)) })), tries, data);
-    const next = shown.missed ? null : showNext(steps, step => showQuestions(step, checksFor.get(unit + '|' + step.step), quizzes));
-    return { unit: unit, steps: steps, understanding: understanding, badge: badgeOf(email, course, unit, complete, understanding.how, data, shown.knew),
+    const next = shown.missed || official ? null : showNext(steps, step => showQuestions(step, checksFor.get(unit + '|' + step.step), quizzes));
+    return { unit: unit, steps: steps, understanding: understanding, badge: official ? null : badgeOf(email, course, unit, complete, understanding.how, data, shown.knew),
+      official: officialUnit(email, course, unit, data.unitPasses),
       show: next && { step: next.step, focus: next.focus, started: shown.knew.size > 0, questions: next.questions.map(askedAs) } };
   });
+}
+
+/* ── Official unit passes (UnitPasses tab, courses/admin/passes.html) ──
+ * For students who are not sitting the exam. Qualifications Scotland's freestanding units are not the same as this
+ * site's units: there are two at each level, passed by meeting enough of their assessment standards. So they have a course
+ * of their own, given to a student in Access like any other. The teacher ticks off each standard once they have seen
+ * evidence of it, and then confirms the pass. A pass here is a record for the student, not the official award.
+ *
+ * from is the course whose lessons these are: what a student has done there counts here too (see carriedOver).
+ * need is how many standards a pass takes. The wording is this site's; the unit specifications have the official text:
+ *   https://www.sqa.org.uk/files/nu/SoftwareDesignandDevelopmentSCQF5.pdf (version 2.0, July 2019)
+ *   https://www.sqa.org.uk/files/nu/InformationSystemDesignandDevelopmentSCQF5.pdf (version 2.0, July 2019)
+ */
+const UNIT_COURSES = {
+  n5units: { from: 'n5', level: 'SCQF level 5', units: {
+    sdd: { title: 'Software Design and Development', code: 'J27A 75', need: 6, standards: [
+        ['1.1', 'Theory', 'Read code and explain what it does'],
+        ['1.2', 'Theory', 'Describe what programming constructs are for and how they work'],
+        ['1.3', 'Theory', 'Describe what different types of variable are for'],
+        ['1.4', 'Theory', 'Describe how programs relate to what happens inside the computer'],
+        ['2.1', 'Practical', 'Choose constructs and use them together in programs'],
+        ['2.2', 'Practical', 'Choose and use suitable simple data types'],
+        ['2.3', 'Practical', 'Test programs with your own test data'],
+        ['2.4', 'Practical', 'Add comments that explain your code']
+    ] },
+    isdd: { title: 'Information System Design and Development', code: 'J27E 75', need: 6, standards: [
+        ['1.1', 'Practical', 'Create a structure with links'],
+        ['1.2', 'Practical', 'Create a user interface'],
+        ['1.3', 'Practical', 'Write or edit simple code'],
+        ['1.4', 'Practical', 'Bring together different types of media'],
+        ['2.1', 'Theory', 'Describe what an information system is for and who uses it'],
+        ['2.2', 'Theory', 'Describe the hardware, software, storage and connections it needs'],
+        ['2.3', 'Theory', 'Describe security risks and precautions'],
+        ['2.4', 'Theory', 'Describe the laws that apply'],
+        ['2.5', 'Theory', 'Describe its effect on the environment']
+    ] }
+  } }
+};
+
+const unitCourse = course => UNIT_COURSES[norm(course)];
+
+/**
+ * What a student did in the course a unit course takes its lessons from, as if they had done it here: { progress, activity,
+ * steps }, where steps is a Set of "unit|step" that are finished because of it. Lessons are matched by title. Nothing is
+ * written to the sheet, and it doesn't matter if the other course has been taken off them in Access.
+ */
+function carriedOver(email, course, data) {
+  const out = { progress: [], activity: [], steps: new Set() };
+  const about = unitCourse(course);
+  if (!about) return out;
+  const theirs = rows => (rows || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === about.from);
+  const place = r => norm(r.unit) + '|' + (Number(r.step) || 1);
+  const finished = new Map(); // "unit|step" there → when
+  theirs(data.progress).forEach(r => finished.set(place(r), isoTime(r.completed)));
+  const activity = theirs(data.activity);
+  activity.filter(r => norm(r.event) === 'known').forEach(r => { if (!finished.has(place(r))) finished.set(place(r), isoTime(r.time)); });
+  if (!finished.size && !activity.length) return out;
+
+  const places = new Map(); // lesson title → where it is in that course
+  data.lessons.filter(r => norm(r.course) === about.from).forEach(r => places.set(norm(r.title), (places.get(norm(r.title)) || []).concat(place(r))));
+  const did = new Map(); // what they opened, watched or did a quiz in, by title
+  activity.filter(r => ['opened', 'watched', 'quiz'].includes(norm(r.event))).forEach(r => did.set(norm(r.item), (did.get(norm(r.item)) || []).concat(r)));
+
+  const steps = new Map();
+  data.lessons.filter(r => norm(r.course) === norm(course)).forEach(r => {
+    const at = { email: email, course: norm(course), unit: norm(r.unit), step: Number(r.step) || 1 };
+    (did.get(norm(r.title)) || []).forEach(a => out.activity.push(Object.assign({}, a, at, { item: String(r.title) })));
+    if (kindOf(r) !== 'core') return;
+    if (!steps.has(place(r))) steps.set(place(r), { at: at, times: [] });
+    steps.get(place(r)).times.push((places.get(norm(r.title)) || []).filter(p => finished.has(p)).map(p => finished.get(p)).sort().pop());
+  });
+  const already = completedPlaces(email, course, data.progress);
+  steps.forEach((s, key) => {
+    if (already.has(key) || s.times.some(t => t === undefined)) return; // a lesson they haven't finished there
+    out.steps.add(key);
+    out.progress.push(Object.assign({ completed: s.times.sort().pop() }, s.at));
+  });
+  return out;
+}
+
+const completedPlaces = (email, course, progress) => new Set((progress || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === norm(course)).map(r => norm(r.unit) + '|' + Number(r.step)));
+
+/** One student's row in UnitPasses for a unit, tidied: { met: [standard ids], passed ('2027-05-21' or ''), index }. */
+function passRow(email, course, unit, rows) {
+  const about = unitCourse(course).units[unit];
+  let index = -1;
+  (rows || []).forEach((r, i) => { if (norm(r.email) === norm(email) && norm(r.course) === norm(course) && norm(r.unit) === unit) index = i; });
+  const row = rows && rows[index] || {};
+  const ticked = String(row.standards == null ? '' : row.standards).split(/[,\s]+/);
+  return { met: about.standards.map(s => s[0]).filter(id => ticked.includes(id)), passed: passDay(row.passed), index: index };
+}
+
+/** The date in a passed cell. Typed in by hand, Sheets makes it a real date. */
+const passDay = value => (value instanceof Date ? ukDay(value) : sheetDay(value));
+
+/** A unit's standards for the lessons page, with the ones this student has met, or null if it isn't an official unit. */
+function officialUnit(email, course, unit, rows) {
+  const about = unitCourse(course) && unitCourse(course).units[unit];
+  if (!about) return null;
+  const mine = passRow(email, course, unit, rows);
+  return { title: about.title, code: about.code, level: unitCourse(course).level, need: about.need, passed: mine.passed,
+    standards: about.standards.map(([id, part, text]) => ({ id: id, part: part, text: text, met: mine.met.includes(id) })) };
+}
+
+/** Every unit a student has passed, for My courses, newest first. They stay when the course is taken off them. */
+function unitPassesOf(email, rows) {
+  return Object.keys(UNIT_COURSES).flatMap(course => Object.keys(UNIT_COURSES[course].units).map(unit => officialUnit(email, course, unit, rows)))
+    .filter(u => u.passed).map(u => ({ title: u.title, code: u.code, level: u.level, passed: u.passed })).sort((a, b) => b.passed.localeCompare(a.passed));
+}
+
+/** The unit passes page for one course: { course, courses, units, students: [{ email, groups, left, units: { sdd: { met, passed, done, total } } }] }. */
+function passesView(course, data) {
+  const id = norm(course), about = unitCourse(id);
+  const emails = data.access.filter(r => norm(r.course) === id).map(r => norm(r.email)).filter(Boolean);
+  const recorded = (data.unitPasses || []).filter(r => norm(r.course) === id).map(r => norm(r.email)).filter(Boolean);
+  return {
+    course: id, courses: Object.keys(UNIT_COURSES), level: about.level,
+    units: Object.keys(about.units).map(unit => Object.assign({ unit: unit }, about.units[unit], { standards: about.units[unit].standards.map(([sid, part, text]) => ({ id: sid, part: part, text: text })) })),
+    students: Array.from(new Set(emails.concat(recorded))).sort().map(email => {
+      const allowed = allowedUnits(email, id, data.access);
+      const own = rows => (rows || []).filter(r => norm(r.email) === email);
+      const view = courseView(email, id, { access: own(data.access), lessons: data.lessons, progress: own(data.progress), activity: own(data.activity) });
+      const units = {};
+      Object.keys(about.units).forEach(unit => {
+        const mine = passRow(email, id, unit, data.unitPasses);
+        if (!allowed.includes('*') && !allowed.includes(unit) && mine.index < 0) return;
+        const steps = (view.find(u => u.unit === unit) || { steps: [] }).steps;
+        units[unit] = { met: mine.met, passed: mine.passed, done: steps.filter(isPassed).length, total: steps.length };
+      });
+      return { email: email, groups: studentGroupNames(email, id, data.access), left: !allowed.length, units: units };
+    })
+  };
+}
+
+/**
+ * How UnitPasses changes when a teacher saves one student's unit. request is { email, unit, ticks: { '1.1': true, '1.2': false }, pass }:
+ * ticks has only the standards that changed, and pass is true to confirm the pass, false to take it back, or left out.
+ * Returns { ok, error?, index (-1 for a new row), row }.
+ */
+function savePass(course, request, data, teacher, today) {
+  const fail = error => ({ ok: false, error: error });
+  const id = norm(course), email = norm(request.email), unit = norm(request.unit);
+  const about = unitCourse(id) && Object.prototype.hasOwnProperty.call(unitCourse(id).units, unit) && unitCourse(id).units[unit];
+  if (!about) return fail('That is not one of the official units.');
+  const mine = passRow(email, id, unit, data.unitPasses);
+  const allowed = allowedUnits(email, id, data.access);
+  if (!email || (mine.index < 0 && !allowed.includes('*') && !allowed.includes(unit))) return fail(`${request.email || 'That student'} does not have this unit. Add them in the Access tab first.`);
+  const ids = about.standards.map(s => s[0]);
+  const ticks = request.ticks || {};
+  if (Object.keys(ticks).some(s => !ids.includes(s))) return fail('Those standards have changed. Reload the page.');
+  const met = ids.filter(s => (s in ticks ? ticks[s] === true : mine.met.includes(s)));
+  const pass = typeof request.pass === 'boolean' ? request.pass : Boolean(mine.passed);
+  if (pass && met.length < about.need) return fail(request.pass === true ? `A pass needs ${about.need} standards, and ${met.length} ${met.length === 1 ? 'is' : 'are'} ticked.` : `This unit has been passed, which needs ${about.need} standards. Take back the pass before you untick any more.`);
+  return { ok: true, index: mine.index, row: { email: email, course: id, unit: unit, standards: met.join(', '), passed: pass ? mine.passed || today : '', by: teacher } };
 }
 
 /* ── Help with check questions (hint and explanation in the Checks tab) ──
@@ -2388,7 +2548,7 @@ function studentReport(request, data) {
     return steps.get(step);
   };
   const standing = { done: 0, total: 0 }, todo = [];
-  courseView(email, course, { access: data.access, lessons: data.lessons, checks: [], progress: progress, activity: activity.filter(r => SHOW_EVENTS.includes(norm(r.event))) }).forEach(u => {
+  courseView(email, course, { access: data.access, lessons: data.lessons, checks: [], progress: own(data.progress), activity: own(data.activity).filter(r => SHOW_EVENTS.includes(norm(r.event))) }).forEach(u => {
     const left = [];
     u.steps.forEach(s => {
       const main = s.items.find(i => i.kind === 'core') || s.items[0];
@@ -2593,7 +2753,9 @@ function adminView(data) {
       const rows = mine.get(student.email) || { progress: [], activity: [], marks: [], scores: [], reflections: [], badges: [] };
       const progress = rows.progress.filter(r => norm(r.course) === course);
       const activity = rows.activity.filter(r => norm(r.course) === course);
-      const view = courseView(student.email, course, { access: access, lessons: lessons, checks: checks, quizzes: quizzes, progress: progress, activity: activity,
+      const from = unitCourse(course) ? unitCourse(course).from : ''; // work there counts here
+      const also = (list, all) => (from ? list.concat(all.filter(r => norm(r.course) === from)) : list);
+      const view = courseView(student.email, course, { access: access, lessons: also(lessons, data.lessons), checks: checks, quizzes: quizzes, progress: also(progress, rows.progress), activity: also(activity, rows.activity),
         badges: rows.badges, marks: rows.marks, badgeMark: data.badgeMark, passMarks: data.passMarks });
       let done = 0, total = 0, badges = 0, rated = 0, ratingSum = 0, low = 0, reviewsOpen = 0;
       const perUnit = {};
@@ -2827,3 +2989,4 @@ if (typeof module !== 'undefined') module.exports = { keepHints, badgeMark, pass
 if (typeof module !== 'undefined') Object.assign(module.exports, { recallView, recallAnswer, weekNumber });
 if (typeof module !== 'undefined') Object.assign(module.exports, { studyBreak, studyDays, withStudy });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PRACTICE_TOOLS, cleanCounts, addCounts, practiceStats });
+if (typeof module !== 'undefined') Object.assign(module.exports, { UNIT_COURSES, carriedOver, officialUnit, unitPassesOf, passesView, savePass });

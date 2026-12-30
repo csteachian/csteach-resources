@@ -91,7 +91,7 @@
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
     const marks = demoMyMarks(access.map(a => a.course));
-    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), marks, streak: await Streak.demo(DEMO_EMAIL, body, ''), recall: await Recall.demo(DEMO_EMAIL, data(), body, '') };
+    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), passes: unitPassesOf(DEMO_EMAIL, DEMO_UNIT_PASSES), marks, streak: await Streak.demo(DEMO_EMAIL, body, ''), recall: await Recall.demo(DEMO_EMAIL, data(), body, '') };
     keepSession(reply);
     return reply;
   }
@@ -185,6 +185,26 @@
       courseTitle: id => info(id).title,
       demoTools: demo ? async () => { Recall.demoNextWeek(); showRecall((await api({ action: 'mycourses' })).recall); } : null
     });
+  }
+
+  // Official units the teacher has confirmed as passed. They stay after the student moves on from the course.
+  function showPasses(passes) {
+    const box = document.getElementById('passes');
+    box.innerHTML = '';
+    box.hidden = !passes.length;
+    if (box.hidden) return;
+    box.appendChild(el('h2', null, 'My unit passes'));
+    const list = el('ul', 'pass-list');
+    passes.forEach(p => {
+      const item = el('li', 'card official passed');
+      const icon = el('span', 'pass-icon', '🎓');
+      icon.setAttribute('aria-hidden', 'true');
+      const text = el('div');
+      text.append(el('h3', null, p.title), el('p', 'official-sum', `Unit passed · ${p.level} · ${longDay(p.passed)}`));
+      item.append(icon, text);
+      list.appendChild(item);
+    });
+    box.appendChild(list);
   }
 
   // Marks the teacher has released, by course. Only ever this student's own.
@@ -389,6 +409,7 @@
     if (demo) window.dispatchEvent(new Event('csteach-my-courses-change')); else rememberMyCourses(result); // the menu's quick links
     if (sheet && sheet.email !== signedInAs) closeSheet(); // someone else signed in on this computer
     mineBox.hidden = false;
+    if ('passes' in result) showPasses(result.passes);
     if ('marks' in result) showMarks(result.marks);
     if ('streak' in result) showStreak(result.streak);
     if ('recall' in result) showRecall(result.recall);
