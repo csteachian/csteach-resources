@@ -698,7 +698,7 @@ function makeTab(name) {
 /** What the dashboard is built from, with every student's rows read fresh from the sheet. */
 function adminData(shared) {
   const book = SpreadsheetApp.getActive();
-  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], progress: readTab('Progress'), activity: readTab('Activity'),
+  return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], links: shared.links || [], progress: readTab('Progress'), activity: readTab('Activity'),
     scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), reflections: readReflections(), badges: readOptional('Badges'), badgeMark: shared.badgeMark, passMarks: shared.passMarks };
 }
 

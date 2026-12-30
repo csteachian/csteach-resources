@@ -1256,8 +1256,8 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   const cache = { get: k => (store.has(k) ? store.get(k) : null), put: (k, v) => store.set(k, v), putAll: o => Object.keys(o).forEach(k => store.set(k, o[k])), getAll: keys => Object.fromEntries(keys.filter(k => store.has(k)).map(k => [k, store.get(k)])), remove: k => store.delete(k) };
   let uuid = 0;
   const context = vm.createContext({ console: { error() {} }, Intl, Date, module: undefined,
-    SpreadsheetApp: { getActive: () => ({ getSheetByName: name => sheet(name) || null, getSpreadsheetTimeZone: () => 'Europe/London', insertSheet: name => { tabs[name] = []; return Object.assign(sheet('Admins'), { appendRow: row => tabs[name].push(row), setFrozenRows() {}, getRange: () => ({ setFontWeight() {} }), getLastRow: () => tabs[name].length }); } }), flush() {} },
-    CacheService: { getScriptCache: () => cache }, Utilities: { getUuid: () => `id${String(++uuid).padStart(8, '0')}`, formatDate: d => d.toISOString().slice(0, 10) },
+    SpreadsheetApp: { getActive: () => ({ getSheetByName: name => sheet(name) || null, getSpreadsheetTimeZone: () => 'Europe/London', insertSheet: name => { tabs[name] = []; return sheet(name); } }), flush() {} },
+    CacheService: { getScriptCache: () => cache }, Utilities: { getUuid: () => String(++uuid).padStart(8, '0'), formatDate: d => d.toISOString().slice(0, 10) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
     ContentService: { MimeType: {}, createTextOutput: text => ({ setMimeType: () => JSON.parse(text) }) } });
   ['courses/vle-rules.js', 'apps-script/Code.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context));
@@ -1277,6 +1277,79 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   tabs.UnitPasses[1][4] = new Date('2027-01-05T00:00:00Z'); // typed in by hand
   context.forget('students');
   assert.strictEqual(send({ action: 'mycourses', token: who }).passes[0].passed, '2027-01-05');
+}
+
+// What students bring from National 5 into Higher
+{
+  const { BUILDS_ON, FINAL_SOURCE, FINAL_PARTS, finalMarks, supportBefore, beforeGroups, beforeReasons, movedOn } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+  const file = id => lessonRows(require(path.join(__dirname, '..', 'courses', 'data', id + '.json')), 'https://x/');
+  const lessons = file('higher').concat(file('n5'));
+  // Every lesson named is in the course files, so a renamed one is noticed here.
+  const has = (course, unit, title) => lessons.some(l => l.course === course && l.unit === unit && l.title === title);
+  BUILDS_ON.higher.forEach(([unit, title, ...from]) => {
+    assert.ok(has('higher', unit, title), title);
+    assert.ok(from.length, title);
+    from.forEach(t => assert.ok(has('n5', unit, t), t));
+  });
+
+  const n5 = (unit, step, event, item, detail) => ({ email: 'Amy@s.org', course: 'n5', unit, step, item, event, detail, time: '2026-05-01T10:00:00Z' });
+  const mark = (unit, step, source, task, value, max, released, date) => ({ email: 'amy@s.org', course: 'n5', unit, step, source, task, mark: value, max, released, date: date || '2026-05-01' });
+  const d = {
+    access: [{ email: 'amy@s.org', course: 'higher', units: 'all' }, { email: 'new@s.org', course: 'higher', units: 'all' }, { email: 'cat@s.org', course: 'n5', units: 'all' }],
+    lessons, checks: [], links: [], scores: [], reflections: [],
+    progress: [{ email: 'amy@s.org', course: 'n5', unit: 'cs', step: 1, completed: '2026-04-01' }],
+    activity: [n5('cs', 1, 'confidence', 'Confidence', '1'), n5('cs', 3, 'confidence', 'Confidence', '1'), n5('cs', 3, 'confidence', 'Confidence', '3'),
+      n5('cs', 4, 'quiz', 'Text quiz', '1/4'), n5('cs', 9, 'attempt', 'Q', 'x'), n5('cs', 9, 'attempt', 'Q', 'x'), n5('cs', 9, 'attempt', 'Q', 'x')],
+    marks: [mark('cs', 5, 'Achieve', 'Graphics', 4, 10, 'no')]
+  };
+  // She isn't on National 5 in Access any more, and it is still found.
+  const found = supportBefore('amy@s.org', 'higher', d);
+  assert.deepStrictEqual(Array.from(found.keys()).sort(), ['cs|1', 'cs|11', 'cs|12', 'cs|13', 'cs|2', 'cs|5', 'cs|6'], 'the latest rating counts, so floating point is fine');
+  assert.deepStrictEqual(['cs|1', 'cs|5', 'cs|6', 'cs|11'].map(k => beforeReasons(found.get(k)[0])), ['rated 😟', 'scored 25%', 'scored 40%', '1 question wrong 3 times or more']);
+  assert.strictEqual(supportBefore('new@s.org', 'higher', d).size, 0);
+  assert.strictEqual(supportBefore('amy@s.org', 'n5', d).size, 0, 'nothing comes before National 5 here');
+
+  // What she sees: a note and the lesson, only on steps she has reached.
+  const step = no => courseView('amy@s.org', 'higher', d).find(u => u.unit === 'cs').steps[no - 1];
+  assert.deepStrictEqual([step(1).lookBack.course, step(1).lookBack.lessons[0].step, step(1).links.map(l => l.key)], ['n5', 1, ['n5/cs/1']]);
+  assert.strictEqual(step(2).lookBack, undefined, 'locked');
+  assert.deepStrictEqual(courseView('new@s.org', 'higher', d)[0].steps[0].links, [], 'nobody else sees the link');
+  const opened = handleRequest('amy@s.org', 'higher', { action: 'link-event', unit: 'cs', step: 1, link: 'n5/cs/1', item: 'Lesson 101 - Introduction to Binary' }, d);
+  assert.ok(opened.ok, opened.error);
+  d.activity.push(...opened.add.Activity);
+  d.links = [{ course: 'higher', unit: 'cs', step: 1, level: 'easier', to_course: 'n5', to_unit: 'cs', to_step: 1, title: 'Lesson 101 - Introduction to Binary' }];
+  assert.strictEqual(step(1).links.length, 1, 'not twice when it is in the Links tab');
+  d.links = [{ course: 'higher', unit: 'sdd', step: 1, level: 'easier', to_course: 'n5', to_unit: 'cs', to_step: 1, title: 'Lesson 101 - Introduction to Binary' }];
+  assert.ok(supportBefore('amy@s.org', 'higher', d).has('sdd|1'), "a teacher's own link counts too");
+  d.links = [];
+  // A mark she hasn't been shown never reaches her page, but her teacher sees it.
+  d.activity.push(...[1, 2, 3, 4, 5].map(no => Object.assign(n5('cs', no, 'known', 'Show what you know', '1/1'), { course: 'higher' })));
+  assert.strictEqual(step(6).state, 'open');
+  assert.deepStrictEqual([step(6).lookBack, step(6).links], [null, []]);
+  const amy = () => adminView(d).find(c => c.course === 'higher').students.find(s => s.email === 'amy@s.org').brought;
+  assert.deepStrictEqual(amy().needs.map(n => n.step), [6, 11, 12, 13], 'not the steps she has passed');
+  d.marks[0].released = 'yes';
+  assert.strictEqual(step(6).lookBack.lessons[0].reasons[0].percent, 40);
+  d.activity.push(Object.assign(n5('cs', 6, 'confidence', 'Confidence', '3'), { course: 'higher' }));
+  assert.deepStrictEqual([step(6).lookBack, amy().needs.map(n => n.step)], [null, [11, 12, 13]], 'it goes once she feels ready');
+  assert.deepStrictEqual([amy().course, amy().done, amy().final], ['n5', 1, null]);
+  const higher = adminView(d).find(c => c.course === 'higher');
+  assert.strictEqual(higher.students.find(s => s.email === 'new@s.org').brought, null);
+  assert.deepStrictEqual(beforeGroups(higher.units, higher.students).map(g => [g.unit, g.step, g.students.length]), [['cs', 11, 1], ['cs', 12, 1], ['cs', 13, 1]]);
+
+  // Final marks, added after she has left National 5
+  assert.deepStrictEqual(movedOn('n5', d.access).map(s => s.email), ['amy@s.org', 'new@s.org']);
+  assert.deepStrictEqual([movedOn('higher', d.access), marksView('n5', d).movedOn.length], [[], 2]);
+  FINAL_PARTS.n5.forEach((p, i) => {
+    const change = saveMarks('n5', { key: '', task: { unit: p.unit, source: FINAL_SOURCE, task: p.task + ' 2026', max: p.max, date: '2026-08-04', released: false }, marks: [{ email: 'amy@s.org', mark: [50, 18][i] }] }, d);
+    assert.ok(change.ok, change.error);
+    d.marks.push(...change.append);
+  });
+  assert.match(saveMarks('n5', { key: '', task: { source: 'Other', task: 'T', max: 5 }, marks: [{ email: 'nobody@s.org', mark: 1 }] }, d).error, /not registered/);
+  assert.deepStrictEqual([amy().final.paper.mark, amy().final.assignment.percent, amy().final.total], [50, 45, { mark: 68, max: 120, percent: 57 }]);
+  assert.strictEqual(amy().units.assignment.percent, 45);
+  assert.strictEqual(finalMarks([mark('', '', FINAL_SOURCE, 'Question paper 2027', 60, 80, 'no', '2027-08-03'), mark('', '', FINAL_SOURCE, 'Question paper 2026', 30, 80, 'no', '2026-08-04')]).paper.mark, 60, 'the newest, after a resit');
+  assert.deepStrictEqual([finalMarks([]), finalMarks([mark('', '', FINAL_SOURCE, 'Question paper', 60, 80, 'no')]).total], [null, null]);
 }
 
 console.log('All access rule tests passed.');

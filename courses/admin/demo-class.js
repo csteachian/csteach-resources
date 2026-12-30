@@ -1,8 +1,8 @@
 // The made-up class for the demo of the teacher pages (dashboard and progress report): the rows
 // their course sheet would have. Its marks and reflections are demoMarks and demoClassReflections in courses.js.
 
-/** course is courses/data/higher.json. Returns the tabs adminView and studentReport read. */
-function demoClass(course) {
+/** course is courses/data/higher.json, and before is n5.json for the pages that show what students bring from it. Returns the tabs adminView and studentReport read. */
+function demoClass(course, before) {
   const lessons = lessonRows(course, new URL('../../', location.href).href);
   demoFocus(lessons);
   let seed = 7;
@@ -70,5 +70,24 @@ function demoClass(course) {
     else progress.push({ email: 'amy.b@demo-school.org', course: 'higher', unit: 'cs', step, completed: at(15 - step * 3) });
   });
   const scores = [score('amy.b', 56, 6), score('amy.b', 89, 2), score('ben.c', 33, 5)];
-  return { access, lessons, progress, activity, checks, quizzes: DEMO_QUIZZES, passMarks: DEMO_PASS_MARKS, marks: demoMarks(), reflections: demoClassReflections(), scores };
+  const marks = demoMarks();
+  if (before) {
+    // What the class did in National 5 last year. Two of them didn't take it.
+    const old = lessonRows(before, new URL('../../', location.href).href);
+    demoFocus(old);
+    lessons.push(...old);
+    DEMO_CLASS.slice(0, 10).forEach((name, i) => {
+      const n5 = { email: `${name}@demo-school.org`, course: 'n5' };
+      new Set(old.filter(l => l.unit !== 'revision').map(l => l.unit + '|' + l.step)).forEach(key => {
+        const [unit, step] = key.split('|');
+        progress.push(Object.assign({ unit, step: Number(step), completed: at(240) }, n5));
+        if (rand() < 0.35) activity.push(Object.assign({ unit, step: Number(step), item: 'Confidence', event: 'confidence', detail: String(rand() < 0.25 ? 2 : 3), time: at(240) }, n5));
+      });
+      const mark = (unit, source, task, value, max) => marks.push(Object.assign({ unit, step: '', source, task, mark: value, max, date: demoDay(130), released: 'yes' }, n5));
+      mark('sdd', 'Check test', 'Software Design check test', [24, 11, 19, 9, 26, 17, 28, 14, 21, 16][i], 30);
+      mark('', FINAL_SOURCE, 'Question paper', [66, 38, 55, 33, 68, 47, 74, 41, 58, 45][i], 80);
+      mark('assignment', FINAL_SOURCE, 'Assignment', [34, 22, 30, 18, 33, 27, 37, 19, 31, 25][i], 40);
+    });
+  }
+  return { access, lessons, progress, activity, checks, quizzes: DEMO_QUIZZES, passMarks: DEMO_PASS_MARKS, marks, reflections: demoClassReflections(), scores };
 }

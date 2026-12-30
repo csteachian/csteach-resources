@@ -207,11 +207,11 @@
   function drawTasks() {
     const table = $('tasks');
     table.innerHTML = '';
-    $('newTask').disabled = !view.students.length;
+    $('newTask').disabled = !view.students.length && !(view.movedOn || []).length;
     if (!view.tasks.length) {
       const cell = table.createTBody().insertRow().insertCell();
       cell.className = 'no-students';
-      cell.textContent = view.students.length ? 'No marks yet. Press Add marks to enter the first set.' : 'Nobody is registered for this course yet. Add students to the Access tab first.';
+      cell.textContent = !$('newTask').disabled ? 'No marks yet. Press Add marks to enter the first set.' : 'Nobody is registered for this course yet. Add students to the Access tab first.';
       return;
     }
     const head = table.createTHead().insertRow();
@@ -350,11 +350,13 @@
     ['topics', 'questions', 'revision'].forEach(k => { setupBox(k).value = (open.setup || {})[k] || ''; });
     $('setup').open = false;
     showSetup();
+    showFinal();
     // Everyone in the course, and anyone who has left it but has a mark for this task.
-    const gone = Object.keys(open.marks).filter(email => !view.students.some(s => s.email === email));
-    entries = view.students.map(s => ({ email: s.email, groups: s.groups })).concat(gone.map(email => ({ email, groups: ['No longer on this course'] })))
+    const moved = view.movedOn || [];
+    const gone = Object.keys(open.marks).filter(email => !view.students.concat(moved).some(s => s.email === email));
+    entries = view.students.map(s => ({ email: s.email, groups: s.groups })).concat(moved.map(s => ({ email: s.email, groups: [movedGroup()], moved: true }))).concat(gone.map(email => ({ email, groups: ['No longer on this course'] })))
       .map(s => { const saved = open.marks[s.email] == null ? '' : String(open.marks[s.email]); return Object.assign(s, { saved, value: saved }); });
-    const groups = [...new Set(view.students.flatMap(s => s.groups))].sort();
+    const groups = [...new Set(view.students.flatMap(s => s.groups))].sort().concat(moved.length ? movedGroup() : []);
     const before = $('group').value;
     $('group').innerHTML = '';
     $('group').appendChild(new Option('Everyone', ''));
@@ -400,6 +402,31 @@
     return { unit: $('unit').value, step: Number($('step').value) || 0, source: $('source').value, task: $('task').value, max: $('max').value.trim(), date: $('date').value, released: $('released').checked };
   }
 
+  // Students who have moved on to the next course are listed for final marks, which arrive after they have left.
+  const movedGroup = () => `Now on ${courseInfo(levelAfter(view.course)).title}`;
+
+  // Final marks: one press fills in what each part is called and out of.
+  function showFinal() {
+    const box = $('finalParts');
+    const parts = FINAL_PARTS[view.course] || [];
+    box.hidden = !parts.length || !isFinal({ source: $('source').value });
+    if (box.hidden) return;
+    box.innerHTML = '';
+    box.append('Fill in the details for: ');
+    parts.forEach(p => {
+      const b = el('button', 'btn btn-secondary', `${p.task} (out of ${p.max})`);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        $('task').value = `${p.task} ${($('date').value || new Date().toISOString()).slice(0, 4)}`; // the year keeps each year group's marks apart
+        $('max').value = p.max;
+        $('unit').value = [...$('unit').options].some(o => o.value === p.unit) ? p.unit : '';
+        fillSteps(0);
+        check();
+      });
+      box.appendChild(b);
+    });
+  }
+
   const changedEntries = () => entries.filter(e => e.value.trim() !== e.saved);
   const allDetails = () => JSON.stringify([details(), setupValue()]);
   const dirty = () => Boolean(open) && (changedEntries().length > 0 || allDetails() !== detailsBefore);
@@ -425,7 +452,8 @@
     list.innerHTML = '';
     const group = $('group').value;
     // A changed mark stays on show when another class is chosen, so nothing is saved unseen.
-    entries.filter(e => !group || e.groups.includes(group) || e.value.trim() !== e.saved).forEach((e, i) => {
+    const final = isFinal({ source: $('source').value });
+    entries.filter(e => !e.moved || final || group || e.saved || e.value.trim()).filter(e => !group || e.groups.includes(group) || e.value.trim() !== e.saved).forEach((e, i) => {
       const row = el('li');
       const label = el('label', null, e.email);
       label.htmlFor = 'mark' + i;
@@ -490,7 +518,7 @@
   $('group').addEventListener('change', drawList);
   $('unit').addEventListener('change', () => { fillSteps(0); check(); });
   ['source', 'task', 'max', 'date', 'step', 'released'].forEach(id => $(id).addEventListener('input', check));
-  $('source').addEventListener('change', showSetup);
+  $('source').addEventListener('change', () => { showSetup(); showFinal(); drawList(); });
   ['topics', 'questions', 'revision'].forEach(k => setupBox(k).addEventListener('input', check));
   $('task').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('max').focus(); } });
   $('max').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const box = list.querySelector('input'); if (box) box.focus(); } });

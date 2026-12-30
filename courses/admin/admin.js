@@ -107,9 +107,10 @@
 
   // Made-up students for the demo (demo-class.js), built with the same rules as the real sheet.
   let demoState = null;
+  const demoView = () => adminView(demoState).filter(c => c.students.length); // National 5 is only there for what they bring from it
   async function demoData() {
-    demoState = demoClass(await courseInfo('higher'));
-    return { ok: true, email: 'demo.teacher@example.org', courses: adminView(demoState) };
+    demoState = demoClass(await courseInfo('higher'), await courseInfo('n5'));
+    return { ok: true, email: 'demo.teacher@example.org', courses: demoView() };
   }
 
   async function load() {
@@ -192,8 +193,17 @@
     groupFilter.appendChild(new Option('All groups', ''));
     groups.forEach(g => groupFilter.appendChild(new Option(g, g)));
     groupFilter.hidden = !groups.length;
+    const sortBefore = document.getElementById('sortBefore'), from = beforeCourse();
+    sortBefore.textContent = `Sort: most to build on from ${courseTitle(from)}`;
+    sortBefore.hidden = sortBefore.disabled = !from;
+    if (!from && sortBy.value === 'before') sortBy.value = 'email';
     renderTable();
   }
+
+  // What students bring from the course before (National 5, on Higher). A sheet whose script is older sends none.
+  const needs = s => (s.brought && s.brought.needs) || [];
+  const beforeCourse = () => (selected.students.find(s => s.brought) || { brought: {} }).brought.course || '';
+  const markText = m => `${m.mark}/${m.max} (${m.percent}%)`;
 
   function visibleStudents() {
     const q = search.value.trim().toLowerCase();
@@ -206,6 +216,7 @@
       active: (a, b) => (b.lastActive || '').localeCompare(a.lastActive || ''),
       inactive: (a, b) => (a.lastActive || '').localeCompare(b.lastActive || ''),
       // Most steps rated 1–2 first, then lowest average; students who haven't rated go last.
+      before: (a, b) => needs(b).length - needs(a).length,
       confidence: (a, b) => (b.lowConfidence - a.lowConfidence) || ((a.confidence || 9) - (b.confidence || 9))
     }[sortBy.value];
     return list.sort(by);
@@ -222,11 +233,13 @@
 
     renderQuestions(students);
     renderStuck(students);
+    renderBefore(students);
     renderSupport(students);
     renderReviews(students);
     table.innerHTML = '';
     const head = table.createTHead().insertRow();
-    ['Student', 'Overall', 'Confidence'].forEach(h => head.appendChild(el('th', null, h)));
+    const from = beforeCourse(), columns = units.length + (from ? 6 : 5);
+    ['Student', 'Overall', 'Confidence'].concat(from ? `From ${courseTitle(from)}` : []).forEach(h => head.appendChild(el('th', null, h)));
     units.forEach(u => {
       const info = unitInfo(selected.course, u);
       const th = el('th', 'unit-col', `${info.emoji || ''} ${info.title}`.trim());
@@ -239,7 +252,7 @@
     if (!students.length) {
       const row = body.insertRow();
       const cell = row.insertCell();
-      cell.colSpan = units.length + 5;
+      cell.colSpan = columns;
       cell.className = 'no-students';
       cell.textContent = selected.students.length ? 'No students match.' : 'Nobody is registered for this course yet. Add them to the Access tab.';
       return;
@@ -262,6 +275,7 @@
       wrap.append(bar, el('span', null, pct(s.done, s.total) + '%'));
       overall.appendChild(wrap);
       row.insertCell().appendChild(confidenceBadge(s));
+      if (from) row.insertCell().appendChild(beforeBadge(s));
 
       units.forEach(u => {
         const cell = row.insertCell();
@@ -270,6 +284,8 @@
         cell.className = 'unit-cell' + (p.badge ? ' complete' : '');
         cell.append(p.badge ? `🏅 ${p.done}/${p.total}` : `${p.done}/${p.total}`);
         if (p.attempts >= 3) cell.appendChild(el('span', 'warn', '⚠'));
+        const build = needs(s).filter(n => n.unit === u).length;
+        if (build) cell.appendChild(el('span', 'low-conf', '🧱'));
         if (p.lowConfidence) cell.appendChild(el('span', 'low-conf', '😟'));
         const mini = el('span', 'mini');
         const m = el('i');
@@ -277,7 +293,8 @@
         mini.appendChild(m);
         cell.appendChild(mini);
         cell.title = (p.current ? `Up next: step ${p.current.step}${p.current.section ? ' (' + p.current.section + ')' : ''}` : 'Unit complete') +
-          (p.lowConfidence ? `\nNot confident about ${p.lowConfidence} step${p.lowConfidence === 1 ? '' : 's'}` : '');
+          (p.lowConfidence ? `\nNot confident about ${p.lowConfidence} step${p.lowConfidence === 1 ? '' : 's'}` : '') +
+          (build ? `\n${build} step${build === 1 ? '' : 's'} to come build${build === 1 ? 's' : ''} on something they found hard in ${courseTitle(from)}` : '');
       });
 
       row.insertCell().textContent = `${s.badges}`;
@@ -291,19 +308,20 @@
         if (openRows.has(s.email)) openRows.delete(s.email); else openRows.add(s.email);
         renderTable();
       });
-      if (openRows.has(s.email)) detailRow(body, s, units);
+      if (openRows.has(s.email)) detailRow(body, s, units, columns);
     });
   }
 
-  function detailRow(body, s, units) {
+  function detailRow(body, s, units, columns) {
     const row = body.insertRow();
     row.className = 'detail';
     const cell = row.insertCell();
-    cell.colSpan = units.length + 5;
+    cell.colSpan = columns;
     const report = el('a', 'btn btn-secondary report-link', '📄 Progress report…');
     report.href = `report.html?c=${encodeURIComponent(selected.course)}&s=${encodeURIComponent(s.email)}${demo ? '&demo' : ''}`;
     cell.appendChild(report);
     const list = el('ul', 'detail-list');
+    if (s.brought) list.appendChild(beforeItem(s.brought));
     units.forEach(u => {
       const p = s.units[u];
       if (!p) return;
@@ -353,6 +371,19 @@
         else if (fine) rated.appendChild(el('span', 'muted', fine === 1 ? 'Confident about the other rated step' : `Confident about the other ${steps(fine)}`));
         item.appendChild(rated);
       }
+      const build = needs(s).filter(n => n.unit === u);
+      const tests = s.brought && s.brought.units[u];
+      if (build.length || tests) {
+        const box = el('div', 'linked-list');
+        box.appendChild(el('span', 'muted', `From ${courseTitle(s.brought.course)}:`));
+        if (tests) tests.tasks.forEach(t => box.appendChild(el('div', 'linked-line' + (t.percent < BEFORE_LOW ? ' warn' : ''), `📋 ${t.task}: ${markText(t)}`)));
+        build.forEach(n => {
+          const line = el('div', 'linked-line', `🧱 ${stepName(n)}`);
+          line.appendChild(el('span', 'muted', ` builds on ${n.from.map(l => `${l.name} (${beforeReasons(l)})`).join('; ')}`));
+          box.appendChild(line);
+        });
+        item.appendChild(box);
+      }
       if (p.linked && p.linked.length) {
         const box = el('div', 'linked-list');
         box.appendChild(el('span', 'muted', 'Other levels tried:'));
@@ -377,6 +408,55 @@
       list.appendChild(item);
     }
     cell.appendChild(list);
+  }
+
+  // The course before, in the table: the final mark, and how many steps to come build on something they found hard.
+  function beforeBadge(s) {
+    const box = el('span', 'conf-badge');
+    if (!s.brought) { box.textContent = '—'; box.title = 'Nothing recorded'; box.classList.add('muted'); return box; }
+    const f = s.brought.final;
+    if (f) box.append(f.total ? markText(f.total) : f.paper ? `Paper ${markText(f.paper)}` : `Assignment ${markText(f.assignment)}`);
+    if (needs(s).length) box.appendChild(el('span', 'conf-low before-count', `🧱 ${needs(s).length} to build on`));
+    if (!box.childNodes.length) box.textContent = `${s.brought.done}/${s.brought.total} steps`;
+    return box;
+  }
+
+  function beforeItem(b) {
+    const item = el('li');
+    item.appendChild(el('b', null, `🧱 From ${courseTitle(b.course)} · ${b.done} of ${b.total} steps`));
+    const f = b.final;
+    if (!f) item.appendChild(el('div', 'muted', 'No final marks yet. Add them in the markbook.'));
+    else [['Question paper', f.paper], ['Assignment', f.assignment], ['Total', f.total]].filter(x => x[1]).forEach(([name, m]) => item.appendChild(el('div', m.percent < BEFORE_LOW ? 'warn' : null, `${name}: ${markText(m)}`)));
+    item.appendChild(el('div', 'muted', b.needs.length ? `${b.needs.length} step${b.needs.length === 1 ? '' : 's'} to come build on something they found hard` : 'Nothing found hard that a step to come builds on'));
+    return item;
+  }
+
+  // Steps to come that build on something students (those shown) found hard in the course before, in course
+  // order, so the teacher can plan support before the class gets there.
+  function renderBefore(students) {
+    const groups = beforeGroups(selected.units, students);
+    const box = document.getElementById('beforeBox');
+    box.hidden = !groups.length;
+    if (!groups.length) return;
+    const people = new Set(groups.flatMap(g => g.students.map(x => x.email))).size;
+    const holder = document.getElementById('beforeList');
+    document.getElementById('beforeSummary').textContent = `🧱 From ${courseTitle(beforeCourse())}: ${groups.length} step${groups.length === 1 ? '' : 's'} to come where ${people} student${people === 1 ? '' : 's'} may need support. Show who and why`;
+    holder.innerHTML = '';
+    holder.appendChild(el('p', 'muted', 'In course order. A name goes when that student finishes the step, or rates it 🙂 or 😄.'));
+    groups.forEach(g => {
+      const info = unitInfo(selected.course, g.unit);
+      const row = el('div', 'support-row');
+      row.appendChild(el('div', 'support-step', `${info.emoji || ''} ${info.title} · ${stepName(g)}`.trim()));
+      const who = el('div', 'support-who');
+      who.appendChild(el('span', 'support-count', `${g.students.length} student${g.students.length === 1 ? '' : 's'}`));
+      g.students.forEach(x => {
+        const chip = el('span', 'conf-chip', `${x.email.split('@')[0]}: ${x.from.map(l => `${l.name} (${beforeReasons(l)})`).join('; ')}`);
+        chip.title = x.email;
+        who.appendChild(chip);
+      });
+      row.appendChild(who);
+      holder.appendChild(row);
+    });
   }
 
   function addMarks(item, marks, practice) {
@@ -476,7 +556,7 @@
       const made = letThroughRows(emails, g.course, g.unit, g.step, demoState);
       if (!made.ok) throw new Error(made.error);
       made.rows.forEach(row => demoState.activity.push(Object.assign({ time: new Date().toISOString() }, row)));
-      return { ok: true, courses: adminView(demoState) };
+      return { ok: true, courses: demoView() };
     }
     return post({ action: 'let-through', course: g.course, unit: g.unit, step: g.step, students: emails });
   }
@@ -627,7 +707,7 @@
       const made = reflectionReply(reply.course, reply, demoState.reflections);
       if (!made.ok) throw new Error(made.error);
       demoState.reflections[made.index] = made.row;
-      return { ok: true, courses: adminView(demoState) };
+      return { ok: true, courses: demoView() };
     }
     return post(Object.assign({ action: 'reflect-reply' }, reply));
   }
@@ -638,7 +718,7 @@
       if (!made.ok) throw new Error(made.error);
       const now = new Date().toISOString();
       made.rows.forEach(row => demoState.activity.push(Object.assign({ time: now }, row)));
-      return { ok: true, courses: adminView(demoState) };
+      return { ok: true, courses: demoView() };
     }
     return post({ action: 'review-request', requests, note });
   }
@@ -735,6 +815,8 @@
     const units = selected.units;
     const header = ['email', 'groups', 'overall %', 'steps done', 'steps total', 'badges', 'last active', 'average confidence', 'steps rated low']
       .concat(units.flatMap(u => [`${unitInfo(selected.course, u).title} done`, `${unitInfo(selected.course, u).title} total`, `${unitInfo(selected.course, u).title} badge`]));
+    const from = beforeCourse(), title = courseTitle(from);
+    if (from) header.push(`${title} question paper`, `${title} assignment`, `${title} total`, `${title} total %`, `steps to build on from ${title}`);
     // One column for each marked task, oldest first.
     const taskOf = m => [m.unit, m.source, m.task].join('|').toLowerCase();
     const tasks = new Map();
@@ -748,6 +830,10 @@
         const p = s.units[u];
         row.push(p ? p.done : '', p ? p.total : '', p && p.badge ? 'yes' : '');
       });
+      if (from) {
+        const f = (s.brought && s.brought.final) || {}, mark = m => (m ? m.mark : '');
+        row.push(mark(f.paper), mark(f.assignment), mark(f.total), f.total ? f.total.percent : '', s.brought ? needs(s).length : '');
+      }
       tasks.forEach((_, key) => { const m = (s.marks || []).find(x => taskOf(x) === key); row.push(m ? m.mark : ''); });
       lines.push(row.map(cell).join(','));
     });

@@ -134,6 +134,12 @@
 .support-groups { margin: 0 0 1rem; border: 1px solid rgba(var(--bad-rgb),0.4); border-radius: 12px; background: rgba(var(--bad-rgb),0.06); }
 .support-groups summary { cursor: pointer; padding: 0.7rem 1rem; font-size: 0.85rem; color: var(--heading); }
 .support-groups summary:focus-visible { outline: 3px solid var(--purple-light); outline-offset: 2px; }
+.before-groups .muted { font-size: 0.78rem; color: var(--muted); }
+.before-groups { border-color: rgba(var(--teal-rgb),0.45); background: rgba(var(--teal-rgb),0.06); }
+.before-count { color: var(--teal); background: rgba(var(--teal-rgb),0.12); border-color: rgba(var(--teal-rgb),0.45); }
+.detail-list .linked-line.warn { margin-left: 0; }
+.m-final { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 0.9rem; font-size: 0.8rem; color: var(--muted); }
+.m-final .btn { padding: 0.35rem 0.9rem; font-size: 0.78rem; }
 #questionBox { border-color: rgba(var(--info-rgb),0.5); background: rgba(var(--info-rgb),0.06); }
 #questionList { padding: 0 1rem 0.8rem; display: grid; gap: 0.7rem; }
 .question-row { padding-top: 0.6rem; border-top: 1px solid var(--purple-border); font-size: 0.82rem; overflow-wrap: anywhere; }

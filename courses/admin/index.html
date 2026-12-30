@@ -87,6 +87,7 @@
             <option value="active">Sort: recently active</option>
             <option value="inactive">Sort: longest inactive</option>
             <option value="confidence">Sort: least confident</option>
+            <option value="before" id="sortBefore" hidden disabled></option>
           </select>
         </div>
         <button class="btn btn-secondary" id="csv" type="button">Download CSV</button>
@@ -99,6 +100,10 @@
         <summary id="stuckSummary"></summary>
         <div class="support-list" id="stuckList"></div>
       </details>
+      <details class="support-groups before-groups" id="beforeBox" hidden>
+        <summary id="beforeSummary"></summary>
+        <div class="support-list" id="beforeList"></div>
+      </details>
       <details class="support-groups" id="supportGroups" hidden>
         <summary id="supportSummary"></summary>
         <div id="supportList"></div>
@@ -110,7 +115,7 @@
       <div class="table-wrap">
         <table class="progress-table" id="table"></table>
       </div>
-      <p class="admin-key">Click a student for details and their progress report. 🏅 badge earned (every step done, and the badge mark in every quiz or in a check test) · ⚠ 3 or more wrong check answers · 😟 a step in this unit rated not confident or a bit unsure · — unit not given to this student</p>
+      <p class="admin-key">Click a student for details and their progress report. 🏅 badge earned (every step done, and the badge mark in every quiz or in a check test) · ⚠ 3 or more wrong check answers · 😟 a step in this unit rated not confident or a bit unsure · 🧱 a step still to do that builds on something they found hard in the course before · — unit not given to this student</p>
     </section>
   </div>
 
