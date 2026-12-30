@@ -636,9 +636,6 @@
 .activity-key { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.72rem; color: var(--muted); }
 .activity-key .activity-day { width: 13px; }
 .activity-key .activity-day.frozen { margin-left: 0.8rem; }
-.activity-list { margin-top: 0.7rem; font-size: 0.8rem; color: var(--text); }
-.activity-list summary { cursor: pointer; color: var(--muted); }
-.activity-list ul { margin: 0.5rem 0 0 1.2rem; }
 @media (max-width: 600px) { .activity-grid { gap: 2px; } .activity-day { border-radius: 2px; } }
 
 /* The top of My courses: the activity map goes to the right of the streak, weekly questions and study timer
@@ -657,7 +654,6 @@
   /* The questions that save a streak make the left side much taller, so there nothing is stretched. */
   .my-week:has(.streak-challenge) > * { flex: none; }
   .my-top-grid:has(.streak-challenge) > .activity { align-self: start; }
-  .my-top-grid:has(.activity-list[open]) > .my-week { align-self: start; } /* nor when the map's list is open */
 }
 
 /* ── Confidence rating on each step (learn.js confidenceBox) ── */

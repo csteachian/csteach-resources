@@ -88,7 +88,7 @@ const Streak = (function () {
 
     const grid = el('div', 'activity-grid');
     grid.style.setProperty('--weeks', weeks);
-    grid.setAttribute('aria-hidden', 'true'); // the list below says the same
+    grid.setAttribute('aria-hidden', 'true'); // screen readers get the list below instead
     const place = (node, column, row) => { node.style.gridColumn = column; node.style.gridRow = row; grid.appendChild(node); };
     ['Mon', '', 'Wed', '', 'Fri', '', ''].forEach((name, i) => { if (name) place(el('span', 'activity-label', name), 1, i + 2); });
     const hint = 'Point at or tap a square to see that day.';
@@ -126,9 +126,9 @@ const Streak = (function () {
     readout.setAttribute('aria-hidden', 'true');
     box.append(grid, readout, key);
     if (list.children.length) {
-      const details = el('details', 'activity-list');
-      details.append(el('summary', null, 'See this as a list'), list);
-      box.appendChild(details);
+      const words = el('div', 'sr-only'); // the map in words, for screen readers only
+      words.appendChild(list);
+      box.appendChild(words);
     }
   }
 
