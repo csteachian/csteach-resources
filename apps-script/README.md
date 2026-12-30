@@ -36,6 +36,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released`, `hidden` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 | **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
 | **CheckTests** | `course`, `unit`, `source`, `task`, `topics`, `questions`, `revision` | What was in each check test, filled in from the markbook. Made automatically. |
+| **UnitPasses** | `email`, `course`, `unit`, `standards`, `passed`, `by`, `updated` | Written by the script: the official units' standards a student has met, and when they passed (see *Official unit passes* below). Made automatically. |
 
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
 For National 5 (course `n5`) they are `cs`, `wdd`, `sdd`, `dbdd`, `assignment` and `revision`.
@@ -331,6 +332,30 @@ outside the lessons, such as Achieve homework, check tests and prelims.
 You can edit the **Marks** tab by hand too; `released` is *yes* or *no*, and `hidden` is *yes* when the student has hidden it. The script leaves alone any row whose
 mark isn't a number.
 
+### Official unit passes
+
+*N5 Units* (course `n5units`) is for students who are not sitting the National 5 exam. It has Qualifications Scotland's two
+[freestanding units](https://www.sqa.org.uk/sqa/81105.html) at SCQF level 5, Software Design and Development and Information System
+Design and Development, which are not the same as this site's N5 units. Under each assessment standard are the National 5
+lessons that help with it. Nothing is locked, and there are no badges.
+
+To set it up, open the *Course builder*, choose *➕ New course…*, type `n5units`, press *Open*, choose *N5 Units* in
+*Start from*, then *Save to sheet*. (Or import `n5units-lessons.csv` into **Lessons**.) Give it to a student with a row in
+**Access**: their email, `n5units` and `all`. You can delete their `n5` row or keep it.
+
+**Lessons they finished in National 5 count.** The script matches them by title, so use the same titles in both courses. It reads
+the student's `n5` rows in **Progress** and **Activity** and copies nothing.
+
+**Unit passes** in the teachers' menu (`courses/admin/passes.html`) lists each student with the standards of a unit. Tick a
+standard once you have seen evidence of it; it saves as you go. *Confirm unit pass* works once enough are ticked (6 of 8, and 6 of 9). The student
+sees the ticks in their lessons, and *My unit passes* on My courses, which stays there when they move on to another course.
+To untick below what a pass needs, take back the pass first.
+
+The **UnitPasses** tab has one row per student per unit. This is a record for you and the student: the official award depends on the
+entry and result your school sends to Qualifications Scotland. Their assessment packs are secure, so never put them on this site.
+
+The standards are in `UNIT_COURSES` in `courses/vle-rules.js`, and the lessons in `courses/data/n5units.json`.
+
 ### Reflections after a check test
 
 When you show students their marks for a task from *Check test*, each student with a mark is asked to fill in
@@ -461,7 +486,7 @@ an id such as `games-club`) and press *Open*. Each unit has its steps in order; 
 section title, a **focus** (what the step is about, such as *Two's complement*; students see it
 in the step's heading and the dashboard uses it for confidence ratings), its items (type, title, link, main/support/extension, and who it is for), any
 check questions, and any links to other levels. Use ↑ ↓ ✕ to reorder or remove, then *Save to sheet*. *Start from a course file*
-fills the builder from `courses/data/higher.json`, `ah.json` or `n5.json`.
+fills the builder from `courses/data/higher.json`, `ah.json`, `n5.json` or `n5units.json`.
 
 Saving replaces only that course's rows (other courses are untouched), and students see the change
 on their next click. Only accounts in **Admins** can load or save. If someone edits the same course in
