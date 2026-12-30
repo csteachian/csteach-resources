@@ -413,9 +413,10 @@ script never sends them to the teacher pages, and students are told so. They are
 - Each student has one row per test in **Reflections**, updated when they save. The test's description is in
   **CheckTests**. Both follow a task if you rename it in the markbook, and stay in the sheet if you delete it.
 
-### From National 5 into Higher
+### From National 5 into Higher, and Higher into Advanced Higher
 
-When a student moves up, their National 5 work is kept and used to show where they may need support in Higher. There is
+When a student moves up, their work is kept and used to show where they may need support in the next course. This section
+describes National 5 into Higher; Higher into Advanced Higher works the same way, one level up. There is
 nothing to copy or export: it is read from the same tabs, by email. It works even if you delete their `n5` row in
 **Access**, as long as they sign in with the same email and their rows stay in **Progress**, **Activity** and **Marks**.
 
@@ -431,6 +432,7 @@ doesn't pick out steps, as it doesn't say which topic was hard. The same goes fo
 **Which Higher steps.** `BUILDS_ON` in `courses/vle-rules.js` lists the National 5 lessons that each Higher lesson builds on, by
 title. A lesson renamed in the sheet isn't matched. To add a match, or replace one, put an *easier* link to the National 5
 lesson in the Higher step (see *Links to other levels*). Both courses need to be in **Lessons**.
+Some Advanced Higher lessons, such as PHP variables, have no match because nothing in Higher leads to them.
 
 **On the dashboard,** choose Higher:
 
@@ -441,7 +443,7 @@ lesson in the Higher step (see *Links to other levels*). Both courses need to be
 **The student** sees *Worth a look back at National 5 first* on a step once they reach it, with the National 5 lesson to open there. Marks you
 haven't shown them are never used for this. The note, and their name on the dashboard, goes when they finish the step or rate it 🙂 or 😄.
 
-**Final marks.** In the markbook, choose National 5, press *Add marks* and choose *Qualifications Scotland*. *Question paper* and
+**Final marks.** In the markbook, choose National 5 (or Higher), press *Add marks* and choose *Qualifications Scotland*. *Question paper* and
 *Assignment* fill in the name, year, total (80 and 40) and unit. Students who are now on Higher are listed too, even if
 they have left National 5. If someone has two sets of marks, the newest date is used. The marks are hidden from students until you show them.
 

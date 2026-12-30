@@ -2692,18 +2692,19 @@ function studentGroupNames(email, course, access) {
     .flatMap(r => String(r.groups || '').split(',').map(g => g.trim()).filter(Boolean))));
 }
 
-/* ── What a student brings from the level before (National 5 into Higher) ──
- * Nothing is copied when a student moves up: their National 5 rows stay in Activity, Progress and Marks, under the
- * same email, and are read from there. It doesn't matter if their National 5 row in Access has been deleted.
- *   A National 5 lesson needs support if they last rated it 1 or 2, the average of its marks and best quiz scores
+/* ── What a student brings from the level before (National 5 into Higher, Higher into Advanced Higher) ──
+ * Nothing is copied when a student moves up: their old rows stay in Activity, Progress and Marks, under the
+ * same email, and are read from there. It doesn't matter if their row for the old course in Access has been deleted.
+ *   A lesson in the old course needs support if they last rated it 1 or 2, the average of its marks and best quiz scores
  *   is under BEFORE_LOW, or they got one of its check questions wrong ANSWER_AFTER times or more.
- * That is shown on the Higher steps that build on the lesson: the ones in BUILDS_ON, and any step with an easier link
- * to it (Links tab). It stops when the student finishes the Higher step, or rates it 3 or 4.
+ * That is shown on the steps that build on the lesson: the ones in BUILDS_ON, and any step with an easier link
+ * to it (Links tab). It stops when the student finishes the new step, or rates it 3 or 4.
  */
-const LEVEL_BEFORE = { higher: 'n5' };
+const LEVEL_BEFORE = { higher: 'n5', ah: 'higher' };
 const BEFORE_LOW = 50; // per cent, as for "areas to focus on" in progress reports
 
-// [unit, Higher lesson, National 5 lessons it builds on (same unit)], by title, so it still works when steps are reordered.
+// [unit, lesson, lessons it builds on in the course before], by title, so it still works when steps are reordered.
+// A lesson it builds on is in the unit with the same id, or is written [unit, title].
 const BUILDS_ON = { higher: [
   ['cs', 'Lesson 1 - Binary', 'Lesson 101 - Introduction to Binary'],
   ['cs', "Lesson 2 - Two's Complement", 'Lesson 101 - Introduction to Binary'],
@@ -2753,12 +2754,32 @@ const BUILDS_ON = { higher: [
   ['wdd', 'WDD 1702 - JavaScript', 'Lesson 212 - JavaScript'],
   ['wdd', 'WDD 1801 - Usability Testing', 'Lesson 213 - Testing'],
   ['wdd', 'WDD 1803 - Compatibility Testing and Evaluation', 'Lesson 213 - Testing', 'Lesson 214 - Evaluation']
+], ah: [
+  ['analysis', 'Lesson 201 - UML Use Case Diagrams', ['sdd', 'SDD 203 - Analysis: Requirements']],
+  ['sdd', 'AH SD 1.1 Data Structures 1 - 1D Array of Records, OOP Class', 'SDD 801 - Records and Array of Records', 'SDD 803 - Subroutines + Parameter Passing'],
+  ['sdd', 'AH SD 1.1 Data Structures 2 - 2D Arrays, Linked List', 'SDD 704 - 1D Array Recap & Parallel 1D Arrays', 'SDD 801 - Records and Array of Records'],
+  ['sdd', 'AH SD 3 Standard Algorithms - Binary Search', 'SDD 805 - Linear Search & Counting Occurrences', 'SDD 1001 - Finding Min + Max'],
+  ['dbdd', 'AH DBDD 1 ERD - Strong and Weak Entities', 'DBDD 1503 - ERD & EOD'],
+  ['dbdd', 'AH DBDD 2 Relationship Participation', 'DBDD 1503 - ERD & EOD'],
+  ['dbdd', 'DBDD 304 - Data Dictionary', 'DBDD 1502 - Requirements & Data Dictionary'],
+  ['dbdd', 'AH DD 107 - Query Design for Projects', 'DBDD 1601 - Compound Keys + Query Design'],
+  ['dbdd', 'DBDD 309 - SQL DROP', 'DBDD 1701 - DELETE Statement'],
+  ['dbdd', 'AH DD 307 - SQL HAVING', 'DBDD 1603 - Aggregate Functions'],
+  ['dbdd', 'AH DD 305 - Subqueries', 'DBDD 1601 - Compound Keys + Query Design', 'DBDD 1603 - Aggregate Functions'],
+  ['dbdd', 'AH DD 306 - Logical Operators', 'DBDD 1601 - Compound Keys + Query Design'],
+  ['wdd', '1302 - Higher Recap: User Interface Design', 'WDD 1502 - Requirements & Website Structure', 'WDD 1503 - User interface design'],
+  ['wdd', 'AH Web Development - CSS Media Query', 'WDD 1604 - CSS Positioning', 'WDD 1701 - CSS Nav Bar, Margins, Padding'],
+  ['wdd', 'AH Web Development - HTML', 'WDD 1601 - HTML Semantic Tags & Forms', 'WDD 1603 - HTML Forms 2: SELECT + Validation'],
+  ['wdd', 'AH Web Development - Accessing results of a DB query', ['dbdd', 'DBDD 1601 - Compound Keys + Query Design']],
+  ['wdd', 'WDD 409 - Evaluation', 'WDD 1803 - Compatibility Testing and Evaluation'],
+  ['testing', 'AH Persona Testing', ['wdd', 'WDD 1801 - Usability Testing']]
 ] };
 
 // Final marks from Qualifications Scotland go in the markbook with this as where they are from.
 const FINAL_SOURCE = 'Qualifications Scotland';
-// What each part is out of (National 5 course specification, version 3.0, May 2023).
-const FINAL_PARTS = { n5: [{ task: 'Question paper', max: 80, unit: '' }, { task: 'Assignment', max: 40, unit: 'assignment' }] };
+// What each part is out of. National 5 and Higher are the same (course specifications, version 3.0, May 2023).
+const PAPER_AND_ASSIGNMENT = [{ task: 'Question paper', max: 80, unit: '' }, { task: 'Assignment', max: 40, unit: 'assignment' }];
+const FINAL_PARTS = { n5: PAPER_AND_ASSIGNMENT, higher: PAPER_AND_ASSIGNMENT };
 const isFinal = row => norm(row.source) === norm(FINAL_SOURCE);
 
 const averageOf = list => (list.length ? Math.round(list.reduce((n, p) => n + p, 0) / list.length) : null);
@@ -2837,7 +2858,7 @@ function supportBefore(email, course, data) {
   // Every item's title is looked at, as a teacher may have put something else first in the step.
   const stepsCalled = (id, unit, title) => Array.from(new Set(data.lessons.filter(r => norm(r.course) === id && norm(r.unit) === unit && cleanTitle(r.title) === cleanTitle(title)).map(r => Number(r.step) || 1)));
   (BUILDS_ON[norm(course)] || []).forEach(([unit, title, ...from]) => {
-    const lessons = from.flatMap(t => stepsCalled(before, unit, t)).map(step => weak.get(unit + '|' + step)).filter(Boolean);
+    const lessons = from.map(t => (Array.isArray(t) ? t : [unit, t])).flatMap(([at, t]) => stepsCalled(before, at, t).map(step => weak.get(at + '|' + step))).filter(Boolean);
     if (lessons.length) stepsCalled(norm(course), unit, title).forEach(step => lessons.forEach(l => add(unit + '|' + step, l)));
   });
   (data.links || []).filter(r => norm(r.course) === norm(course) && norm(r.to_course) === before && linkLevel(r.level) === 'easier' && !String(r.link || '').trim() && isForStudent(r, email, studentGroups(email, course, data.access)))
@@ -3039,7 +3060,7 @@ function adminView(data) {
         confidence: rated ? Math.round(ratingSum / rated * 10) / 10 : null, // average rating
         rated: rated,
         lowConfidence: low, // steps rated 1 or 2
-        brought: broughtForward(student.email, course, rows, view, data), // from National 5, for Higher
+        brought: broughtForward(student.email, course, rows, view, data), // from National 5 for Higher, or from Higher for Advanced Higher
         reviewsOpen: reviewsOpen, // reviews asked for and not yet done
         marks: rows.marks.filter(r => norm(r.course) === course).map(markRow).filter(Boolean).sort(newestFirst) // the markbook, released or not
           .map(m => (isReflected(m) ? Object.assign(m, { reflection: teacherReflection(reflections.get(taskKey(m))) }) : m)),
