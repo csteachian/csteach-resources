@@ -530,7 +530,7 @@ Questions come from the **Checks** tab and an optional **Challenges** tab, which
 finished that step. [`challenges-example.csv`](challenges-example.csv) has 25 example Higher questions:
 import it into Challenges. Answers are never sent to the browser.
 
-**My activity**, on *My courses*, is a map of up to 26 weeks with a square for each day, darker
+**My activity**, on *My courses*, beside the streak (under the courses on a phone), is a map of up to 26 weeks with a square for each day, darker
 or brighter the more steps and practice were finished. Holiday weeks are striped. Only the student sees it.
 
 Try it in the demo: `courses/my.html?demo` has *Pretend I missed a week*, *Pretend I missed two weeks* and
@@ -559,7 +559,8 @@ Try it in the demo: `courses/study.html?demo` has *Skip to the last 5 seconds*.
 ### Weekly questions on finished steps
 
 *My courses* gives each student up to **5 questions a week on steps they have already finished**, so
-topics come back after a gap. Weeks start on Monday (UK time).
+topics come back after a gap. They open in a pop-up, and a student can close it and carry on later: each answer is
+saved as it is marked. Weeks start on Monday (UK time).
 
 | After the student… | the step comes back |
 | --- | --- |
