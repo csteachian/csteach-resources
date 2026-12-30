@@ -237,10 +237,10 @@ async function demoLinkedLessons(courseId, base) {
   return files.flatMap(file => demoFocus(lessonRows(file, new URL(base + '../', location.href).href)));
 }
 
-/** Two National 5 lessons the demo student found hard, which Higher steps build on. */
-function demoBefore(email) {
-  const rated = (step, rating) => ({ email, course: 'n5', unit: 'cs', step, item: 'Confidence', event: 'confidence', detail: String(rating), time: new Date(Date.now() - 200 * 86400000).toISOString() });
-  return [rated(1, 2), rated(3, 1), rated(5, 4)];
+/** What the demo student rated in the course before this one. The first ones were hard, and steps here build on them. */
+function demoBefore(email, courseId) {
+  const rated = { higher: [['cs', 1, 2], ['cs', 3, 1], ['cs', 5, 4]], ah: [['dbdd', 2, 2], ['sdd', 9, 1], ['dbdd', 1, 4]] }[courseId] || [];
+  return rated.map(([unit, step, rating]) => ({ email, course: LEVEL_BEFORE[courseId], unit, step, item: 'Confidence', event: 'confidence', detail: String(rating), time: new Date(Date.now() - 200 * 86400000).toISOString() }));
 }
 
 /** The demo student's saved progress and activity for one course (from the lessons page demo). */

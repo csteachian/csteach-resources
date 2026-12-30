@@ -1204,14 +1204,14 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
 {
   const { BUILDS_ON, FINAL_SOURCE, FINAL_PARTS, finalMarks, supportBefore, beforeGroups, beforeReasons, movedOn } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
   const file = id => lessonRows(require(path.join(__dirname, '..', 'courses', 'data', id + '.json')), 'https://x/');
-  const lessons = file('higher').concat(file('n5'));
+  const lessons = file('higher').concat(file('n5'), file('ah'));
   // Every lesson named is in the course files, so a renamed one is noticed here.
   const has = (course, unit, title) => lessons.some(l => l.course === course && l.unit === unit && l.title === title);
-  BUILDS_ON.higher.forEach(([unit, title, ...from]) => {
-    assert.ok(has('higher', unit, title), title);
+  [['higher', 'n5'], ['ah', 'higher']].forEach(([course, before]) => BUILDS_ON[course].forEach(([unit, title, ...from]) => {
+    assert.ok(has(course, unit, title), title);
     assert.ok(from.length, title);
-    from.forEach(t => assert.ok(has('n5', unit, t), t));
-  });
+    from.forEach(t => assert.ok(Array.isArray(t) ? has(before, ...t) : has(before, unit, t), String(t)));
+  }));
 
   const n5 = (unit, step, event, item, detail) => ({ email: 'Amy@s.org', course: 'n5', unit, step, item, event, detail, time: '2026-05-01T10:00:00Z' });
   const mark = (unit, step, source, task, value, max, released, date) => ({ email: 'amy@s.org', course: 'n5', unit, step, source, task, mark: value, max, released, date: date || '2026-05-01' });
@@ -1257,6 +1257,16 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   const higher = adminView(d).find(c => c.course === 'higher');
   assert.strictEqual(higher.students.find(s => s.email === 'new@s.org').brought, null);
   assert.deepStrictEqual(beforeGroups(higher.units, higher.students).map(g => [g.unit, g.step, g.students.length]), [['cs', 11, 1], ['cs', 12, 1], ['cs', 13, 1]]);
+
+  // The same from Higher into Advanced Higher, including a lesson in another unit. National 5 isn't used there.
+  {
+    const up = { ...d, access: [{ email: 'amy@s.org', course: 'ah', units: 'all' }], progress: [],
+      activity: d.activity.concat([['wdd', 8, '1'], ['dbdd', 2, '2']].map(([unit, no, rating]) => Object.assign(n5(unit, no, 'confidence', 'Confidence', rating), { course: 'higher' }))) };
+    assert.deepStrictEqual(Array.from(supportBefore('amy@s.org', 'ah', up).keys()), ['dbdd|1', 'dbdd|2', 'testing|1']);
+    const db = courseView('amy@s.org', 'ah', up).find(u => u.unit === 'dbdd').steps[0];
+    assert.deepStrictEqual([db.lookBack.course, db.links.map(l => l.key)], ['higher', ['higher/dbdd/2']]);
+    assert.deepStrictEqual([adminView(up).find(c => c.course === 'ah').students[0].brought.course, movedOn('higher', up.access).length, FINAL_PARTS.higher.length], ['higher', 1, 2]);
+  }
 
   // Final marks, added after she has left National 5
   assert.deepStrictEqual(movedOn('n5', d.access).map(s => s.email), ['amy@s.org', 'new@s.org']);

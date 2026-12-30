@@ -101,7 +101,7 @@
       quizzes: DEMO_QUIZZES,
       // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
       progress: demoSaved(courseId).progress,
-      activity: demoSaved(courseId).activity.concat(courseId === 'higher' ? demoBefore(email) : []),
+      activity: demoSaved(courseId).activity.concat(demoBefore(email, courseId)),
       badges: demoSaved(courseId).badges,
       passMarks: DEMO_PASS_MARKS,
       marks: demoStudentMarks()

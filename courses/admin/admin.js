@@ -199,7 +199,7 @@
     renderTable();
   }
 
-  // What students bring from the course before (National 5, on Higher). A sheet whose script is older sends none.
+  // What students bring from the course before (National 5 on Higher, Higher on Advanced Higher). A sheet whose script is older sends none.
   const needs = s => (s.brought && s.brought.needs) || [];
   const beforeCourse = () => (selected.students.find(s => s.brought) || { brought: {} }).brought.course || '';
   const markText = m => `${m.mark}/${m.max} (${m.percent}%)`;
@@ -426,6 +426,9 @@
     const f = b.final;
     if (!f) item.appendChild(el('div', 'muted', 'No final marks yet. Add them in the markbook.'));
     else [['Question paper', f.paper], ['Assignment', f.assignment], ['Total', f.total]].filter(x => x[1]).forEach(([name, m]) => item.appendChild(el('div', m.percent < BEFORE_LOW ? 'warn' : null, `${name}: ${markText(m)}`)));
+    // Tests in units this course doesn't have, such as Computer Systems on Advanced Higher. The others are beside their unit.
+    Object.keys(b.units).filter(u => !selected.units.includes(u)).flatMap(u => b.units[u].tasks).filter(t => !isFinal(t))
+      .forEach(t => item.appendChild(el('div', t.percent < BEFORE_LOW ? 'warn' : null, `📋 ${t.task}: ${markText(t)}`)));
     item.appendChild(el('div', 'muted', b.needs.length ? `${b.needs.length} step${b.needs.length === 1 ? '' : 's'} to come build on something they found hard` : 'Nothing found hard that a step to come builds on'));
     return item;
   }
