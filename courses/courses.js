@@ -237,6 +237,24 @@ async function demoLinkedLessons(courseId, base) {
   return files.flatMap(file => demoFocus(lessonRows(file, new URL(base + '../', location.href).href)));
 }
 
+/** In the demo of a course for official unit passes: the lessons it shares with another course, and what the student did there. */
+async function demoUnitLessons(courseId, base) {
+  const about = UNIT_COURSES[courseId];
+  return about ? demoFocus(lessonRows(await loadJSON(`${base}data/${about.from}.json`), new URL(base + '../', location.href).href)) : [];
+}
+function demoUnitWork(courseId, lessons) {
+  const about = UNIT_COURSES[courseId];
+  if (!about) return [];
+  const done = /^Lesson (30[3-6]|10[16]|311a|401|202|210a) /;
+  return lessons.filter(l => l.course === about.from && done.test(l.title)).map(l => ({ email: DEMO_STUDENT, course: l.course, unit: l.unit, step: l.step, completed: '2026-11-20T10:00:00.000Z' }));
+}
+const DEMO_UNIT_PASSES = [
+  { email: DEMO_STUDENT, course: 'n5units', unit: 'sdd', standards: '1.1, 1.2, 1.3, 2.1, 2.2, 2.3', passed: '2026-12-11' },
+  { email: DEMO_STUDENT, course: 'n5units', unit: 'isdd', standards: '1.1, 1.3', passed: '' }
+];
+
+/** A day such as 2026-12-11 as "11 December 2026". */
+const longDay = day => new Date(day + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 /** Two National 5 lessons the demo student found hard, which Higher steps build on. */
 function demoBefore(email) {
   const rated = (step, rating) => ({ email, course: 'n5', unit: 'cs', step, item: 'Confidence', event: 'confidence', detail: String(rating), time: new Date(Date.now() - 200 * 86400000).toISOString() });

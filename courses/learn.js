@@ -35,7 +35,8 @@
   document.title = `${course.title} · My lessons`;
   document.getElementById('courseTitle').textContent = course.title;
   document.getElementById('openCourse').href = `course.html?c=${encodeURIComponent(courseId)}`;
-  document.getElementById('openCourse').hidden = Boolean(course.sheetOnly); // no public overview page
+  document.getElementById('openCourse').hidden = Boolean(course.sheetOnly || UNIT_COURSES[courseId]); // no public overview page
+  if (UNIT_COURSES[courseId]) document.getElementById('courseHow').textContent = 'Get ready for each part of your units. You can do the lessons in any order.';
   const unitInfo = id => course.units.find(u => u.id === id) || { id, title: id.charAt(0).toUpperCase() + id.slice(1), emoji: '📘' };
 
   const configured = Boolean(config.scriptUrl && config.clientId);
@@ -89,7 +90,7 @@
   async function demoApi(body) {
     const email = 'demo.student@example.org';
     if (!demoRows) {
-      demoOtherRows = await demoLinkedLessons(courseId, '');
+      demoOtherRows = (await demoLinkedLessons(courseId, '')).concat(await demoUnitLessons(courseId, ''));
       demoRows = demoFocus(lessonRows(course, new URL('../', location.href).href));
     }
     const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}');
@@ -102,11 +103,14 @@
       // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
       progress: demoSaved(courseId).progress,
       activity: demoSaved(courseId).activity.concat(courseId === 'higher' ? demoBefore(email) : []),
+      unitPasses: DEMO_UNIT_PASSES,
       badges: demoSaved(courseId).badges,
       passMarks: DEMO_PASS_MARKS,
       marks: demoStudentMarks()
     };
     if (body.action === 'streak-answer') return Streak.demo(email, body, '');
+    const before = demoUnitWork(courseId, demoOtherRows); // finished in National 5 before they moved to the units
+    data.progress = data.progress.concat(before);
     const result = handleRequest(email, courseId, body, data);
     if (!result.ok) throw new Error(result.error);
     data.progress.push(...result.add.Progress);
@@ -115,7 +119,7 @@
     data.activity.push(...result.add.Activity);
     data.badges.push(...result.add.Badges);
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
-    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity.filter(r => r.course === courseId), badges: data.badges, scores }));
+    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress.filter(r => !before.includes(r)), activity: data.activity.filter(r => r.course === courseId), badges: data.badges, scores }));
     const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, courseId, data) };
     reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher']));
     keepSession(reply);
@@ -326,7 +330,7 @@
   /** Under a unit's progress bar: how to earn its badge, and what's left once every step is done. */
   function badgeGuide(u) {
     const box = el('div', 'badge-guide');
-    if (!u.understanding || (u.badge && u.badge.how)) return box;
+    if (u.official || !u.understanding || (u.badge && u.badge.how)) return box;
     const finished = u.steps.every(isPassed);
     if (u.badge) return box; // earned by finishing the unit, and kept
     // With no quiz, only say so once they have finished: some units, such as Home, may never have a test.
@@ -342,9 +346,30 @@
     return box;
   }
 
+  /** For an official unit: the standards that make up the pass, and which the teacher has ticked off. */
+  function officialBox(unit) {
+    const o = unit.official;
+    const met = o.standards.filter(s => s.met).length;
+    const box = el('section', 'card official' + (o.passed ? ' passed' : ''));
+    box.appendChild(el('h3', null, o.passed ? '🎓 Unit passed' : 'Your unit pass'));
+    box.appendChild(el('p', 'official-sum', o.passed ? `${o.title}, ${o.level}. Passed on ${longDay(o.passed)}.`
+      : `${met} of ${o.standards.length} standards met. You need ${o.need} to pass this unit.`));
+    const list = el('ul');
+    o.standards.forEach(s => {
+      const item = el('li', s.met ? 'met' : '');
+      item.append(el('span', 'official-mark', s.met ? '✓' : '○'), el('span', null, `${s.part} ${s.id}: ${s.text}`));
+      item.appendChild(el('span', 'sr-only', s.met ? ' (met)' : ' (not met yet)'));
+      list.appendChild(item);
+    });
+    box.appendChild(list);
+    if (!o.passed) box.appendChild(el('p', 'official-note', 'Your teacher ticks a standard once they have seen you do it. The lessons below help you get ready, and you can do them in any order.'));
+    return box;
+  }
+
   function renderShelf() {
     const shelf = document.getElementById('badgeShelf');
     shelf.innerHTML = '';
+    if (units.some(u => u.official)) return; // these units are passed, and have no badges
     const earned = units.filter(u => u.badge).length;
     shelf.appendChild(el('div', 'section-label', `My badges · ${earned} of ${units.length}`));
     const row = el('div', 'badge-row');
@@ -440,6 +465,7 @@
     bar.appendChild(fill);
     head.append(bar, el('p', 'progress-label', `${done} of ${current.steps.length} steps done${known ? ` (${known} you already knew)` : ''}`), badgeGuide(current));
     content.appendChild(head);
+    if (current.official) content.appendChild(officialBox(current));
     content.appendChild(reviewsNotice(current));
     if (current.show) content.appendChild(showBox(current.show, () => startShow(current.unit, info.title)));
 
@@ -452,7 +478,7 @@
       const card = el('section', `step step-${step.state}`);
       const marker = el('div', 'step-marker', step.state === 'done' ? '✓' : step.state === 'known' ? '💡' : step.state === 'locked' ? '🔒' : String(step.step));
       const body = el('div', 'step-body');
-      body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.focus ? ` · ${step.focus}` : '') + (step.state === 'open' ? ' · up next' : step.state === 'done' ? ' · done' : step.state === 'known' ? ' · you know this' : '')));
+      body.appendChild(el('div', 'step-title', `Step ${step.step}` + (step.focus ? ` · ${step.focus}` : '') + (step.state === 'open' ? (current.official ? '' : ' · up next') : step.carried ? ` · done in ${courseTitles[UNIT_COURSES[courseId].from] || 'your last course'}` : step.state === 'done' ? ' · done' : step.state === 'known' ? ' · you know this' : '')));
       if (step.state === 'known') body.appendChild(el('p', 'step-known-note', 'You unlocked this step with “Show what you know”, so you can skip it. ' + (step.items.some(i => i.need === 'quiz')
         ? `For the unit’s badge, get ${current.understanding ? current.understanding.mark : 80}% or more in its quiz. You don’t have to do anything else here.` : 'Everything is still here if you want to look back.')));
       if (step.items.some(i => i.support && i.support.length)) body.appendChild(supportBox(current.unit, step));

@@ -125,6 +125,7 @@
       if (!demo) localStorage.setItem(ADMIN_KEY, result.email); // lets the course hub show the dashboard link
       document.getElementById('builderLink').href = 'builder.html' + (demo ? '?demo' : '');
       document.getElementById('marksLink').href = 'marks.html' + (demo ? '?demo' : '');
+      document.getElementById('passesLink').href = 'passes.html' + (demo ? '?demo' : '');
       document.getElementById('reportLink').href = 'report.html' + (demo ? '?demo' : '');
       document.getElementById('practiceLink').href = 'practice.html' + (demo ? '?demo' : '');
       document.getElementById('demoBanner').hidden = !demo;
