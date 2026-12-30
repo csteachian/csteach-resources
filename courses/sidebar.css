@@ -8,6 +8,11 @@ html.has-sidebar body { padding-left: calc(var(--sb-w) + var(--sb-gap) * 2); }
 html.has-sidebar.sb-folded body { padding-left: calc(var(--sb-folded-w) + var(--sb-gap) * 2); }
 html.has-sidebar.embedded body { padding-left: 0; }
 html.embedded .sb, html.embedded .sb-bar, html.embedded .sb-shade { display: none !important; }
+/* Beside the sidebar every page is the same width, so the gap next to it doesn't change from page
+   to page. The pages' own .wrap widths are for phones, pop-ups and pages without the sidebar. */
+@media screen and (min-width: 901px) {
+  html.has-sidebar:not(.embedded) .wrap { max-width: 1180px; }
+}
 
 /* The sidebar has these links, so the pages' own top links are only kept where they add something. */
 html.has-sidebar body[data-page="hub"] .nav,
