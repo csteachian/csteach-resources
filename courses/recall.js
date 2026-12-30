@@ -24,7 +24,7 @@ const Recall = (function () {
     if (left) {
       const start = el('button', 'btn btn-primary', recall.done ? 'Carry on' : 'Start');
       start.type = 'button';
-      start.addEventListener('click', () => ask(box, recall, opts));
+      start.addEventListener('click', () => open(box, recall, opts));
       bar.appendChild(start);
     }
     box.appendChild(bar);
@@ -38,9 +38,31 @@ const Recall = (function () {
     }
   }
 
-  function ask(box, recall, opts) {
-    box.innerHTML = '';
-    const card = el('form', 'card recall-card');
+  /**
+   * Opens the questions in the viewer (courses.js). They can be closed part way through: each answer is
+   * already saved, so the bar is drawn again with what is left.
+   */
+  function open(box, recall, opts) {
+    const now = { recall, checking: false, closed: false };
+    const redraw = () => {
+      render(box, now.recall, opts);
+      const start = box.querySelector('.recall-bar .btn');
+      if (start && now.checking) { start.disabled = true; start.textContent = 'Checking…'; } // closed before the answer was marked
+      return start;
+    };
+    openViewer("This week's questions", el('div'), '');
+    document.addEventListener('viewerclosed', () => {
+      now.closed = true;
+      const start = redraw();
+      if (start && !start.disabled) start.focus();
+      else { box.tabIndex = -1; box.focus(); }
+    }, { once: true });
+    now.marked = () => { if (now.closed && box.querySelector('.recall-bar .btn:disabled')) redraw(); };
+    ask(recall, opts, now);
+  }
+
+  function ask(recall, opts, now) {
+    const card = el('form', 'recall-card');
     card.noValidate = true;
     card.setAttribute('autocomplete', 'off');
     const q = quizQuestionBox(recall.next, recall.done, recall.total);
@@ -51,25 +73,27 @@ const Recall = (function () {
     const line = el('div', 'recall-line');
     line.append(status, button);
     card.append(q.node, line);
-    box.appendChild(card);
+    document.getElementById('viewerFrame').replaceChildren(card);
     q.focus();
 
     let after = null; // what to show next, once this question has been marked
     card.addEventListener('submit', async e => {
       e.preventDefault();
       if (after) {
-        if (after.next) ask(box, after, opts);
-        else { render(box, after, opts); box.tabIndex = -1; box.focus(); }
+        if (after.next) ask(after, opts, now);
+        else closeViewer();
         return;
       }
       if (!q.answered()) { status.textContent = 'Answer the question first. If you are not sure, have a guess.'; status.className = 'quiz-status bad'; q.focus(); return; }
       button.disabled = true;
+      now.checking = true;
       q.lock(true);
       status.textContent = 'Checking…';
       status.className = 'quiz-status';
       try {
         const result = await opts.send({ action: 'recall', question: recall.next.question, answer: q.value() });
         after = result.recall || { done: recall.done + 1, total: recall.done + 1, right: recall.right + (result.correct ? 1 : 0), next: null };
+        now.recall = after;
         q.show({ correct: result.correct, feedback: `The answer is: ${result.accepted}` + (result.feedback ? `\n${result.feedback}` : '') });
         status.textContent = '';
         const from = result.from;
@@ -84,6 +108,9 @@ const Recall = (function () {
         status.className = 'quiz-status bad';
         q.lock(false);
         button.disabled = false;
+      } finally {
+        now.checking = false;
+        now.marked();
       }
     });
   }

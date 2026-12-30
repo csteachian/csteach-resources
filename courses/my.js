@@ -99,6 +99,7 @@
   /* ── Sign in ── */
 
   function showSignIn(message) {
+    if (document.querySelector('#viewer.show')) closeViewer();
     mineBox.hidden = true;
     loadingBox.hidden = true;
     signInBox.hidden = false;

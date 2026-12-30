@@ -48,17 +48,23 @@
   <div id="mine" hidden>
     <p class="demo-banner" id="demoBanner" hidden>Demo: try the code <b>AH-DEMO-2026</b>. In the real site each code comes from the Codes tab of your teacher's sheet. Everything you do here is saved in this browser only. <button class="btn btn-secondary" id="resetDemo" type="button">Reset demo</button></p>
 
-    <div class="streak" id="streak" hidden></div>
-    <section class="recall" id="recall" aria-label="This week's questions" hidden></section>
-    <section class="recall" aria-label="Study">
-      <div class="recall-bar">
-        <span class="recall-icon" aria-hidden="true">⏱️</span>
-        <div class="recall-words"><b>Study</b><span>Set a timer and focus on one thing. Your study sessions are added to your activity below.</span></div>
-        <a class="btn btn-primary" id="studyLink" href="study.html">Study</a>
+    <div class="my-top">
+      <div class="my-top-grid">
+        <div class="my-week">
+          <div class="streak" id="streak" hidden></div>
+          <section class="recall" id="recall" aria-label="This week's questions" hidden></section>
+          <section class="recall" aria-label="Study">
+            <div class="recall-bar">
+              <span class="recall-icon" aria-hidden="true">⏱️</span>
+              <div class="recall-words"><b>Study</b><span>Set a timer and focus on one thing. Your study sessions are added to your activity.</span></div>
+              <a class="btn btn-primary" id="studyLink" href="study.html">Study</a>
+            </div>
+          </section>
+        </div>
+        <div class="my-courses" id="courseList"></div>
+        <section class="card activity" id="activity" aria-labelledby="activityTitle" hidden></section>
       </div>
-    </section>
-    <div class="my-courses" id="courseList"></div>
-    <section class="card activity" id="activity" aria-labelledby="activityTitle" hidden></section>
+    </div>
 
     <section class="my-marks" id="marks" hidden></section>
     <section id="reflection" aria-label="Reflection" hidden></section>
@@ -76,6 +82,17 @@
   </div>
 
   <div class="footer">© 2026 I Simpson</div>
+
+  <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+    <div class="viewer-box">
+      <div class="viewer-bar">
+        <span class="viewer-title" id="viewerTitle"></span>
+        <a class="btn btn-secondary" id="viewerOpen" target="_blank" rel="noopener">Open in new tab ↗</a>
+        <button class="btn btn-primary" id="viewerClose" type="button">Close ✕</button>
+      </div>
+      <div class="viewer-frame" id="viewerFrame"></div>
+    </div>
+  </div>
 </div>
 
 <script src="../assets/js/common.js"></script>
