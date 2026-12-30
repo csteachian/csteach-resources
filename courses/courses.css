@@ -648,7 +648,16 @@
   .my-top-grid { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 1.2rem; }
   .my-top-grid:has(> .activity:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .my-top-grid > .my-courses { grid-row: 2; grid-column: 1 / -1; }
-  .my-top-grid > .activity { grid-row: 1; grid-column: 2; align-self: start; margin: 0 0 1.2rem; }
+  .my-top-grid > .activity { grid-row: 1; grid-column: 2; margin: 0 0 1.2rem; }
+  /* The boxes on the left share the map's height equally, so both sides start and end level. */
+  .my-week { display: flex; flex-direction: column; margin-bottom: 1.2rem; }
+  .my-week > * { flex: 1 1 0; display: flex; flex-direction: column; }
+  .my-week > :last-child { margin-bottom: 0; }
+  .my-week .streak-bar, .my-week .recall-bar { flex: 1 0 auto; align-content: center; }
+  /* The questions that save a streak make the left side much taller, so there nothing is stretched. */
+  .my-week:has(.streak-challenge) > * { flex: none; }
+  .my-top-grid:has(.streak-challenge) > .activity { align-self: start; }
+  .my-top-grid:has(.activity-list[open]) > .my-week { align-self: start; } /* nor when the map's list is open */
 }
 
 /* ── Confidence rating on each step (learn.js confidenceBox) ── */
