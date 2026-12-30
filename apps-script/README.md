@@ -679,7 +679,7 @@ New version* so the same URL keeps working.
 
 *Practice use* on the dashboard and in the teachers' sidebar (`courses/admin/practice.html`) shows how popular each practice
 resource is, how many of the rounds or stages started are finished, whether students said it helped, and the questions
-fewest get right first time. It counts everyone, signed in or not. Add `?demo` to see it with made-up numbers.
+fewest get right first time. It counts everyone, signed in or not, except signed-in administrators. Add `?demo` to see it with made-up numbers.
 
 - **What is saved:** the script adds to the **PracticeCounts** tab, which it makes the first time. There is one row a week for each
   resource, level, stage and question, with totals only. No name, email or sign-in is sent, nothing is kept in the student's browser, and
