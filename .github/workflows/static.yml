@@ -26,7 +26,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -38,6 +38,33 @@ jobs:
         with:
           # Upload entire repository
           path: '.'
+          # A name for each attempt, so that "Re-run jobs" works: two with the same name stop the deploy.
+          name: github-pages-${{ github.run_attempt }}
+      # GitHub sometimes doesn't list the artifact until a while after it is uploaded, and the deploy then fails with
+      # 'No artifacts named "github-pages" were found' (https://github.com/actions/deploy-pages/issues/451). So wait and
+      # try again. Only the deploy is repeated: uploading twice would make it find two artifacts.
       - name: Deploy to GitHub Pages
-        id: deployment
+        id: deploy1
+        continue-on-error: true
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Wait 15 seconds
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 15
+      - name: Deploy to GitHub Pages (second try)
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Wait 60 seconds
+        if: steps.deploy2.outcome == 'failure'
+        run: sleep 60
+      - name: Deploy to GitHub Pages (last try)
+        id: deploy3
+        if: steps.deploy2.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
