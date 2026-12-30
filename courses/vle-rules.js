@@ -238,7 +238,10 @@ function courseView(email, course, data) {
     if (!checksFor.has(key)) checksFor.set(key, []);
     checksFor.get(key).push(row);
   });
-  const linksFor = levelLinksFor(email, course, groups, data);
+  // Only marks the student has been shown count here, so a hidden one can't be worked out.
+  const support = supportBefore(email, course, Object.assign({}, data, { marks: (data.marks || []).filter(isReleased) }));
+  const extra = supportLinks(course, support, data);
+  const linksFor = levelLinksFor(email, course, groups, extra.length ? Object.assign({}, data, { links: (data.links || []).concat(extra) }) : data);
   const quizzes = quizzesFor(course, data.quizzes);
 
   return Array.from(byUnit.entries()).map(([unit, stepMap]) => {
@@ -292,7 +295,8 @@ function courseView(email, course, data) {
         quiz: items.filter(i => i.need === 'quiz' && !(letThrough ? i.tries : reachesMark(i.tries, mark))).length
       };
       const rating = rated.get(s.step);
-      return { step: s.step, section: s.section, focus: s.focus, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer && !todo.quiz,
+      const before = support.get(unit + '|' + s.step);
+      return { lookBack: before && !isSettled({ state: state, confidence: rating && rating.rating }) ? { course: LEVEL_BEFORE[norm(course)], lessons: before } : null, step: s.step, section: s.section, focus: s.focus, state: state, items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer && !todo.quiz,
         links: links,
         confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
         review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
@@ -1821,7 +1825,7 @@ function recallAnswer(email, request, data, now) {
  * its step, max, date and released are repeated on each of its rows. Students are only ever sent
  * their own rows, and only once the teacher has released the task.
  */
-const MARK_SOURCES = ['Achieve', 'Check test', 'Homework', 'Prelim', 'Assignment', 'Other'];
+const MARK_SOURCES = ['Achieve', 'Check test', 'Homework', 'Prelim', 'Assignment', 'Qualifications Scotland', 'Other'];
 
 /** A mark as a number, or null if it is blank or isn't one (Number('') would be 0). */
 function markNumber(value) {
@@ -2239,6 +2243,7 @@ function marksView(course, data) {
     course: id,
     students: Array.from(students.values()).sort((a, b) => a.email.localeCompare(b.email)),
     units: units, steps: steps,
+    movedOn: movedOn(id, data.access), // on the next course now, but their final marks can still be added here
     tasks: Array.from(tasks.values()).sort(newestFirst)
   };
 }
@@ -2273,7 +2278,7 @@ function saveMarks(course, request, data) {
   if (key !== request.key && here.some(x => taskKey(x.r) === key)) return fail(`There is already a task called "${row.task}" from ${row.source} in that unit. Open it from the list to add marks to it.`);
 
   if (!Array.isArray(request.marks) || request.marks.length > 2000) return fail('Nothing to save.');
-  const registered = new Set(data.access.filter(r => norm(r.course) === id).map(r => norm(r.email)));
+  const registered = new Set(data.access.filter(r => norm(r.course) === id).map(r => norm(r.email)).concat(movedOn(id, data.access).map(s => s.email)));
   const changed = new Map();
   for (const m of request.marks) {
     const email = norm(m.email);
@@ -2527,6 +2532,224 @@ function studentGroupNames(email, course, access) {
     .flatMap(r => String(r.groups || '').split(',').map(g => g.trim()).filter(Boolean))));
 }
 
+/* ── What a student brings from the level before (National 5 into Higher) ──
+ * Nothing is copied when a student moves up: their National 5 rows stay in Activity, Progress and Marks, under the
+ * same email, and are read from there. It doesn't matter if their National 5 row in Access has been deleted.
+ *   A National 5 lesson needs support if they last rated it 1 or 2, the average of its marks and best quiz scores
+ *   is under BEFORE_LOW, or they got one of its check questions wrong ANSWER_AFTER times or more.
+ * That is shown on the Higher steps that build on the lesson: the ones in BUILDS_ON, and any step with an easier link
+ * to it (Links tab). It stops when the student finishes the Higher step, or rates it 3 or 4.
+ */
+const LEVEL_BEFORE = { higher: 'n5' };
+const BEFORE_LOW = 50; // per cent, as for "areas to focus on" in progress reports
+
+// [unit, Higher lesson, National 5 lessons it builds on (same unit)], by title, so it still works when steps are reordered.
+const BUILDS_ON = { higher: [
+  ['cs', 'Lesson 1 - Binary', 'Lesson 101 - Introduction to Binary'],
+  ['cs', "Lesson 2 - Two's Complement", 'Lesson 101 - Introduction to Binary'],
+  ['cs', 'Lesson 3a - Floating Point Binary', 'Lesson 103 - Floating Point Numbers'],
+  ['cs', 'Lesson 108 - Floating point data representation', 'Lesson 103 - Floating Point Numbers'],
+  ['cs', 'Lesson 3b - ASCII and Unicode', 'Lesson 104 - Storing Text'],
+  ['cs', 'Lesson 5 - Bitmap and Vector Graphics', 'Lesson 105 - Storing Graphics', 'Lesson 102 - Units of Storage'],
+  ['cs', 'Lesson 6 - Computer Architecture (Von Neumann / CPU)', 'Lesson 106 - Processor Structure', 'Lesson 107 - Computer Memory'],
+  ['cs', 'Lesson 7 - Computer Architecture 2', 'Lesson 106 - Processor Structure', 'Lesson 107 - Computer Memory'],
+  ['cs', 'Lesson 8 - Computer Architecture 3', 'Lesson 106 - Processor Structure', 'Lesson 107 - Computer Memory'],
+  ['cs', 'Lesson 9 - Factors Affecting Performance', 'Lesson 106 - Processor Structure'],
+  ['cs', 'Lesson 10a - Heating Systems', 'Lesson 109 - Environmental Impact'],
+  ['cs', 'Lesson 10b - Traffic Control', 'Lesson 109 - Environmental Impact'],
+  ['cs', 'Lesson 10c - Car Management Systems', 'Lesson 109 - Environmental Impact'],
+  ['cs', 'Lesson 112 - Security Risks', 'Lesson 110 - Security Precautions'],
+  ['cs', 'Lesson 114 - Security Precautions & Encryption', 'Lesson 110 - Security Precautions'],
+  ['sdd', 'SDD 201 - Design Methodologies: Waterfall', 'Lesson 301 - Development Methodologies'],
+  ['sdd', 'SDD 202 - Design Methodologies: Agile', 'Lesson 301 - Development Methodologies'],
+  ['sdd', 'SDD 203 - Analysis: Requirements', 'Lesson 302 - Analysis'],
+  ['sdd', 'SDD 1204 - Data Types and Structures', 'Lesson 303 - Data Types and Structures'],
+  ['sdd', 'CS 603 - Data flow', 'Lesson 304 - Structure Diagrams'],
+  ['sdd', 'SDD 701 - Pseudocode: Refinements', 'Lesson 306 - Pseudocode'],
+  ['sdd', 'SDD 702 - Wireframe design for program code', 'Lesson 307 - Program Wireframes'],
+  ['sdd', 'SDD 704 - 1D Array Recap & Parallel 1D Arrays', 'Lesson 303 - Data Types and Structures', 'Lesson 308c - Traversing a 1D Array'],
+  ['sdd', 'SDD 801 - Records and Array of Records', 'Lesson 303 - Data Types and Structures', 'Lesson 308c - Traversing a 1D Array'],
+  ['sdd', 'Lesson 104 - Recap on N5 SDD concepts', 'Lesson 311a - Python: Variables + Operations', 'Lesson 311b - Python: Strings', 'Lesson 311c - Python: Selection Statements', 'Lesson 311d - Python: Fixed + Conditional Loops'],
+  ['sdd', 'SDD 803 - Subroutines + Parameter Passing', 'Lesson 311e - Python: Predefined Functions'],
+  ['sdd', 'SDD 1201 - Pre-defined Functions', 'Lesson 311e - Python: Predefined Functions'],
+  ['sdd', 'SDD 805 - Linear Search & Counting Occurrences', 'Lesson 308c - Traversing a 1D Array', 'Lesson 311d - Python: Fixed + Conditional Loops'],
+  ['sdd', 'SDD 1001 - Finding Min + Max', 'Lesson 308c - Traversing a 1D Array', 'Lesson 311d - Python: Fixed + Conditional Loops'],
+  ['sdd', 'SDD 1206 - Testing: Types of errors', 'Lesson 309 - Testing'],
+  ['sdd', 'SDD 1207 - Testing: Requirements and test plans', 'Lesson 309 - Testing'],
+  ['sdd', 'SDD 1208 - Testing: Debugging', 'Lesson 309 - Testing'],
+  ['sdd', 'SDD 1301 - Evaluation', 'Lesson 310 - Evaluation'],
+  ['dbdd', 'DBDD 1502 - Requirements & Data Dictionary', 'Lesson 401 - What is a Database?', 'Lesson 403 - Data Dictionaries'],
+  ['dbdd', 'DBDD 1503 - ERD & EOD', 'Lesson 404b - Entity Relationship Diagrams'],
+  ['dbdd', 'DBDD 1601 - Compound Keys + Query Design', 'Lesson 405 - Query Design', 'Lesson 407 - Referential Integrity'],
+  ['dbdd', 'DBDD 1603 - Aggregate Functions', 'Lesson 405 - Query Design'],
+  ['dbdd', 'DBDD 1604 - INSERT & UPDATE Statements', 'Lesson 406 - Creating Databases using MS Access'],
+  ['dbdd', 'DBDD 1701 - DELETE Statement', 'Lesson 406 - Creating Databases using MS Access'],
+  ['wdd', 'WDD 1502 - Requirements & Website Structure', 'Lesson 201 - Introduction and Analysis', 'Lesson 202 - Navigation and Wireframes'],
+  ['wdd', 'WDD 1503 - User interface design', 'Lesson 202 - Navigation and Wireframes', 'Lesson 208 - Low Fidelity Prototyping'],
+  ['wdd', 'WDD 1604 - CSS Positioning', 'Lesson 207 - Introduction to CSS', 'Lesson 209 - More CSS'],
+  ['wdd', 'WDD 1701 - CSS Nav Bar, Margins, Padding', 'Lesson 207 - Introduction to CSS', 'Lesson 209 - More CSS'],
+  ['wdd', 'WDD 1601 - HTML Semantic Tags & Forms', 'Lesson 210a - HTML Tags', 'Lesson 210b - HTML Tags'],
+  ['wdd', 'WDD 1603 - HTML Forms 2: SELECT + Validation', 'Lesson 210a - HTML Tags', 'Lesson 210b - HTML Tags'],
+  ['wdd', 'WDD 1702 - JavaScript', 'Lesson 212 - JavaScript'],
+  ['wdd', 'WDD 1801 - Usability Testing', 'Lesson 213 - Testing'],
+  ['wdd', 'WDD 1803 - Compatibility Testing and Evaluation', 'Lesson 213 - Testing', 'Lesson 214 - Evaluation']
+] };
+
+// Final marks from Qualifications Scotland go in the markbook with this as where they are from.
+const FINAL_SOURCE = 'Qualifications Scotland';
+// What each part is out of (National 5 course specification, version 3.0, May 2023).
+const FINAL_PARTS = { n5: [{ task: 'Question paper', max: 80, unit: '' }, { task: 'Assignment', max: 40, unit: 'assignment' }] };
+const isFinal = row => norm(row.source) === norm(FINAL_SOURCE);
+
+const averageOf = list => (list.length ? Math.round(list.reduce((n, p) => n + p, 0) / list.length) : null);
+const cleanTitle = value => norm(value).replace(/\s+/g, ' ');
+
+/** The course after this one ('' if there isn't one here). */
+function levelAfter(course) {
+  return Object.keys(LEVEL_BEFORE).find(id => LEVEL_BEFORE[id] === norm(course)) || '';
+}
+
+/** Students on the course after this one who aren't on this one any more: [{ email }]. Their final marks can still be added. */
+function movedOn(course, access) {
+  const next = levelAfter(course);
+  if (!next) return [];
+  const on = id => access.filter(r => norm(r.course) === id).map(r => norm(r.email)).filter(Boolean);
+  const here = new Set(on(norm(course)));
+  return Array.from(new Set(on(next))).filter(email => !here.has(email)).sort().map(email => ({ email: email }));
+}
+
+/** The newest final marks among some Marks rows: { paper, assignment, total }, each { mark, max, percent } or null, or null if there are none. */
+function finalMarks(marks) {
+  const found = { paper: null, assignment: null };
+  marks.filter(isFinal).map(markRow).filter(Boolean).forEach(m => {
+    const part = m.unit === 'assignment' || /assignment/i.test(m.task) ? 'assignment' : 'paper';
+    if (!found[part] || m.date >= found[part].date) found[part] = { mark: m.mark, max: m.max, percent: m.percent, date: m.date };
+  });
+  if (!found.paper && !found.assignment) return null;
+  const both = found.paper && found.assignment;
+  const mark = both ? found.paper.mark + found.assignment.mark : 0, max = both ? found.paper.max + found.assignment.max : 0;
+  return { paper: found.paper, assignment: found.assignment, total: both ? { mark: mark, max: max, percent: Math.round(mark / max * 100) } : null };
+}
+
+/**
+ * The lessons in the course before that a student needs support with, for each step that builds on them.
+ * Map of "unit|step" → [{ unit, step, title, name, reasons }], where reasons is any of
+ *   { kind: 'rating', rating }   { kind: 'score', percent }   { kind: 'answers', count } (questions they kept getting wrong)
+ */
+function supportBefore(email, course, data) {
+  const found = new Map();
+  const before = LEVEL_BEFORE[norm(course)];
+  if (!before) return found;
+  const own = row => norm(row.email) === norm(email) && norm(row.course) === before;
+  const activity = (data.activity || []).filter(own);
+  const marks = (data.marks || []).filter(own).map(markRow).filter(Boolean);
+  if (!activity.length && !marks.length) return found;
+  const steps = linkableSteps(data.lessons.filter(r => norm(r.course) === before));
+
+  const weak = new Map(); // by unit and step
+  Array.from(new Set(steps.map(s => s.unit))).forEach(unit => {
+    const rated = confidenceFor(email, before, unit, activity);
+    const tries = Array.from(quizTries(email, before, unit, activity).entries());
+    const wrong = new Map();
+    activity.filter(r => norm(r.unit) === unit && norm(r.event) === 'attempt').forEach(r => {
+      const key = Number(r.step) + '|' + String(r.item).trim();
+      wrong.set(key, (wrong.get(key) || 0) + 1);
+    });
+    steps.filter(s => s.unit === unit).forEach(s => {
+      const reasons = [];
+      const rating = rated.get(s.step);
+      if (rating && rating.rating <= 2) reasons.push({ kind: 'rating', rating: rating.rating });
+      const percent = averageOf(marks.filter(m => m.unit === unit && m.step === s.step).map(m => m.percent)
+        .concat(tries.filter(([key, t]) => Number(key.split('|')[0]) === s.step && t.max > 0).map(([, t]) => Math.round(t.best / t.max * 100))));
+      if (percent !== null && percent < BEFORE_LOW) reasons.push({ kind: 'score', percent: percent });
+      const stuck = Array.from(wrong.entries()).filter(([key, n]) => Number(key.split('|')[0]) === s.step && n >= ANSWER_AFTER).length;
+      if (stuck) reasons.push({ kind: 'answers', count: stuck });
+      if (reasons.length) weak.set(unit + '|' + s.step, { unit: unit, step: s.step, title: s.title, name: s.focus || s.title, reasons: reasons });
+    });
+  });
+  if (!weak.size) return found;
+
+  const add = (to, lesson) => {
+    if (!lesson) return;
+    if (!found.has(to)) found.set(to, []);
+    if (!found.get(to).includes(lesson)) found.get(to).push(lesson);
+  };
+  // Every item's title is looked at, as a teacher may have put something else first in the step.
+  const stepsCalled = (id, unit, title) => Array.from(new Set(data.lessons.filter(r => norm(r.course) === id && norm(r.unit) === unit && cleanTitle(r.title) === cleanTitle(title)).map(r => Number(r.step) || 1)));
+  (BUILDS_ON[norm(course)] || []).forEach(([unit, title, ...from]) => {
+    const lessons = from.flatMap(t => stepsCalled(before, unit, t)).map(step => weak.get(unit + '|' + step)).filter(Boolean);
+    if (lessons.length) stepsCalled(norm(course), unit, title).forEach(step => lessons.forEach(l => add(unit + '|' + step, l)));
+  });
+  (data.links || []).filter(r => norm(r.course) === norm(course) && norm(r.to_course) === before && linkLevel(r.level) === 'easier' && !String(r.link || '').trim() && isForStudent(r, email, studentGroups(email, course, data.access)))
+    .forEach(r => {
+      const items = linkedItems(r, data.lessons);
+      if (items.length) add(norm(r.unit) + '|' + (Number(r.step) || 1), weak.get(norm(items[0].unit) + '|' + (Number(items[0].step) || 1)));
+    });
+  return found;
+}
+
+/** Easier links to the lessons in supportBefore, for this student alone, leaving out any already in the Links tab. */
+function supportLinks(course, support, data) {
+  const rows = [];
+  support.forEach((lessons, key) => {
+    const [unit, step] = key.split('|');
+    const there = (data.links || []).filter(r => norm(r.course) === norm(course) && norm(r.unit) === unit && (Number(r.step) || 1) === Number(step) && norm(r.to_course) === LEVEL_BEFORE[norm(course)] && !String(r.students || '').trim())
+      .map(r => linkedItems(r, data.lessons)[0]).filter(Boolean).map(i => norm(i.unit) + '|' + (Number(i.step) || 1));
+    lessons.filter(l => !there.includes(l.unit + '|' + l.step)).forEach(l => rows.push({ course: norm(course), unit: unit, step: Number(step), level: 'easier',
+      to_course: LEVEL_BEFORE[norm(course)], to_unit: l.unit, to_step: l.step, title: l.title, link: '', students: '' }));
+  });
+  return rows;
+}
+
+/** Whether a step no longer needs help from the level before: finished, or rated 🙂 or 😄. */
+const isSettled = step => isPassed(step) || step.confidence >= 3;
+
+/**
+ * For the dashboard: what a student brings from the course before, or null if there is nothing.
+ *   { course, done, total, final, units: { unit: { percent, tasks } }, needs: [{ unit, step, section, focus, from }] }
+ * units has the marks for a whole unit, such as check tests. needs is the steps still to come that build on something
+ * they found hard. rows is all of the student's rows, on every course, and view is their courseView.
+ */
+function broughtForward(email, course, rows, view, data) {
+  const before = LEVEL_BEFORE[norm(course)];
+  if (!before) return null;
+  const here = r => norm(r.course) === before;
+  const marks = rows.marks.filter(here), progress = rows.progress.filter(here), activity = rows.activity.filter(here);
+  if (!marks.length && !progress.length && !activity.length) return null;
+  const steps = new Set(linkableSteps(data.lessons.filter(here)).map(s => s.unit + '|' + s.step));
+  const passed = new Set(progress.concat(activity.filter(r => norm(r.event) === 'known')).map(r => norm(r.unit) + '|' + Number(r.step)));
+  const units = {};
+  marks.map(markRow).filter(m => m && m.unit && !m.step).forEach(m => {
+    units[m.unit] = units[m.unit] || { percent: null, tasks: [] };
+    units[m.unit].tasks.push({ task: m.task, source: m.source, mark: m.mark, max: m.max, percent: m.percent });
+    units[m.unit].percent = averageOf(units[m.unit].tasks.map(t => t.percent));
+  });
+  const support = supportBefore(email, course, { access: data.access, lessons: data.lessons, links: data.links, activity: activity, marks: marks });
+  const needs = [];
+  view.forEach(u => u.steps.filter(st => !isSettled(st)).forEach(st => {
+    const from = support.get(u.unit + '|' + st.step);
+    if (from) needs.push({ unit: u.unit, step: st.step, section: st.section, focus: st.focus || '', from: from });
+  }));
+  return { course: before, done: Array.from(passed).filter(key => steps.has(key)).length, total: steps.size, final: finalMarks(marks), units: units, needs: needs };
+}
+
+/** Steps that build on something students found hard in the course before: [{ unit, step, section, focus, students: [{ email, from }] }], in course order. */
+function beforeGroups(units, students) {
+  const groups = new Map();
+  students.forEach(s => ((s.brought && s.brought.needs) || []).forEach(n => {
+    const key = n.unit + '|' + n.step;
+    if (!groups.has(key)) groups.set(key, { unit: n.unit, step: n.step, section: n.section, focus: n.focus, students: [] });
+    groups.get(key).students.push({ email: s.email, from: n.from });
+  }));
+  return Array.from(groups.values()).sort((a, b) => (units.indexOf(a.unit) - units.indexOf(b.unit)) || (a.step - b.step));
+}
+
+/** A lesson's reasons in a few words: "rated 😕, 38%". */
+function beforeReasons(lesson) {
+  return lesson.reasons.map(r => (r.kind === 'rating' ? `rated ${CONFIDENCE_LEVELS[r.rating - 1].emoji}`
+    : r.kind === 'score' ? `scored ${r.percent}%` : `${r.count} question${r.count === 1 ? '' : 's'} wrong ${ANSWER_AFTER} times or more`)).join(', ');
+}
+
 /* ── Admin dashboard ── */
 
 function isAdmin(email, admins) {
@@ -2654,6 +2877,7 @@ function adminView(data) {
         confidence: rated ? Math.round(ratingSum / rated * 10) / 10 : null, // average rating
         rated: rated,
         lowConfidence: low, // steps rated 1 or 2
+        brought: broughtForward(student.email, course, rows, view, data), // from National 5, for Higher
         reviewsOpen: reviewsOpen, // reviews asked for and not yet done
         marks: rows.marks.filter(r => norm(r.course) === course).map(markRow).filter(Boolean).sort(newestFirst) // the markbook, released or not
           .map(m => (isReflected(m) ? Object.assign(m, { reflection: teacherReflection(reflections.get(taskKey(m))) }) : m)),
@@ -2827,3 +3051,4 @@ if (typeof module !== 'undefined') module.exports = { keepHints, badgeMark, pass
 if (typeof module !== 'undefined') Object.assign(module.exports, { recallView, recallAnswer, weekNumber });
 if (typeof module !== 'undefined') Object.assign(module.exports, { studyBreak, studyDays, withStudy });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PRACTICE_TOOLS, cleanCounts, addCounts, practiceStats });
+if (typeof module !== 'undefined') Object.assign(module.exports, { BUILDS_ON, FINAL_SOURCE, FINAL_PARTS, finalMarks, supportBefore, beforeGroups, beforeReasons, movedOn });

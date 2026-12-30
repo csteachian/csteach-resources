@@ -388,6 +388,42 @@ script never sends them to the teacher pages, and students are told so. They are
 - Each student has one row per test in **Reflections**, updated when they save. The test's description is in
   **CheckTests**. Both follow a task if you rename it in the markbook, and stay in the sheet if you delete it.
 
+### From National 5 into Higher
+
+When a student moves up, their National 5 work is kept and used to show where they may need support in Higher. There is
+nothing to copy or export: it is read from the same tabs, by email. It works even if you delete their `n5` row in
+**Access**, as long as they sign in with the same email and their rows stay in **Progress**, **Activity** and **Marks**.
+
+**What counts.** A National 5 lesson is one they found hard if any of these is true:
+
+- they last rated it 😟 or 😕;
+- the average of its marks and best quiz scores is under 50%;
+- they got one of its check questions wrong three times or more.
+
+Practice page scores don't count. A mark for a whole unit, such as a check test, is shown on the dashboard but
+doesn't pick out steps, as it doesn't say which topic was hard. The same goes for the final marks.
+
+**Which Higher steps.** `BUILDS_ON` in `courses/vle-rules.js` lists the National 5 lessons that each Higher lesson builds on, by
+title. A lesson renamed in the sheet isn't matched. To add a match, or replace one, put an *easier* link to the National 5
+lesson in the Higher step (see *Links to other levels*). Both courses need to be in **Lessons**.
+
+**On the dashboard,** choose Higher:
+
+- *From National 5* above the table lists the steps to come where someone may need support, in course order, with who and why;
+- the *From National 5* column has their final mark and how many steps to come build on something they found hard (🧱);
+- click a student for the detail in each unit. The CSV has their final marks too.
+
+**The student** sees *Worth a look back at National 5 first* on a step once they reach it, with the National 5 lesson to open there. Marks you
+haven't shown them are never used for this. The note, and their name on the dashboard, goes when they finish the step or rate it 🙂 or 😄.
+
+**Final marks.** In the markbook, choose National 5, press *Add marks* and choose *Qualifications Scotland*. *Question paper* and
+*Assignment* fill in the name, year, total (80 and 40) and unit. Students who are now on Higher are listed too, even if
+they have left National 5. If someone has two sets of marks, the newest date is used. The marks are hidden from students until you show them.
+
+**Changing National 5 later.** Ratings and scores are saved against a step's number. If you put a new lesson in the middle of a
+unit, or reorder it, older ratings then point at the wrong lesson. While a class that did the course is still in Higher, add
+new lessons at the end of a unit.
+
 ### Progress reports
 
 *Progress reports* on the dashboard and in the teachers' sidebar (`courses/admin/report.html`) makes one student's

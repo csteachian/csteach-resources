@@ -101,7 +101,7 @@
       quizzes: DEMO_QUIZZES,
       // A fresh demo starts with the teacher asking for a review of step 1, as after group work.
       progress: demoSaved(courseId).progress,
-      activity: demoSaved(courseId).activity,
+      activity: demoSaved(courseId).activity.concat(courseId === 'higher' ? demoBefore(email) : []),
       badges: demoSaved(courseId).badges,
       passMarks: DEMO_PASS_MARKS,
       marks: demoStudentMarks()
@@ -115,7 +115,7 @@
     data.activity.push(...result.add.Activity);
     data.badges.push(...result.add.Badges);
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
-    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity, badges: data.badges, scores }));
+    localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress, activity: data.activity.filter(r => r.course === courseId), badges: data.badges, scores }));
     const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, courseId, data) };
     reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher']));
     keepSession(reply);
@@ -472,6 +472,7 @@
         body.appendChild(group);
       });
 
+      if (step.lookBack) body.appendChild(beforeNote(step.lookBack));
       if (step.links && step.links.length) body.appendChild(levelLinks(current.unit, step));
       if (step.checks && step.checks.length) body.appendChild(checksBox(current.unit, step));
       if (step.review && step.review.open && step.state !== 'locked') body.appendChild(reviewBox(current.unit, step));
@@ -509,6 +510,18 @@
   /* ── Links to other levels: easier lessons to build up from, harder ones to go on to ── */
 
   const openLinks = new Set(); // which linked lessons are unfolded, kept when the page redraws
+
+  /** Above the links: what this step builds on that the student found hard in the course before. */
+  function beforeNote(before) {
+    const title = courseTitles[before.course] || before.course;
+    const box = el('div', 'before-note');
+    box.appendChild(el('p', 'before-title', `🧱 Worth a look back at ${title} first`));
+    const list = el('ul');
+    before.lessons.forEach(l => list.appendChild(el('li', null, `${l.name}: you ${l.reasons.map(r => (r.kind === 'rating' ? `rated it ${CONFIDENCE_LEVELS[r.rating - 1].emoji} ${CONFIDENCE_LEVELS[r.rating - 1].label.toLowerCase()}`
+      : r.kind === 'score' ? `scored ${r.percent}%` : `found ${r.count === 1 ? 'a check question' : r.count + ' check questions'} tricky`)).join(' and ')}`)));
+    box.append(el('p', null, 'This step builds on:'), list, el('p', null, 'The lesson is just below. When you feel ready, rate this step 🙂 or 😄 and this note will go.'));
+    return box;
+  }
 
   function levelLinks(unit, step) {
     const box = el('div', 'level-links');
