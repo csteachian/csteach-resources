@@ -27,6 +27,7 @@
   }
 
   function replace(next, nextChange) {
+    count('starts');
     remember();
     image = next;
     change = nextChange;
@@ -97,11 +98,25 @@
     if (stroke && event.isPrimary) endStroke();
   }));
 
+  /* ── Counting use (assets/js/counts.js): the first change and the first download each time the page is opened ── */
+  const counted = new Set();
+  function count(field) {
+    if (counted.has(field)) return;
+    counted.add(field);
+    countPractice('bitmap', field);
+  }
+  function downloaded() {
+    count('starts'); // they may have drawn it before refreshing the page
+    if (!counted.has('finishes')) askIfHelped($('helped'), 'bitmap');
+    count('finishes');
+  }
+
   /** A stroke that changed nothing isn't worth an undo. */
   function endStroke() {
     stroke = null;
     const before = undos[undos.length - 1].image;
     if (before.pixels.every((old, i) => old === image.pixels[i])) undos.pop();
+    else count('starts');
     updateButtons();
     save();
   }
@@ -357,6 +372,7 @@
     const [page, context] = sheet(640, 640); // every resolution divides into 640
     drawPixels(context, image, 0, 0, 640);
     page.toBlob(blob => saveBlob(blob, fileName('bitmap', 'png')), 'image/png');
+    downloaded();
   });
 
   /** A PDF of the image with the student's name, the date, the working, and the last change they made. */
@@ -419,6 +435,7 @@
       wrap(words.effect, 620, next + 10, 520, `400 20px ${sans}`);
     }
     await saveCanvasAsPdf(page, 'Bitmap graphics', fileName('bitmap-working', 'pdf'));
+    downloaded();
   });
 
   /* ── Keeping the drawing when the page is refreshed ── */
@@ -432,6 +449,7 @@
 
   const user = signedInUser();
   if (user) $('studentName').value = user.fullName || user.name;
+  countPractice('bitmap', 'opens');
   chooseTool('draw');
   render();
   document.fonts.ready.then(drawImage);

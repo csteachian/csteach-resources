@@ -1,0 +1,21 @@
+/* Practice use (admin/practice.html). Builds on theme.css, courses.css and admin.css. */
+.p-title { font-family: 'Fraunces', serif; font-size: 1.25rem; font-weight: 600; color: var(--heading); margin: 1.8rem 0 0.8rem; }
+.p-head { display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: flex-end; justify-content: space-between; margin-top: 1rem; }
+.p-head .m-field { margin-bottom: 0.8rem; }
+.p-note { font-size: 0.8rem; color: var(--muted); align-self: flex-end; padding-bottom: 0.45rem; }
+.p-table + .p-table, #stagesBox { margin-bottom: 1rem; }
+#stagesBox[hidden] { display: none; }
+.p-table td { vertical-align: middle; }
+.p-table td.p-words { white-space: normal; min-width: 220px; }
+.p-table td small { display: block; font-size: 0.72rem; color: var(--muted); }
+.p-table .m-open { background: none; border: 0; padding: 0; font: inherit; font-weight: 500; color: var(--heading); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.p-bar { display: grid; grid-template-columns: 90px auto; gap: 8px; align-items: center; justify-content: start; font-variant-numeric: tabular-nums; }
+.p-bar i { height: 8px; border-radius: 4px; background: var(--surface2); overflow: hidden; }
+.p-bar b { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--purple-light); }
+.p-bar small { white-space: nowrap; }
+.p-none { color: var(--muted); }
+#lookTitle { scroll-margin-top: 90px; } /* clear of the bar at the top on phones */
+@media (max-width: 600px) {
+  .p-bar { grid-template-columns: 36px auto; }
+  .p-table td.p-words { min-width: 150px; }
+}

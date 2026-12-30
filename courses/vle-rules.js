@@ -2743,6 +2743,87 @@ function lessonRows(course, siteUrl) {
   return rows;
 }
 
+/* ── Practice counts (courses/admin/practice.html) ──
+ * How much each practice resource is used, with nothing about who used it. The pages add up what happens
+ * (assets/js/counts.js) and the script adds it to that week's rows in PracticeCounts. There is one row for each
+ * resource, level, stage and question in a week. Rows with no question have opens, starts, finishes, helped and
+ * not_helped; rows with a question have answered and right_first.
+ * Anyone can send counts, as the practice resources need no sign-in, so only what is listed here is accepted.
+ */
+const PRACTICE_TOOLS = ['p2pc', 'htmlcss', 'bitmap', 'twos', 'floatingpoint', 'sql', 'php', // on this site, named after their folder
+  'csi-albyn', 'HumanBinaryCalculator', 'bge-encryption', 'signal-room', 'n5-program-design']; // on other sites: only clicks on the menu
+const COUNT_LEVELS = ['', 'n5', 'higher', 'ah'];
+const COUNT_STAGES = ['', 'choose', 'blanks', 'write'];
+const COUNT_KEYS = ['resource', 'level', 'stage', 'question'];
+const PAGE_COUNTS = ['opens', 'starts', 'finishes', 'helped', 'not_helped'];
+const QUESTION_COUNTS = ['answered', 'right_first'];
+const COUNT_FIELDS = PAGE_COUNTS.concat(QUESTION_COUNTS);
+const COUNT_MOST = 20;      // of one thing in one message; a page sends one about every minute
+const COUNT_ROWS_MOST = 40; // rows in one message
+const COUNT_QUESTIONS_MOST = 40;
+
+const countKey = row => COUNT_KEYS.map(k => (k === 'question' ? Number(row[k]) || '' : String(row[k] == null ? '' : row[k]).trim())).join('|');
+
+/** What a page sent, as rows with a number for every count. Anything unexpected is left out. */
+function cleanCounts(list) {
+  const rows = new Map();
+  (Array.isArray(list) ? list : []).slice(0, COUNT_ROWS_MOST).forEach(sent => {
+    if (!sent || typeof sent !== 'object') return;
+    const row = { resource: sent.resource, level: sent.level || '', stage: sent.stage || '', question: sent.question || '' };
+    if (!PRACTICE_TOOLS.includes(row.resource) || !COUNT_LEVELS.includes(row.level) || !COUNT_STAGES.includes(row.stage)) return;
+    if (row.question !== '' && !(Number.isInteger(row.question) && row.question >= 1 && row.question <= COUNT_QUESTIONS_MOST)) return;
+    const allowed = row.question === '' ? PAGE_COUNTS : QUESTION_COUNTS;
+    COUNT_FIELDS.forEach(f => {
+      const n = allowed.includes(f) ? sent[f] : 0;
+      row[f] = Number.isInteger(n) && n > 0 ? Math.min(n, COUNT_MOST) : 0;
+    });
+    row.right_first = Math.min(row.right_first, row.answered);
+    if (COUNT_FIELDS.some(f => row[f]) && !rows.has(countKey(row))) rows.set(countKey(row), row);
+  });
+  return Array.from(rows.values());
+}
+
+/** The week in a PracticeCounts row, 'YYYY-MM-DD'. Sheets may have made it a date. */
+const countWeek = row => (row.week instanceof Date ? streakDay(row.week) : sheetDay(row.week));
+
+/**
+ * Adds counts to a week's rows. rows are rows of PracticeCounts. Returns { update: [{ index, row }], append: [row] },
+ * where index is the row's place in rows. If a week has two rows for the same thing, practiceStats adds them up.
+ */
+function addCounts(rows, counts, week) {
+  const places = new Map();
+  rows.forEach((row, i) => { if (countWeek(row) === week) places.set(countKey(row), i); });
+  const change = { update: [], append: [] };
+  counts.forEach(count => {
+    const index = places.get(countKey(count));
+    const before = index === undefined ? {} : rows[index];
+    const row = Object.assign({ week: week }, count);
+    COUNT_FIELDS.forEach(f => { row[f] = (Number(before[f]) || 0) + count[f]; });
+    if (index === undefined) change.append.push(row); else change.update.push({ index: index, row: row });
+  });
+  return change;
+}
+
+/** PracticeCounts added up from a week on ('' for all of them): { first, rows }. first is the earliest week there is. */
+function practiceStats(rows, from) {
+  const totals = new Map();
+  let first = '';
+  rows.forEach(row => {
+    const week = countWeek(row);
+    if (!week || !PRACTICE_TOOLS.includes(String(row.resource).trim())) return;
+    if (!first || week < first) first = week;
+    if (from && week < from) return;
+    const key = countKey(row);
+    if (!totals.has(key)) {
+      const [resource, level, stage, question] = key.split('|');
+      totals.set(key, Object.assign({ resource: resource, level: level, stage: stage, question: Number(question) || '' }, Object.fromEntries(COUNT_FIELDS.map(f => [f, 0]))));
+    }
+    COUNT_FIELDS.forEach(f => { totals.get(key)[f] += Number(row[f]) || 0; });
+  });
+  return { first: first, rows: Array.from(totals.values()) };
+}
+
 if (typeof module !== 'undefined') module.exports = { keepHints, badgeMark, passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView, addDays, cleanHolidays, frozenWeek, weekOf, workDays };
 if (typeof module !== 'undefined') Object.assign(module.exports, { recallView, recallAnswer, weekNumber });
 if (typeof module !== 'undefined') Object.assign(module.exports, { studyBreak, studyDays, withStudy });
+if (typeof module !== 'undefined') Object.assign(module.exports, { PRACTICE_TOOLS, cleanCounts, addCounts, practiceStats });

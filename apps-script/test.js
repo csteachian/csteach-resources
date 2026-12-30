@@ -703,16 +703,16 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   const key = marks()[0].key;
   const good = {
     predicted: '7', started: 'the night before', did: ['re-read my notes', 4], topics: [{ name: 'Binary', before: 'G', now: 'R' }, { name: 'Security', before: 'A', now: 'A' }],
-    lost: [{ q: '1a', topic: 'Binary', marks: '3', code: 'K', fix: 'Flip the bits' }, { q: '2', marks: '1.5', code: 'V' }, { q: '3' }], plan: [{ what: 'Convert 5 numbers', when: '2026-12-30' }, {}], chat: 'yes', extra: 'x'
+    lost: [{ q: '1a', topic: 'Binary', marks: '3', code: 'K', fix: 'Flip the bits' }, { q: '2', marks: '1.5', code: 'V' }, { q: '3' }], plan: [{ what: 'Convert 5 numbers', when: '2126-12-30' }, {}], chat: 'yes', extra: 'x'
   };
   const make = (more, finish = true) => reflectionRow('Amy@s.org', 'Higher', { key, finish, answers: Object.assign({}, good, more) }, marks());
   assert.match(reflectionRow('amy@s.org', 'higher', { key: key.replace('cs test', 'hidden'), answers: good }, marks()).error, /isn't showing/);
   [[{ predicted: '' }, /Section 1/], [{ predicted: '11' }, /out of 10/], [{ started: 'never' }, /Section 2/], [{ topics: [] }, /rate Binary/], [{ lost: [{ q: '1a', marks: '2' }] }, /question 1a/],
-    [{ plan: [] }, /Section 5/], [{ plan: [{ what: 'revise', when: '2026-12-30' }] }, /exactly/], [{ plan: [{ what: 'Convert 5 numbers' }] }, /date/]].forEach(([more, error]) => assert.match(make(more).error, error));
+    [{ plan: [] }, /Section 5/], [{ plan: [{ what: 'revise', when: '2126-12-30' }] }, /exactly/], [{ plan: [{ what: 'Convert 5 numbers' }] }, /date/]].forEach(([more, error]) => assert.match(make(more).error, error));
   assert.strictEqual(make({ plan: [], predicted: '' }, false).row.status, 'started', 'work in progress can have gaps');
   const made = make();
   assert.ok(made.ok, made.error);
-  assert.deepStrictEqual([made.row.status, made.row.action_plan, made.row.chat], ['done', 'Convert 5 numbers · 2026-12-30', 'yes']);
+  assert.deepStrictEqual([made.row.status, made.row.action_plan, made.row.chat], ['done', 'Convert 5 numbers · 2126-12-30', 'yes']);
   const answers = JSON.parse(made.row.answers);
   assert.deepStrictEqual([answers.did, answers.lost.length, answers.plan.length, 'extra' in answers], [['re-read my notes'], 2, 1, false]);
   assert.deepStrictEqual(lostTotals(answers), { total: 4.5, codes: { K: 3, V: 1.5 }, topics: { Binary: 3 } });
@@ -724,7 +724,7 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   assert.deepStrictEqual([reflectionsToDo(marks()), reflectionsToDo(myMarks('ben@s.org', d))], [0, 1], "nobody sees another student's");
   assert.match(make({ plan: [] }, false).error, /Section 5/, 'a finished one stays complete');
   const mail = reflectionEmail(Object.assign(marks()[0], { task: '<b>CS</b>' }), 'Higher', 'https://x/my.html');
-  assert.ok(['7 / 10', 'the night before', 'Red now', 'Flip the bits', 'Knowledge 3, Vague 1.5', '30/12/2026'].every(t => mail.text.includes(t) && mail.html.includes(t)), 'the student gets every section');
+  assert.ok(['7 / 10', 'the night before', 'Red now', 'Flip the bits', 'Knowledge 3, Vague 1.5', '30/12/2126'].every(t => mail.text.includes(t) && mail.html.includes(t)), 'the student gets every section');
   assert.ok(!mail.html.includes('<b>CS</b>'), 'what people typed is escaped');
   assert.deepStrictEqual(reflectionNotices(marks()).map(n => [n.open, n.plan]), [[false, ['Convert 5 numbers']]]);
   // The teacher's pages
@@ -739,21 +739,21 @@ assert.strictEqual(cleanCourseName('Higher', '<b>').ok, false);
   });
   assert.deepStrictEqual(adminView(d)[0].students.map(s => s.marks.filter(m => m.task === 'CS test').map(m => m.reflection && m.reflection.answers.chat)), [['yes'], [null]]);
   // On an action's date the student is asked about it
-  const action = { what: 'Convert 5 numbers', when: '2026-12-30' };
+  const action = { what: 'Convert 5 numbers', when: '2126-12-30' };
   const change = (request, today) => reflectionRow('amy@s.org', 'higher', Object.assign({ key }, request), marks(), today);
   const review = Object.assign({ did: 'I converted all five', question: 'What about -128?', done: true }, action);
-  assert.deepStrictEqual([dueActions(marks()[0].reflection, '2026-12-29').length, dueActions(marks()[0].reflection, '2026-12-30').length], [0, 1]);
+  assert.deepStrictEqual([dueActions(marks()[0].reflection, '2026-12-29').length, dueActions(marks()[0].reflection, '2126-12-30').length], [0, 1]);
   assert.match(change({ review }, '2026-12-29').error, /not come yet/);
-  assert.match(change({ review: Object.assign({}, review, { did: 'yes' }) }, '2026-12-30').error, /sentence/);
-  assert.match(change({ review: Object.assign({}, review, { what: 'Other' }) }, '2026-12-30').error, /changed/);
+  assert.match(change({ review: Object.assign({}, review, { did: 'yes' }) }, '2126-12-30').error, /sentence/);
+  assert.match(change({ review: Object.assign({}, review, { what: 'Other' }) }, '2126-12-30').error, /changed/);
   assert.strictEqual(JSON.parse(change({ tick: Object.assign({ done: true }, action) }).row.answers).plan[0].done, true);
   const before = Date.now() - 1000;
-  const sent = change({ review }, '2026-12-30');
+  const sent = change({ review }, '2126-12-30');
   assert.ok(sent.ok, sent.error);
   assert.strictEqual(sent.row.questions, 'Convert 5 numbers: What about -128?');
   d.reflections = [Object.assign({ time: new Date() }, sent.row)];
   assert.deepStrictEqual([marks()[0].reflection.answers.plan[0].done, dueActions(marks()[0].reflection, '2027-01-30').length], [true, 0]);
-  assert.match(change({ review }, '2026-12-30').error, /already/);
+  assert.match(change({ review }, '2126-12-30').error, /already/);
   assert.strictEqual(JSON.parse(make().row.answers).reviews.length, 1, 'saving the sheet from an old page keeps reviews');
   assert.ok(JSON.stringify(marksView('higher', d).tasks).includes('What about -128?'), 'the teacher gets the question');
   assert.deepStrictEqual(reflectionNotices(marks()).map(n => [n.kind, n.open]), [['action', false], ['reflection', false]]);
@@ -1130,6 +1130,74 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   const view = withStudy(streakView(null, '2026-12-29', {}, [], []), d.activity);
   assert.deepStrictEqual([view.count, view.doneThisWeek, view.activity.days, view.activity.study['2026-12-28'].minutes], [0, false, {}, 40], 'on the map, but not in the streak');
   assert.deepStrictEqual([15, 25, 40].map(studyBreak), [5, 5, 8]);
+}
+
+// Practice counts: how much each practice resource is used, and nothing about who
+{
+  const fs = require('fs');
+  const vm = require('vm');
+  const root = path.join(__dirname, '..');
+  const rules = require(path.join(root, 'courses', 'vle-rules.js'));
+  const { PRACTICE_TOOLS, cleanCounts, addCounts, practiceStats } = rules;
+
+  // Every resource on the menu, and every level, stage and question in it, can be counted.
+  const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  read('data/resources.json').resources.filter(r => r.url !== 'courses/').forEach(r => {
+    const id = r.url.split('/').filter(Boolean).pop();
+    assert.ok(PRACTICE_TOOLS.includes(id), `add ${id} to PRACTICE_TOOLS in courses/vle-rules.js`);
+    if (r.external || !fs.existsSync(path.join(root, id, 'questions.json'))) return;
+    const file = read(id + '/questions.json');
+    const all = (file.levels || [{ id: '' }]).flatMap(level => file.stages.map(stage =>
+      ({ resource: id, level: level.id, stage: stage.id, question: (file.levels ? level[stage.id] : stage.questions).length, answered: 1 })));
+    assert.strictEqual(cleanCounts(all).length, all.length, `counts for ${id} would be refused: see COUNT_LEVELS, COUNT_STAGES and COUNT_QUESTIONS_MOST`);
+  });
+
+  assert.deepStrictEqual(cleanCounts([{ resource: 'twos', opens: 1, email: 'amy@s.org', answered: 5 }]),
+    [{ resource: 'twos', level: '', stage: '', question: '', opens: 1, starts: 0, finishes: 0, helped: 0, not_helped: 0, answered: 0, right_first: 0 }], 'only counts are kept');
+  assert.strictEqual(cleanCounts([{ resource: 'twos', question: 1, answered: 2, right_first: 9 }])[0].right_first, 2);
+  assert.strictEqual(cleanCounts([{ resource: 'twos', opens: 1e9 }])[0].opens, 20);
+  [null, 'x', { resource: '=1+1', opens: 1 }, { resource: 'sql', level: 'x', opens: 1 }, { resource: 'sql', stage: {}, opens: 1 }, { resource: 'sql', question: 41, answered: 1 },
+    { resource: 'sql', question: 1.5, answered: 1 }, { resource: 'sql', opens: -1 }, { resource: 'sql', opens: '1' }, { resource: 'sql' }].forEach(bad => assert.deepStrictEqual(cleanCounts([bad]), [], JSON.stringify(bad)));
+  assert.deepStrictEqual(cleanCounts('nope'), []);
+
+  // Code.gs with a stand-in sheet that turns dates in cells into dates, as Sheets does.
+  const tabs = { Admins: [['email', 'name'], ['head@s.org', '']] };
+  const cell = v => (typeof v === 'string' && v[0] === "'" ? v.slice(1) : /^\d{4}-\d\d-\d\d$/.test(v) ? new Date(v + 'T00:00:00Z') : v);
+  const sheet = name => tabs[name] && { getLastRow: () => tabs[name].length, getLastColumn: () => tabs[name][0].length, appendRow: row => tabs[name].push(row.map(cell)), setFrozenRows() {},
+    getDataRange: () => ({ getValues: () => tabs[name].map(r => r.slice()) }),
+    getRange: (row, col, n, width) => ({ setFontWeight() {}, getValues: () => tabs[name].slice(row - 1, row - 1 + n).map(r => r.slice()), setValues: v => v.forEach((r, i) => { tabs[name][row - 1 + i] = r.map(cell); }) }) };
+  let free = true;
+  const context = vm.createContext({ console, Intl, Date, module: undefined,
+    SpreadsheetApp: { getActive: () => ({ getSheetByName: sheet, insertSheet: name => { tabs[name] = []; return sheet2(name); } }), flush() {} },
+    LockService: { getScriptLock: () => ({ tryLock: () => free, waitLock() {}, releaseLock() {} }) },
+    ContentService: { MimeType: {}, createTextOutput: text => ({ setMimeType: () => JSON.parse(text) }) } });
+  const sheet2 = name => { tabs[name].push([]); const made = sheet(name); tabs[name].length = 0; return made; };
+  ['courses/vle-rules.js', 'apps-script/Code.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context));
+  const send = body => context.doPost({ postData: { contents: JSON.stringify(body) } });
+  const count = (...counts) => assert.deepStrictEqual(send({ action: 'count', counts }), { ok: true });
+
+  count({ resource: 'sql', opens: 1 }, { resource: 'sql', level: 'n5', stage: 'choose', question: 2, answered: 1, right_first: 1 });
+  count({ resource: 'sql', opens: 2 }, { resource: 'sql', level: 'n5', stage: 'choose', question: 2, answered: 1 });
+  assert.strictEqual(tabs.PracticeCounts.length, 3, "the same week's counts go in the same rows");
+  assert.deepStrictEqual(Array.from(tabs.PracticeCounts[0]), ['week', 'resource', 'level', 'stage', 'question', 'opens', 'starts', 'finishes', 'helped', 'not_helped', 'answered', 'right_first']);
+  free = false; // a student's work is being saved
+  count({ resource: 'sql', opens: 4 });
+  free = true;
+  assert.strictEqual(tabs.PracticeCounts.length, 4, 'not lost, and nobody waits');
+  tabs.PracticeCounts.push([new Date('2026-08-17T00:00:00Z'), 'sql', '', '', '', 100, 0, 0, 0, 0, 0, 0]);
+  count({ resource: 'nope', opens: 1 });
+  assert.strictEqual(tabs.PracticeCounts.length, 5);
+
+  const saved = context.readTab('PracticeCounts');
+  assert.deepStrictEqual(practiceStats(saved, '2026-08-24').rows.map(r => [r.resource, r.question, r.opens, r.answered, r.right_first]), [['sql', '', 7, 0, 0], ['sql', 2, 0, 2, 1]]);
+  assert.deepStrictEqual([practiceStats(saved, '').rows[0].opens, practiceStats(saved, '2026-08-24').first], [107, '2026-08-17']);
+  assert.strictEqual(addCounts([{ week: '2026-08-17', resource: 'sql', opens: 5 }], cleanCounts([{ resource: 'sql', opens: 1 }]), '2026-08-24').append.length, 1, 'a new week has new rows');
+
+  // Only teachers can read them.
+  assert.strictEqual(send({ action: 'practice-stats' }).ok, false);
+  context.verifiedEmail = token => token;
+  assert.match(send({ action: 'practice-stats', token: 'amy@s.org' }).error, /not an administrator/);
+  assert.strictEqual(send({ action: 'practice-stats', token: 'head@s.org', from: '' }).rows.length, 2);
 }
 
 console.log('All access rule tests passed.');

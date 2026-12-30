@@ -27,6 +27,7 @@ assets/css/menu.css        menu styles
 assets/js/common.js        shared helpers (loading JSON, shuffling, ...)
 assets/js/bit-practice.js  marking, hints and worked solutions for twos/ and floatingpoint/
 assets/js/code-practice.js stages, hints, worked solutions and progress for p2pc/, htmlcss/, sql/ and php/
+assets/js/counts.js        counts how much each resource is used, and asks "Did this help?", without saying who
 assets/js/pdf.js           saves a drawn page as a PDF, for certificates and the bitmap tool
 assets/js/menu.js          builds the menu from data/resources.json
 assets/images/             background and logo
@@ -70,7 +71,8 @@ Add an entry to `resources` in `data/resources.json`:
 ```
 
 `levels` uses the ids from the `levels` list at the top of the file (`bge`, `n5`, `higher`, `ah`).
-Set `"external": true` for links to other sites, so they open in a new tab.
+Set `"external": true` for links to other sites, so they open in a new tab. Also add the last part of the address
+to `PRACTICE_TOOLS` in `courses/vle-rules.js`, so its use is counted (see [Practice use](apps-script/README.md#practice-use)).
 
 ## Questions
 
