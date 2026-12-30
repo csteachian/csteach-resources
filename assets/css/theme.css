@@ -274,6 +274,14 @@ h1 {
 .final-label { font-size: 0.9rem; color: var(--muted); margin-bottom: 2rem; }
 .final-congrats { color: var(--green); font-size: 1.1rem; margin-bottom: 2rem; }
 
+/* ── "Did this help?" (assets/js/counts.js) ── */
+.helped { margin-top: 1.6rem; font-size: 0.85rem; color: var(--text); }
+.helped[hidden] { display: none; }
+.helped-ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.helped .btn { flex: none; width: auto; margin: 0; padding: 0.4rem 0.9rem; font-size: 0.82rem; color: var(--text); }
+.helped small { flex-basis: 100%; font-size: 0.75rem; color: var(--muted); }
+.helped p:focus { outline: none; }
+
 /* ── Load error ── */
 .load-error {
   background: rgba(var(--bad-rgb),0.1);

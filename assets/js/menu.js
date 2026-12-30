@@ -39,6 +39,10 @@
     if (res.external) {
       card.target = '_blank';
       card.rel = 'noopener';
+      // Other sites can't be counted, only how often they are opened from here. The name is the last part of the address.
+      const id = new URL(res.url).pathname.split('/').filter(Boolean).pop();
+      card.addEventListener('click', () => practiceCounts.add(id, {}, 'opens'));
+      card.addEventListener('auxclick', event => { if (event.button === 1) practiceCounts.add(id, {}, 'opens'); });
     }
 
     const circle = document.createElement('div');

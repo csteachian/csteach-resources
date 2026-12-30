@@ -32,6 +32,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels, and `recall-right` / `recall-wrong` for the weekly questions (below). `study` is a study session (below), with `minutes \| when it started` in `detail`. |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
+| **PracticeCounts** | `week`, `resource`, `level`, `stage`, `question`, `opens`, `starts`, `finishes`, `helped`, `not_helped`, `answered`, `right_first` | Written by the script: weekly totals of how much each practice resource is used, with nothing about who (see [Practice use](#practice-use)). Made automatically. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released`, `hidden` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 | **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
 | **CheckTests** | `course`, `unit`, `source`, `task`, `topics`, `questions`, `revision` | What was in each check test, filled in from the markbook. Made automatically. |
@@ -673,6 +674,27 @@ When you change `Code.gs` or `Rules` later (for example after this site gets a n
 copy both files in again (replace the whole contents of each), run *CSTeach → Set up sheets* again (it adds
 any new columns without touching your data), then use *Deploy → Manage deployments → Edit →
 New version* so the same URL keeps working.
+
+## Practice use
+
+*Practice use* on the dashboard and in the teachers' sidebar (`courses/admin/practice.html`) shows how popular each practice
+resource is, how many of the rounds or stages started are finished, whether students said it helped, and the questions
+fewest get right first time. It counts everyone, signed in or not. Add `?demo` to see it with made-up numbers.
+
+- **What is saved:** the script adds to the **PracticeCounts** tab, which it makes the first time. There is one row a week for each
+  resource, level, stage and question, with totals only. No name, email or sign-in is sent, nothing is kept in the student's browser, and
+  the tab can't show who did what. As with any website, the request goes through Google, but the script isn't told where it came from.
+- **What the counts mean:** `opens` is times a page was opened (not refreshed), not how many people. `starts` is the first answer to
+  the first question of a round or stage, and `finishes` the end of it. `answered` and `right_first` are first answers, and those that were right.
+  For Two's complement and Floating point, which make up their questions, `question` is the part of the answer (step 1 to 3, or sign,
+  mantissa, exponent). For Bitmap Graphics, a start is the first change to the picture and a finish the first download.
+- **What isn't counted:** administrators who are signed in, pages on `localhost`, and anything on other sites. For those resources
+  `opens` is clicks on the menu.
+- **Treat it as a guide.** The practice resources need no sign-in, so neither do the counts, and someone could send false ones. The script only
+  accepts resources, levels and stages it knows, and small numbers. Some counts are lost when a browser closes suddenly.
+- **If you add, remove or reorder questions**, old counts stay with the question's number. Put new questions at the end of a
+  stage, or delete that stage's rows in PracticeCounts to start again.
+- **A new resource** needs adding to `PRACTICE_TOOLS` in `courses/vle-rules.js`, and `counts.js` on its page (`assets/js/counts.js` says how).
 
 ## Speed with a whole school
 

@@ -133,6 +133,7 @@
       document.getElementById('builderLink').href = 'builder.html' + (demo ? '?demo' : '');
       document.getElementById('marksLink').href = 'marks.html' + (demo ? '?demo' : '');
       document.getElementById('reportLink').href = 'report.html' + (demo ? '?demo' : '');
+      document.getElementById('practiceLink').href = 'practice.html' + (demo ? '?demo' : '');
       document.getElementById('demoBanner').hidden = !demo;
       renderCourses();
       const fromHash = courses.find(c => '#' + c.course === location.hash);

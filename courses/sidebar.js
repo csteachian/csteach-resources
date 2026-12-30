@@ -27,6 +27,7 @@
     builder: '<path d="m14.5 5.5 4 4L8 20H4v-4z"/><path d="m12.5 7.5 4 4"/>',
     report: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',
     marks: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 15h18M14 4v16"/>',
+    counts: '<path d="M4 5h16M4 12h10M4 19h6"/>',
     fold: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m15 10-2 2 2 2"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -50,7 +51,7 @@
   /* ── Who is signed in (read from the sign-in token by courses.js; nothing is sent anywhere) ── */
   const user = typeof signedInUser === 'function' ? signedInUser() : null;
   const admin = (localStorage.getItem('csteach-admin') || '').toLowerCase();
-  let isAdmin = Boolean(demo && /^(admin|builder|marks)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
+  let isAdmin = Boolean(demo && /^(admin|builder|marks|counts)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
 
   /* ── Building the sidebar ── */
   const side = make('aside', 'sb');
@@ -242,6 +243,7 @@
       link('Teacher dashboard', 'dashboard', at('admin/' + demo), { active: pageName === 'admin' }),
       link('Markbook', 'marks', at('admin/marks.html' + demo), { active: pageName === 'marks' }),
       link('Progress reports', 'report', at('admin/report.html' + demo), { active: pageName === 'report' }),
+      link('Practice use', 'counts', at('admin/practice.html' + demo), { active: pageName === 'counts' }),
       link('Course builder', 'builder', at('admin/builder.html' + demo), { active: pageName === 'builder' }));
     collapsible(heading, list, 'teachers');
     teacherLinks = [rule(), heading, list];

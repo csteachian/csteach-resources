@@ -7,7 +7,7 @@
 // If questions.json has levels, each has its own questions and its own progress through the stages.
 //
 // A page calls codePractice(data, page). data is its questions.json, and page has what is different:
-//   resource            the name scores are saved under, and progress in this browser
+//   resource            the name scores and counts are saved under, and progress in this browser
 //   inline              a RegExp with one group, for the code to pick out in tasks and hints
 //   tokens, kindOf      a RegExp that splits a line of code, and what kind each piece is ('' for none)
 //   wording             { label, legendGap, legendPredict, around: [above, below the code box] }
@@ -95,6 +95,7 @@ function codePractice(data, page) {
 
   if (!stages[progress.stage]) progress.stage = 0;
   const stage = () => stages[progress.stage];
+  const countPlace = () => ({ level: level ? level.id : '', stage: stage().id }); // for counts.js
   const questions = () => (level ? level[stage().id] : stage().questions);
   const isOpen = i => isTeacher || i === 0 || progress.done.includes(stages[i - 1].id);
   function place() {
@@ -454,6 +455,10 @@ function codePractice(data, page) {
       if (page.testGoal && answer.goal) page.showGoal(page.run(answer.goal, q, marked.test), q, marked.test);
     }
     const now = place();
+    if (now.misses === 0) {
+      if (now.at === 0) countPractice(page.resource, 'starts', countPlace());
+      countAnswer(page.resource, { ...countPlace(), question: now.at + 1 }, marked.right);
+    }
     if (marked.right) {
       solved = true;
       if (now.misses === 0) now.score++;
@@ -495,11 +500,16 @@ function codePractice(data, page) {
     else feedback(page.wording.ran, 'ok');
   }
 
+  const helped = make('div'); // "Did this help?", from counts.js
+  byId('finalScreen').append(helped);
+  countPractice(page.resource, 'opens');
+
   let finished = null; // the result of the stage just finished, for the final screen
 
   function finishStage(now) {
     const max = questions().length;
     finished = { score: now.score, max };
+    countPractice(page.resource, 'finishes', countPlace());
     if (!progress.done.includes(stage().id)) progress.done.push(stage().id);
     progress.places[stage().id] = fresh();
     drawStages();
@@ -526,6 +536,7 @@ function codePractice(data, page) {
     byId('btnNextStage').hidden = !next;
     if (next) byId('btnNextStage').textContent = `Go to stage ${progress.stage + 2}: ${next.title}`;
     byId('finalScreen').className = 'final show';
+    askIfHelped(helped, page.resource, countPlace());
     byId('finalScreen').focus();
   }
 

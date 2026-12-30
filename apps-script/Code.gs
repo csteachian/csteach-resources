@@ -50,6 +50,9 @@
  *             their action plan and message are read; the other columns are for reading here.
  *   CheckTests course | unit | source | task | topics | questions | revision
  *             what is in each check test, written by the markbook, to fill in the reflection sheet
+ *   PracticeCounts week | resource | level | stage | question | opens | starts | finishes | helped | not_helped | answered | right_first
+ *             written by the script: how much each practice resource was used in each week (from Monday), by everyone,
+ *             signed in or not. Nothing about who. courses/admin/practice.html shows it
  *
  * A step can only be finished once its main items have been opened, its YouTube videos
  * watched to 90%, and its check questions answered correctly.
@@ -80,16 +83,17 @@ const SHEETS = {
   Scores:   ['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time'],
   Marks:    ['email', 'course', 'unit', 'step', 'source', 'task', 'mark', 'max', 'date', 'released', 'hidden'],
   Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'action_plan', 'for_teacher', 'chat', 'questions', 'time', 'answers'],
-  CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision']
+  CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision'],
+  PracticeCounts: ['week', 'resource', 'level', 'stage', 'question', 'opens', 'starts', 'finishes', 'helped', 'not_helped', 'answered', 'right_first']
 };
 
 // Tabs the script writes to on its own. If one is missing it is made on the spot, so a
 // new feature works before the teacher has run CSTeach → Set up sheets again.
-const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests'];
+const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'PracticeCounts'];
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
-const TEXT_COLUMNS = { Activity: ['item', 'detail'], Scores: ['detail'], Checks: ['question', 'answer', 'hint', 'explanation'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'] };
+const TEXT_COLUMNS = { Activity: ['item', 'detail'], Scores: ['detail'], Checks: ['question', 'answer', 'hint', 'explanation'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'], PracticeCounts: ['week'] };
 
 // Put in the Holidays tab by Set up sheets when it is empty: the days pupils are off in 2026-27, in-service
 // days included. Add the next year's to the tab when they are out.
@@ -413,12 +417,16 @@ function doGet(e) {
  *   { action: 'hide-mark', token, course, id, hidden }   a student hides one of their marks on My courses, or shows it again
  *   { action: 'reflect-reply', token, course, email, key, what, when, note, from }   admins: replies to a student's
  *                                                            further question; from 'marks' gets marks-load's answer
+ *   { action: 'count', counts: [{ resource, level, stage, question, opens, … }] }   no token: adds to PracticeCounts
+ *   { action: 'practice-stats', token, from }   admins: PracticeCounts added up from that week on
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
  */
 function doPost(e) {
   try {
     const request = JSON.parse(e.postData.contents);
     newSession = null;
+    // How much the practice resources are used. No sign-in is asked for, and none is looked at if sent.
+    if (request.action === 'count') return json(saveCounts(request.counts));
     const email = verifiedEmail(request.token);
     const course = String(request.course || '').trim().toLowerCase();
 
@@ -427,6 +435,12 @@ function doPost(e) {
       // The dashboard always reads Progress, Activity, Scores and Marks fresh from the sheet.
       const shared = sharedData();
       return json({ ok: true, email: email, courses: adminView(adminData(shared)) });
+    }
+
+    // How much the practice resources are used (courses/admin/practice.html).
+    if (request.action === 'practice-stats') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      return json(Object.assign({ ok: true, email: email }, practiceStats(readOptional('PracticeCounts'), sheetDay(request.from))));
     }
 
     // One student's work between two dates (courses/admin/report.html).
@@ -615,6 +629,41 @@ function doPost(e) {
     }
   } catch (err) {
     return json({ ok: false, error: String(err.message || err) });
+  }
+}
+
+const COUNT_TAIL = 800; // rows of PracticeCounts looked through for this week's: more than a week makes
+
+/**
+ * Adds what a practice page sent to this week's rows in PracticeCounts. If a student's work is being saved,
+ * it doesn't make them wait: the counts go in as new rows, which practiceStats adds up with the others.
+ */
+function saveCounts(sent) {
+  const counts = cleanCounts(sent);
+  if (!counts.length) return { ok: true };
+  const columns = SHEETS.PracticeCounts;
+  const week = weekOf(ukDay(new Date()));
+  const cells = row => columns.map(col => asCell('PracticeCounts', col, row[col]));
+  const book = SpreadsheetApp.getActive();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(2000)) {
+    const sheet = book.getSheetByName('PracticeCounts');
+    if (sheet) addCounts([], counts, week).append.forEach(row => sheet.appendRow(cells(row)));
+    return { ok: true };
+  }
+  try {
+    const sheet = book.getSheetByName('PracticeCounts') || makeTab('PracticeCounts');
+    const last = sheet.getLastRow();
+    const first = Math.max(2, last - COUNT_TAIL + 1);
+    const rows = last < 2 ? [] : sheet.getRange(first, 1, last - first + 1, columns.length).getValues()
+      .map(values => Object.fromEntries(columns.map((col, i) => [col, values[i]])));
+    const change = addCounts(rows, counts, week);
+    change.update.forEach(u => sheet.getRange(first + u.index, 1, 1, columns.length).setValues([cells(u.row)]));
+    change.append.forEach(row => sheet.appendRow(cells(row)));
+    SpreadsheetApp.flush();
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
   }
 }
 

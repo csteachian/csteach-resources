@@ -5,7 +5,7 @@
 // which they then have to enter themselves.
 //
 //   startBitPractice({
-//     resource: 'twos',            // the name in the Scores tab
+//     resource: 'twos',            // the name in the Scores and PracticeCounts tabs
 //     title: "Two's complement",   // used on the final screen
 //     partWord: 'rows',            // what a question's parts are called in the saved score
 //     parts: [{ key, name, rowId, count, label(i), header(i)? }],
@@ -49,6 +49,9 @@ function startBitPractice(options) {
   byId('feedbackMsg').setAttribute('role', 'status');
 
   const inputsOf = part => Array.from(document.querySelectorAll(`#${part.rowId} .bit-input`));
+  const helped = document.createElement('div'); // "Did this help?", from counts.js
+  byId('finalScreen').append(helped);
+
   const allInputs = () => parts.flatMap(inputsOf);
   const focusFirstOpen = () => {
     const open = allInputs().filter(input => !input.readOnly);
@@ -151,7 +154,13 @@ function startBitPractice(options) {
     }
 
     const right = parts.map((part, p) => entered[p].every((bit, i) => Number(bit) === q[part.key][i]));
-    if (misses === 0) { score += right.filter(Boolean).length; showScore(); }
+    if (misses === 0) {
+      score += right.filter(Boolean).length;
+      showScore();
+      // The questions are made up each time, so what is counted is each part: which step is hardest?
+      if (current === 0) countPractice(options.resource, 'starts');
+      right.forEach((ok, p) => countAnswer(options.resource, { question: p + 1 }, ok));
+    }
 
     // Say which parts are wrong, not which bits: a wrong bit can only be flipped, so that would give the answer away.
     parts.forEach((part, p) => inputsOf(part).forEach(input => {
@@ -203,6 +212,8 @@ function startBitPractice(options) {
     byId('finalLabel').textContent = `${options.title} complete: ${options.partWord} right first time`;
     byId('finalCongrats').textContent = congratsFor(score, max);
     byId('finalScreen').className = 'final show';
+    countPractice(options.resource, 'finishes');
+    askIfHelped(helped, options.resource);
     reportScore({
       resource: options.resource,
       score,
@@ -229,5 +240,6 @@ function startBitPractice(options) {
   });
   byId('btnRestart').addEventListener('click', startRound);
 
+  countPractice(options.resource, 'opens');
   startRound();
 }
