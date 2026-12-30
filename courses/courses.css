@@ -320,6 +320,9 @@
 .kind-extension .kind-label { color: var(--amber); }
 
 /* Links to easier and harder lessons in other courses (learn.js levelLinks) */
+.before-note { margin-top: 0.9rem; padding: 0.7rem 0.9rem; border: 1px solid rgba(var(--teal-rgb),0.4); border-left-width: 4px; border-radius: 12px; background: rgba(var(--teal-rgb),0.06); font-size: 0.82rem; }
+.before-note .before-title { font-weight: 600; color: var(--heading); margin-bottom: 0.3rem; }
+.before-note ul { margin: 0.2rem 0 0.4rem 1.2rem; }
 .level-links { display: grid; gap: 0.7rem; margin-top: 0.9rem; }
 .level-group { border-radius: 12px; padding: 0.7rem 0.8rem 0.8rem; border: 1px dashed var(--purple-border); }
 .level-easier { background: rgba(var(--teal-rgb),0.06); border-color: rgba(var(--teal-rgb),0.4); }

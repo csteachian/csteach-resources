@@ -232,9 +232,15 @@ const DEMO_PASS_MARKS = { 'higher|sdd': 80 };
 
 /** Lessons rows of the other demo courses that this course's example links point at. base is the path to courses/. */
 async function demoLinkedLessons(courseId, base) {
-  const ids = [...new Set(DEMO_LINKS.filter(l => l.course === courseId && !l.link).map(l => l.to_course))];
+  const ids = [...new Set(DEMO_LINKS.filter(l => l.course === courseId && !l.link).map(l => l.to_course).concat(LEVEL_BEFORE[courseId] || []))];
   const files = await Promise.all(ids.map(id => loadJSON(`${base}data/${id}.json`)));
   return files.flatMap(file => demoFocus(lessonRows(file, new URL(base + '../', location.href).href)));
+}
+
+/** Two National 5 lessons the demo student found hard, which Higher steps build on. */
+function demoBefore(email) {
+  const rated = (step, rating) => ({ email, course: 'n5', unit: 'cs', step, item: 'Confidence', event: 'confidence', detail: String(rating), time: new Date(Date.now() - 200 * 86400000).toISOString() });
+  return [rated(1, 2), rated(3, 1), rated(5, 4)];
 }
 
 /** The demo student's saved progress and activity for one course (from the lessons page demo). */
