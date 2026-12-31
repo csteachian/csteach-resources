@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="../assets/css/theme.css">
 <link rel="stylesheet" href="../assets/css/menu.css">
 <link rel="stylesheet" href="courses.css">
+<link rel="stylesheet" href="admin/report.css">
 <link rel="stylesheet" href="project.css">
 <link rel="stylesheet" href="sidebar.css">
 <link rel="stylesheet" href="../assets/css/a11y.css">
@@ -64,6 +65,20 @@
     <p class="p-private" id="private" hidden>Your teacher can read everything on this page. Your classmates can’t.</p>
     <div class="p-status" id="status" hidden><span id="statusText" role="status"></span> <button class="btn btn-secondary" id="retry" type="button" hidden>Try again</button></div>
   </div>
+
+  <section id="portfolio" aria-label="My portfolio page" hidden>
+    <div class="card r-form p-card">
+      <h2>My portfolio page</h2>
+      <p class="p-help">Something to show at a university or job interview. Save it somewhere of your own, because you may lose your school account when you leave. It only goes where you send it.</p>
+      <label class="p-field"><span class="p-label">My name, as I want it shown</span><input class="check-input" id="portfolioName" maxlength="80" autocomplete="name"></label>
+      <div class="p-actions">
+        <button class="btn btn-primary" id="portfolioPrint" type="button">Print or save as PDF</button>
+        <button class="btn btn-secondary" id="portfolioClose" type="button">Back to my project</button>
+        <span class="p-hint">In the print window, choose <b>Save as PDF</b>.</span>
+      </div>
+    </div>
+    <article class="r-paper" id="paper"></article>
+  </section>
 
   <div class="footer">© 2026 I Simpson</div>
 </div>

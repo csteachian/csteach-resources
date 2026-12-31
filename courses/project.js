@@ -36,6 +36,7 @@
   function show(box) { [signInBox, loadingBox, main].forEach(b => { b.hidden = b !== box; }); }
 
   function showSignIn(message) {
+    if (portfolioOf) closePortfolio();
     show(signInBox);
     $('signInMsg').textContent = message || '';
     $('notSetUp').hidden = configured;
@@ -112,6 +113,7 @@
       showSignIn(/unknown action/i.test(err.message) ? 'My project isn’t ready yet. Your teacher needs to update the course sheet’s script.' : err.message);
     }
   }
+  let portfolioOf = null; // the project the portfolio page is showing
   let fresh = new Set(); // messages that were new when the page opened
 
   /* ── Saving ──
@@ -184,7 +186,7 @@
   $('retry').addEventListener('click', () => { settle(); send(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && typing) { settle(); send(); } });
   /** Whether they are part of the way through a log entry, or an answer to a question. */
-  const halfWritten = () => [...document.querySelectorAll('#log textarea, #better textarea, #questions textarea, #newQuestion')].some(b => b.value.trim() !== b.defaultValue.trim());
+  const halfWritten = () => [...document.querySelectorAll('#log textarea, #better form textarea, #questions textarea, #newQuestion')].some(b => b.value.trim() !== b.defaultValue.trim());
   let signingOut = false; // they have already said yes to leaving
   window.addEventListener('csteach-sign-out', e => {
     if ((unsaved() || halfWritten()) && !window.confirm('You have changes that are not saved. Sign out anyway?')) e.preventDefault(); else signingOut = true;
@@ -334,7 +336,7 @@
     const box = $('stages'), a = now();
     if (!projectStage(open)) open = a.stage;
     box.innerHTML = '';
-    box.append(...heading('stagesTitle', 'My stages', 'Choose your own date for each stage. If your idea changes, go back. The thinking and the prototype are yours, made without AI. After that, AI can help you make it better.'));
+    box.append(...heading('stagesTitle', 'My stages', 'Choose your own date for each stage. If your idea changes, go back. The thinking and the making are yours, without AI. Once you’ve launched it and submitted it, AI can help you make it better.'));
     const row = el('div', 'p-steps');
     PROJECT_STAGES.forEach(s => {
       const state = a.done[s.id] ? 'done' : s.id === a.stage ? 'now' : '';
@@ -364,13 +366,13 @@
     panel.appendChild(date);
     const act = el('div', 'p-actions');
     const go = c => () => { change({ stage: c }); open = now().stage; drawStages(); $('stages').querySelector('h3').focus({ preventScroll: true }); };
-    if (s.id === 'create' && (!done || !a.originals.length)) {
+    if (s.id === 'launch' && (!done || !a.originals.length)) {
       const keep = el('div', 'p-keep');
-      keep.append(el('h4', null, '🌱 Keep it as my original'), el('p', 'p-hint', 'When your prototype works, keep it here. It’s saved here with your idea and notes, and stays the same whatever you do to your project afterwards.'));
+      keep.append(el('h4', null, '🌱 Submit my project'), el('p', 'p-hint', 'This keeps your project as your original, with your idea and notes. It stays the same whatever you do afterwards. Save a copy of the files too, before you change anything.'));
       PROJECT_PROTO.forEach(p => keep.appendChild(textField(p.label, 'proto-' + p.key, p.key === 'link' ? 0 : 2, p.hint)));
       const problem = el('span', 'p-problem');
       problem.setAttribute('role', 'alert');
-      keep.append(button('Keep my original', 'btn-primary', () => {
+      keep.append(button('Submit my project', 'btn-primary', () => {
         const wrong = change({ original: { id: newId() } });
         if (wrong) { problem.textContent = wrong; return; }
         open = now().stage;
@@ -381,7 +383,7 @@
         $('original').scrollIntoView({ block: 'center' });
       }), problem);
       panel.appendChild(keep);
-      if (a.originals.length) act.appendChild(button('Finish without keeping another', 'btn-secondary', go({ id: s.id, done: true })));
+      if (a.originals.length) act.appendChild(button('Finish without submitting again', 'btn-secondary', go({ id: s.id, done: true })));
       if (s.id !== a.stage) act.appendChild(button('I’m on this stage now', 'btn-secondary', go({ id: s.id })));
     } else if (done) act.append(el('span', 'p-done', `✓ Finished ${dayName(done + 'T12:00:00')}`), button('Go back to this stage', 'btn-secondary', go({ id: s.id, done: false })));
     else {
@@ -392,7 +394,7 @@
     box.appendChild(panel);
   }
 
-  // The prototype they made themselves, as it was. It can't be changed.
+  // The project they made themselves, as they submitted it. It can't be changed.
   function drawOriginal() {
     const box = $('original'), a = now();
     box.hidden = !a.originals.length;
@@ -400,10 +402,14 @@
     if (box.hidden) return;
     box.append(...heading('originalTitle', '🌱 My original', 'You thought of this and made it yourself. It stays as it was, whatever you do next.'));
     box.querySelector('h2').tabIndex = -1;
-    a.originals.slice().reverse().forEach(o => box.appendChild(originalCard(o)));
+    a.originals.slice().reverse().forEach(o => {
+      const card = originalCard(o);
+      card.appendChild(button('Make my portfolio page', 'btn-primary p-make', () => showPortfolio(o), `Make my portfolio page: ${o.title || 'my project'}`));
+      box.appendChild(card);
+    });
   }
 
-  // What they did with AI once their original was kept.
+  // What they did with AI once their project was submitted.
   function drawBetter() {
     const box = $('better'), a = now();
     const old = box.querySelector('form');
@@ -411,7 +417,7 @@
     box.hidden = !a.originals.length || !a.focus.includes('project');
     box.innerHTML = '';
     if (box.hidden) return;
-    box.append(...heading('betterTitle', 'Making it better with AI', 'You don’t have to use AI. If you do, you’re still the one deciding, so say what you asked for and what you did with it.'));
+    box.append(...heading('betterTitle', 'Making it better', 'Your project is in, so AI is welcome now. You don’t have to use it. If you do, you’re still the one deciding, so say what you asked for and what you did with it.'));
     const form = el('form');
     form.dataset.id = editingAi;
     PROJECT_AI.forEach(([key, label]) => {
@@ -446,7 +452,83 @@
       PROJECT_AI.filter(([key]) => e[key]).forEach(([key, label]) => item.appendChild(labelled(label, e[key])));
       box.appendChild(item);
     });
+    const after = el('div', 'p-after');
+    after.append(textField('Where is the version I have now? (a link, if it has one)', 'after-link', 0, 'It should start with https://'), textField('What would I do next, if I had more time?', 'after-next', 2));
+    box.appendChild(after);
   }
+
+  /* ── The portfolio page ──
+   * A page about one project to print or save as a PDF, for a university or job interview. It is made in the browser from what
+   * they wrote, and goes nowhere. It leaves out their email address, their log and anything their teacher wrote.
+   */
+  function showPortfolio(o) {
+    settle();
+    send();
+    portfolioOf = o;
+    document.body.classList.add('portfolio');
+    $('portfolio').hidden = false;
+    if (!$('portfolioName').value) $('portfolioName').value = demo ? 'Demo Student' : (signedInUser() || {}).fullName || '';
+    drawPortfolio();
+    window.scrollTo(0, 0);
+    $('portfolioName').focus({ preventScroll: true });
+  }
+  function closePortfolio() {
+    portfolioOf = null;
+    document.body.classList.remove('portfolio');
+    $('portfolio').hidden = true;
+    $('originalTitle').focus({ preventScroll: true });
+    $('original').scrollIntoView({ block: 'center' });
+  }
+  function drawPortfolio() {
+    const o = portfolioOf, a = now(), paper = $('paper');
+    paper.innerHTML = '';
+    const head = el('header', 'r-head');
+    const words = el('div');
+    words.append(el('h2', null, o.title || 'My project'), el('p', 'r-soft', [$('portfolioName').value.trim(), new Date(o.at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })].filter(Boolean).join(' · ')));
+    head.appendChild(words);
+    paper.appendChild(head);
+    const part = (title, list) => {
+      const used = list.filter(([, text]) => text);
+      if (!used.length) return;
+      paper.appendChild(el('h3', null, title));
+      used.forEach(([label, text]) => { if (label) paper.appendChild(el('h4', null, label)); paper.appendChild(el('p', 'p-said', text)); });
+    };
+    const linkTo = (label, url) => {
+      if (!/^https?:\/\/\S+$/i.test(url || '')) return;
+      const line = el('p', 'r-line');
+      const link = el('a', null, url);
+      link.href = url;
+      line.append(el('b', null, label + ': '), link);
+      paper.appendChild(line);
+    };
+    part('The problem', [['', o.what], ['Who it’s for', o.who], ['Why it matters to me', o.why]]);
+    part('My thinking', PROJECT_STAGES.map(s => [s.title, (o.notes || {})[s.id]]));
+    part('My original', [['How it works', o.how], ['What I’m proud of', o.proud], ['Who or what helped me', o.help]]);
+    linkTo('See it', o.link);
+    // Notes about AI go with the project they came after.
+    const next = a.originals[a.originals.findIndex(x => x.id === o.id) + 1];
+    const ai = a.ai.filter(e => e.at >= o.at && (!next || e.at < next.at));
+    if (ai.length) {
+      paper.append(el('h3', null, 'What I did with AI afterwards'), el('p', 'r-soft', 'I submitted my own version first, then used AI to improve it.'));
+      ai.forEach(e => {
+        const item = el('div', 'r-step');
+        PROJECT_AI.filter(([key]) => e[key]).forEach(([key, label]) => { const p = el('p', 'r-line'); p.append(el('b', null, label + ': '), e[key]); item.appendChild(p); });
+        paper.appendChild(item);
+      });
+    }
+    if (!next) {
+      part('What I’d do next', [['', a.text['after-next']]]);
+      linkTo('The version I have now', a.text['after-link']);
+    }
+  }
+  $('portfolioName').addEventListener('input', drawPortfolio);
+  $('portfolioClose').addEventListener('click', closePortfolio);
+  $('portfolioPrint').addEventListener('click', () => {
+    const title = document.title; // the PDF is named after it
+    document.title = [$('portfolioName').value.trim(), portfolioOf.title || 'My project'].filter(Boolean).join(' - ');
+    window.addEventListener('afterprint', () => { document.title = title; }, { once: true });
+    window.print();
+  });
 
   function drawQuestions() {
     const box = $('questions'), a = now();

@@ -80,3 +80,15 @@ html[data-theme="contrast-light"] .p-date .check-input, html[data-theme="cream"]
 @media (max-width: 600px) {
   .p-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.p-after { margin-top: 1.1rem; padding-top: 0.2rem; border-top: 1px solid var(--purple-border); }
+.p-make { justify-self: start; margin-top: 0.4rem; padding: 0.5rem 1.2rem; font-size: 0.82rem; }
+
+/* The portfolio page takes the place of the rest while it is open. The paper is in admin/report.css. */
+body.portfolio #mine, body.portfolio .nav, body.portfolio .header { display: none; }
+#paper h4 { margin-top: 0.7rem; break-after: avoid; }
+#paper h3 + h4 { margin-top: 0; }
+#paper .p-said { white-space: pre-line; }
+#paper a { color: var(--r-accent); }
+#paper .r-line { white-space: pre-line; }
+@media print { body.portfolio .wrap { max-width: none; padding: 0; } }

@@ -1297,21 +1297,22 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   a = change(a, { stage: { id: 'look', done: true } }).answers;
   assert.deepStrictEqual([a.done, a.stage], [{ look: '2027-01-13' }, 'ask']);
   a = change(a, { stage: { id: 'create' } }).answers;
-  a = change(a, { stage: { id: 'launch', done: true } }).answers;
-  assert.strictEqual(a.stage, 'ask', 'after the last one, the first that is not finished');
+  a = change(a, { stage: { id: 'highlight', done: true } }).answers;
+  a = change(a, { stage: { id: 'create', done: true } }).answers;
+  assert.strictEqual(a.stage, 'launch', 'the next one that is not finished');
   a = change(a, { stage: { id: 'look', done: false } }).answers;
   assert.deepStrictEqual([a.done.look, a.stage], [undefined, 'look']);
-  // The prototype is kept as their original, which nothing later changes. AI comes after it.
+  // The project they submit is kept as their original, which nothing later changes. AI comes after it.
   const make = { id: 'orig1' }, proto = { 'proto-how': 'A loop', 'proto-proud': 'The timer', 'proto-help': 'Nobody' };
-  assert.match(change(a, { stage: { id: 'create', done: true } }).error, /Keep your prototype/);
-  assert.match(change(a, { ai: { id: 'ai01', asked: 'x', used: 'y' } }).error, /original first/);
+  assert.match(change(a, { stage: { id: 'launch', done: true } }).error, /Submit your project/);
+  assert.match(change(a, { ai: { id: 'ai01', asked: 'x', used: 'y' } }).error, /Submit your project first/);
   assert.match(change(a, { text: proto, original: make }).error, /what you are making/);
   a = change(a, { text: { what: 'Bus times', 'notes-ask': 'Who waits?' } }).answers;
   assert.match(change(a, { original: make }).error, /first three boxes/);
   assert.match(change(a, { text: Object.assign({ 'proto-link': 'javascript:alert(1)' }, proto), original: make }).error, /https/);
   a = change(a, { text: proto, original: make }).answers;
   const kept = JSON.stringify(a.originals);
-  assert.deepStrictEqual([a.originals[0].how, a.originals[0].notes, a.text['proto-how'], a.stage, a.done.create], ['A loop', { ask: 'Who waits?' }, undefined, 'highlight', '2027-01-13']);
+  assert.deepStrictEqual([a.originals[0].how, a.originals[0].notes, a.text['proto-how'], a.stage, a.done.launch], ['A loop', { ask: 'Who waits?' }, undefined, 'launch', '2027-01-13']);
   a = change(a, { text: { what: 'Something else', 'notes-ask': '' }, original: make, stage: { id: 'create', done: false } }).answers;
   a = change(a, { ai: { id: 'ai01', asked: 'Faster', used: 'One line', refused: '' } }).answers;
   a = change(a, { ai: { id: 'ai01', asked: 'Faster', used: 'Two lines', refused: '' } }).answers;

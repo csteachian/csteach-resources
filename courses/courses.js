@@ -435,10 +435,10 @@ function labelled(label, text) {
   p.append(el('b', null, label + (/[?!.)]$/.test(label) ? ' ' : ': ')), text);
   return p;
 }
-/** A prototype the student kept as their original, with the thinking that led to it. */
+/** A project as the student submitted it, with the thinking that led to it. */
 function originalCard(o) {
   const box = el('article', 'p-kept');
-  box.append(el('h3', null, o.title || 'My prototype'), el('p', 'p-sub', `Kept on ${longDay(streakDay(o.at))}`));
+  box.append(el('h3', null, o.title || 'My project'), el('p', 'p-sub', `Submitted on ${longDay(streakDay(o.at))}`));
   [['Making', 'what'], ['For', 'who'], ['Why it matters', 'why']].concat(PROJECT_PROTO.filter(p => p.key !== 'link').map(p => [p.label, p.key])).filter(([, key]) => o[key]).forEach(([label, key]) => box.appendChild(labelled(label, o[key])));
   if (/^https?:\/\//i.test(o.link || '')) {
     const a = el('a', null, 'Open it ↗');
