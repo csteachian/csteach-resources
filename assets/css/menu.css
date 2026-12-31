@@ -186,14 +186,6 @@
   padding: 2rem 0;
 }
 
-.footer {
-  margin-top: 4rem;
-  font-size: 0.7rem;
-  color: rgba(var(--ink-rgb),0.2);
-  letter-spacing: 0.04em;
-  text-align: center;
-}
-
 .icon-card.hidden { display: none; }
 
 @media (max-width: 480px) {

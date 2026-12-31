@@ -294,6 +294,15 @@ h1 {
 }
 .load-error code { font-family: 'DM Mono', monospace; }
 
+/* The copyright line at the bottom of every page. See LICENSE. */
+.footer {
+  margin-top: 4rem;
+  font-size: 0.75rem;
+  color: rgba(var(--ink-rgb),0.65);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
 /* ── Inside the lessons pop-up (?embed): hide the page's own navigation ── */
 .embedded .nav,
 .embedded .footer,

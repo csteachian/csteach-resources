@@ -1,0 +1,27 @@
+CSTeach
+Copyright (c) 2026 I Simpson. All rights reserved.
+
+This repository is public so that the website can be hosted. It is not open source, and no
+licence to reuse it is given.
+
+You are welcome to use the website to learn and to teach.
+
+Without written permission from the copyright holder, you may not copy, change, publish, share,
+sell or host your own version of the code, design or content in this repository, in whole or in
+part, except where the law or GitHub's Terms of Service allow it.
+
+What this notice does not claim
+
+This notice covers only what the copyright holder owns. Anything that belongs to someone else
+stays theirs, under their own terms, whether or not it is listed here. That includes:
+
+- the Fraunces, DM Sans and DM Mono fonts, loaded from Google Fonts
+- Google's sign-in code, loaded from Google
+- the purple circuit background (assets/images/csteachbackground.jpg), which is believed to have
+  been made with an AI image generator
+- SQA past papers, assignments, specifications and other SQA material that the site links to
+- videos, slides, quizzes and websites made by others that the site links to or shows
+- work that students or other teachers add or share through the site
+- names, logos and trademarks of other organisations
+
+To ask for permission, open an issue at https://github.com/csteachian/csteach-resources/issues

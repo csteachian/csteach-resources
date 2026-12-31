@@ -312,3 +312,8 @@ Setup steps are in [`apps-script/README.md`](apps-script/README.md).
 
 To turn another course on, add a `courses/data/<id>.json` file like `higher.json`
 and give its entry in `courses.json` a `"data"` path.
+
+## Copyright
+
+© 2026 I Simpson. All rights reserved. The code is public so that the website can be hosted, not so that it can be
+reused: please ask first. See [`LICENSE`](LICENSE), including what it doesn't claim.
