@@ -3230,9 +3230,298 @@ function practiceStats(rows, from) {
   return { first: first, rows: Array.from(totals.values()) };
 }
 
+/* ── My project ──
+ * A few weeks in which each student follows their own plan (courses/project.html). They say how they are using the weeks:
+ * a project of their own, more practice, an optional unit, or getting ready for the next course. A project goes through the
+ * LAUNCH stages (from Launch, by John Spencer and A.J. Juliani), in the student's own time, and they can go back a stage.
+ * The project is the student's own work, made without AI. After launching it they submit it,
+ * which keeps it as their original, and nothing they do later on the page changes that. Then they can use AI to make it better, note what they did
+ * with it, and save a portfolio page.
+ * Everyone keeps a short log, which the teacher can reply to (courses/admin/projects.html). There are no marks.
+ *
+ * It is switched on for a course by a row in Settings, "my_project n5", with the first and last days in it. Each student has
+ * one row in Projects for a course: answers is everything they wrote, as JSON, and the other columns are for reading in the sheet.
+ */
+const PROJECT_FOCUS = [
+  { id: 'project', title: 'A project of my own', short: 'Project', about: 'Make something you care about, using computing science.' },
+  { id: 'python', title: 'More Python practice', short: 'Python', about: 'Get quicker and surer at writing programs before the exam.' },
+  { id: 'databases', title: 'The databases unit', short: 'Databases', about: 'Work through the optional database lessons.' },
+  { id: 'higher', title: 'Getting ready for Higher', short: 'Higher', about: 'Try some of what comes next.' }
+];
+const PROJECT_STAGES = [
+  { id: 'look', letter: 'L', title: 'Look, listen and learn', short: 'Look', ask: 'What do you enjoy, notice or find annoying? What have other people made, and what do you like about it?' },
+  { id: 'ask', letter: 'A', title: 'Ask lots of questions', short: 'Ask', ask: 'What could you make? What would you need to know? Talk to your classmates about what is possible, then add your questions to My questions below.' },
+  { id: 'understand', letter: 'U', title: 'Understand the problem or process', short: 'Understand', ask: 'What have you found out? What can you already do, and what do you need to learn? Your lessons and the practice resources are there when you need them.' },
+  { id: 'navigate', letter: 'N', title: 'Navigate ideas', short: 'Navigate', ask: 'Write down a few different ideas of your own. What is good and difficult about each one? Which one are you choosing, and why? Pick something small enough to make yourself, with what you know or can learn in the time.' },
+  { id: 'create', letter: 'C', title: 'Create a prototype', short: 'Create', ask: 'Make the smallest version that solves your problem, even if it is rough. Make it yourself, without AI, so that you always know it’s yours. What does it do so far? What is still missing?' },
+  { id: 'highlight', letter: 'H', title: 'Highlight what works and fix what doesn’t', short: 'Highlight', ask: 'Ask someone to try it while you watch. What worked? What confused them? What are you going to change?' },
+  { id: 'launch', letter: '🚀', title: 'Launch it to an audience', short: 'Launch', ask: 'Who will see or use it, and how will you show it to them? Can you explain how it works without any help? What would you do differently next time? When it’s launched, submit it below.' }
+];
+const PROJECT_MOODS = [{ id: 'good', emoji: '🙂', label: 'Going well' }, { id: 'slow', emoji: '😕', label: 'Slower than I’d like' }, { id: 'stuck', emoji: '🆘', label: 'I’m stuck' }];
+// What a student says about their project when they submit it. It is kept with their idea and notes as their original.
+const PROJECT_PROTO = [
+  { key: 'how', label: 'How does it work? Explain it in your own words', max: 1000, need: true },
+  { key: 'proud', label: 'What am I proud of?', max: 600, need: true },
+  { key: 'help', label: 'Who or what helped me?', max: 500, need: true, hint: 'A classmate, a website, your notes, or AI. It’s fine to say. If nobody helped, say that.' },
+  { key: 'link', label: 'Where is it? (a link, if it has one)', max: 300 }
+];
+const PROJECT_AI = [['asked', 'What I asked AI to help with'], ['used', 'What I used, and what I changed'], ['refused', 'What I turned down, and why']];
+const PROJECT_ORIGINALS = 3; // the most projects a student can submit
+const PROJECT_LOG = [['made', 'What I did or made'], ['wrong', 'What went wrong, or was hard'], ['next', 'What I’ll do next']];
+// The boxes a student can write in, and the most characters each one holds.
+const PROJECT_TEXT = Object.assign({ title: 100, what: 1000, who: 500, why: 1000 },
+  Object.fromEntries(PROJECT_STAGES.map(s => ['notes-' + s.id, 2000])), Object.fromEntries(PROJECT_PROTO.map(p => ['proto-' + p.key, p.max])), { 'after-link': 300, 'after-next': 600 }, Object.fromEntries(PROJECT_FOCUS.slice(1).map(f => ['goal-' + f.id, 500])));
+const PROJECT_LOG_MOST = 800, PROJECT_QUESTION_MOST = 300, PROJECT_FOUND_MOST = 600, PROJECT_REPLY_MOST = 800;
+const PROJECT_EVENT = 'project log'; // the Activity row for a log entry
+const PROJECT_SIZE = 45000; // characters: a cell in Google Sheets holds 50,000
+
+const projectStage = id => PROJECT_STAGES.find(s => s.id === id);
+const projectDay = value => sheetDay(typeof value === 'string' ? value : '');
+
+/** { n5: { start, end } } from the Settings rows. */
+function projectWindows(settings) {
+  const out = {};
+  (settings || []).forEach(row => {
+    const at = norm(row.setting).match(/^my_project\s+(\S+)$/);
+    const days = String(row.value == null ? '' : row.value).split(/\s+to\s+/i).map(projectDay);
+    if (at && days.length === 2 && days[0] && days[1] && days[0] <= days[1]) out[at[1]] = { start: days[0], end: days[1] };
+  });
+  return out;
+}
+
+/** Everything a student has written, with nothing missing. value is the answers cell, or an object like it. */
+function readProject(value) {
+  let a = value;
+  if (typeof value === 'string') { try { a = JSON.parse(value); } catch (err) { a = null; } }
+  a = a && typeof a === 'object' ? a : {};
+  const list = v => (Array.isArray(v) ? v : []);
+  return { focus: PROJECT_FOCUS.map(f => f.id).filter(id => list(a.focus).includes(id)), focusBy: a.focusBy === 'teacher' ? 'teacher' : '',
+    text: Object.assign({}, a.text), dates: Object.assign({}, a.dates), done: Object.assign({}, a.done), stage: projectStage(a.stage) ? a.stage : PROJECT_STAGES[0].id,
+    questions: list(a.questions).slice(), log: list(a.log).slice(), originals: list(a.originals).slice(), ai: list(a.ai).slice(), replies: list(a.replies).slice() };
+}
+
+/**
+ * Makes one change to a project, and returns { ok, error?, answers, logged }. The page uses this too, so that what the student
+ * sees is what will be saved. change can have:
+ *   text: { title: '…' }   dates: { look: '2027-01-15' }   focus: ['project', 'python']
+ *   stage: { id, done: true | false }   finishes a stage, or goes back to it. Without done, it is the one they are on now
+ *   question: { id, q, found }  or  { id, remove: true }
+ *   log: { id, made, wrong, next, mood }   a new entry, or a change to one that has no reply yet
+ *   original: { id }   submits the project: keeps it as it is described now, for good, and finishes the last stage
+ *   ai: { id, asked, used, refused }   what they did with AI after that. A new one, or a change to one
+ *   seen: [reply ids]
+ * Ids are made up by the page, so that a change sent twice is only made once.
+ */
+function applyProject(before, change, now) {
+  const fail = error => ({ ok: false, error: error });
+  const a = readProject(before), c = change || {}, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const okId = id => typeof id === 'string' && /^[a-z0-9]{4,20}$/.test(id);
+  let logged = false;
+  for (const key of Object.keys(c.text || {})) {
+    if (!has(PROJECT_TEXT, key)) return fail('That box has changed. Reload the page.');
+    const value = cellText(c.text[key]);
+    if (value.length > PROJECT_TEXT[key]) return fail(`Keep this to ${PROJECT_TEXT[key]} characters or fewer.`);
+    if (value) a.text[key] = value; else delete a.text[key];
+  }
+  for (const id of Object.keys(c.dates || {})) {
+    if (!projectStage(id)) return fail('That stage has changed. Reload the page.');
+    const day = projectDay(c.dates[id]);
+    if (c.dates[id] && !day) return fail('Choose a date.');
+    if (day) a.dates[id] = day; else delete a.dates[id];
+  }
+  if (c.focus) {
+    if (!Array.isArray(c.focus) || c.focus.some(id => !PROJECT_FOCUS.some(f => f.id === id))) return fail('Those choices have changed. Reload the page.');
+    a.focus = PROJECT_FOCUS.map(f => f.id).filter(id => c.focus.includes(id));
+    a.focusBy = '';
+  }
+  if (c.stage) {
+    const at = PROJECT_STAGES.findIndex(s => s.id === c.stage.id);
+    if (at < 0) return fail('That stage has changed. Reload the page.');
+    a.stage = PROJECT_STAGES[at].id;
+    if (c.stage.done === true) {
+      if (a.stage === 'launch' && !a.originals.length) return fail('Submit your project to finish this stage.');
+      a.done[a.stage] = a.done[a.stage] || streakDay(now);
+      const next = PROJECT_STAGES.slice(at + 1).concat(PROJECT_STAGES).find(s => !a.done[s.id]);
+      if (next) a.stage = next.id;
+    } else if (c.stage.done === false) delete a.done[a.stage];
+  }
+  if (c.question) {
+    if (!okId(c.question.id)) return fail('That question could not be saved. Reload the page.');
+    const at = a.questions.findIndex(q => q.id === c.question.id);
+    if (c.question.remove) a.questions = a.questions.filter(q => q.id !== c.question.id);
+    else {
+      const q = Object.assign({ id: c.question.id, q: '', found: '' }, a.questions[at]);
+      if (has(c.question, 'q')) q.q = cellText(c.question.q);
+      if (has(c.question, 'found')) q.found = cellText(c.question.found);
+      if (!q.q) return fail('Write your question first.');
+      if (q.q.length > PROJECT_QUESTION_MOST || q.found.length > PROJECT_FOUND_MOST) return fail(`Keep questions to ${PROJECT_QUESTION_MOST} characters, and what you found out to ${PROJECT_FOUND_MOST}.`);
+      if (at < 0) a.questions.push(q); else a.questions[at] = q;
+    }
+  }
+  if (c.log) {
+    if (!okId(c.log.id)) return fail('That entry could not be saved. Reload the page.');
+    const at = a.log.findIndex(e => e.id === c.log.id);
+    const entry = { id: c.log.id, at: at < 0 ? new Date(now).toISOString() : a.log[at].at, mood: c.log.mood };
+    PROJECT_LOG.forEach(([key]) => { entry[key] = cellText(c.log[key]); });
+    if (!entry.made && !entry.wrong) return fail('Write what you did, or what was hard.');
+    if (PROJECT_LOG.some(([key]) => entry[key].length > PROJECT_LOG_MOST)) return fail(`Keep each box to ${PROJECT_LOG_MOST} characters or fewer.`);
+    if (!PROJECT_MOODS.some(m => m.id === entry.mood)) return fail('Choose how it’s going.');
+    if (at >= 0 && a.replies.some(r => r.log === entry.id)) return fail('Your teacher has replied to this entry, so it can’t be changed. Add a new one.');
+    if (at < 0) { a.log.push(entry); logged = true; } else a.log[at] = entry;
+  }
+  if (c.original && !a.originals.some(o => o.id === c.original.id)) {
+    if (!okId(c.original.id)) return fail('Your project could not be submitted. Reload the page.');
+    if (a.originals.length >= PROJECT_ORIGINALS) return fail(`You can submit ${PROJECT_ORIGINALS} projects.`);
+    if (!a.text.what) return fail('Say what you are making in My idea first.');
+    if (PROJECT_PROTO.some(p => p.need && !a.text['proto-' + p.key])) return fail('Fill in the first three boxes first.');
+    if (a.text['proto-link'] && !/^https?:\/\/\S+$/i.test(a.text['proto-link'])) return fail('The link should start with https://. You can leave it empty.');
+    const kept = { id: c.original.id, at: new Date(now).toISOString(), notes: {} };
+    ['title', 'what', 'who', 'why'].forEach(key => { kept[key] = a.text[key] || ''; });
+    PROJECT_PROTO.forEach(p => { kept[p.key] = a.text['proto-' + p.key] || ''; delete a.text['proto-' + p.key]; });
+    PROJECT_STAGES.forEach(s => { if (a.text['notes-' + s.id]) kept.notes[s.id] = a.text['notes-' + s.id]; });
+    a.originals.push(kept);
+    a.done.launch = streakDay(now);
+    a.stage = 'launch';
+  }
+  if (c.ai) {
+    if (!okId(c.ai.id)) return fail('That could not be saved. Reload the page.');
+    if (!a.originals.length) return fail('Submit your project first.');
+    const at = a.ai.findIndex(e => e.id === c.ai.id);
+    const entry = { id: c.ai.id, at: at < 0 ? new Date(now).toISOString() : a.ai[at].at };
+    PROJECT_AI.forEach(([key]) => { entry[key] = cellText(c.ai[key]); });
+    if (!entry.asked || !entry.used) return fail('Say what you asked for, and what you used or changed.');
+    if (PROJECT_AI.some(([key]) => entry[key].length > PROJECT_LOG_MOST)) return fail(`Keep each box to ${PROJECT_LOG_MOST} characters or fewer.`);
+    if (at < 0) a.ai.push(entry); else a.ai[at] = entry;
+  }
+  if (Array.isArray(c.seen)) a.replies = a.replies.map(r => (c.seen.includes(r.id) && !r.seen ? Object.assign({}, r, { seen: true }) : r));
+  const size = JSON.stringify(a).length;
+  if (size > PROJECT_SIZE && size > JSON.stringify(readProject(before)).length) return fail('Your project page is full. Delete some older notes or questions to make room.');
+  return { ok: true, answers: a, logged: logged };
+}
+
+const projectIndex = (email, course, rows) => (rows || []).reduce((found, r, i) => (norm(r.email) === norm(email) && norm(r.course) === norm(course) ? i : found), -1);
+
+/** The row to write in Projects: the answers, and the columns that are for reading in the sheet. */
+function projectCells(email, course, answers) {
+  const last = answers.log[answers.log.length - 1];
+  const mood = last && PROJECT_MOODS.find(m => m.id === last.mood);
+  return { email: norm(email), course: norm(course), title: answers.text.title || '', using_weeks_for: answers.focus.map(id => PROJECT_FOCUS.find(f => f.id === id).short).join(', '),
+    stage: answers.focus.includes('project') ? projectStage(answers.stage).title : '', last_log: last ? streakDay(last.at) : '', going: mood ? mood.label : '', answers: JSON.stringify(answers) };
+}
+
+/** The courses in Access that have My project switched on for this student. */
+function projectCourses(email, data) {
+  return Object.keys(data.projectWindows || {}).filter(course => allowedUnits(email, course, data.access).length > 0);
+}
+
+/** How Projects changes when a student saves. Returns { ok, error?, index (-1 for a new row), row, answers, logged }. */
+function saveProject(email, course, request, data, now) {
+  if (!projectCourses(email, data).includes(norm(course))) return { ok: false, error: 'My project isn’t open for this course. Ask your teacher.' };
+  const index = projectIndex(email, course, data.projects);
+  const made = applyProject(index < 0 ? null : data.projects[index].answers, request.change, now);
+  return made.ok ? Object.assign(made, { index: index, row: projectCells(email, course, made.answers) }) : made;
+}
+
+/** The same for a teacher: request is { email, reply: { id, log, text } } or { email, focus: [...] }. */
+function teachProject(course, request, data, now) {
+  const fail = error => ({ ok: false, error: error });
+  const index = projectIndex(request.email, course, data.projects);
+  if (!norm(request.email) || (index < 0 && !allowedUnits(request.email, course, data.access).length)) return fail(`${request.email || 'That student'} isn’t on this course. Add them in the Access tab first.`);
+  let a = readProject(index < 0 ? null : data.projects[index].answers);
+  if (request.focus) {
+    const made = applyProject(a, { focus: request.focus }, now);
+    if (!made.ok) return made;
+    a = Object.assign(made.answers, { focusBy: 'teacher' });
+  }
+  if (request.reply) {
+    const text = cellText(request.reply.text), log = String(request.reply.log || ''), id = String(request.reply.id || '');
+    if (!text) return fail('Write a message first.');
+    if (text.length > PROJECT_REPLY_MOST) return fail(`Keep the message to ${PROJECT_REPLY_MOST} characters or fewer.`);
+    if (!/^[a-z0-9]{4,20}$/.test(id) || (log && !a.log.some(e => e.id === log))) return fail('That log entry has changed. Reload the page.');
+    if (!a.replies.some(r => r.id === id)) a.replies.push({ id: id, log: log, text: text, at: new Date(now).toISOString() });
+  }
+  if (JSON.stringify(a).length > PROJECT_SIZE + 3000) return fail('This student’s page is full, so there is no room for a message. Speak to them instead.');
+  return { ok: true, index: index, row: projectCells(request.email, course, a) };
+}
+
+/** Checks the dates a teacher typed. Returns { ok, error?, value }, where value goes in Settings, or is '' to switch it off. */
+function projectDates(dates) {
+  if (dates === null) return { ok: true, value: '' };
+  const start = projectDay(dates && dates.start), end = projectDay(dates && dates.end);
+  if (!start || !end) return { ok: false, error: 'Choose the first and last days.' };
+  if (end < start) return { ok: false, error: 'The last day is before the first day.' };
+  return { ok: true, value: `${start} to ${end}` };
+}
+
+/** { week, of }: which school week of the project this is, leaving out holiday weeks. week is 0 before it starts, and more than of after it ends. */
+function projectWeek(window, today, holidays) {
+  let week = 0, of = 0;
+  for (let w = weekOf(window.start); w <= window.end; w = addDays(w, 7)) {
+    if (frozenWeek(w, holidays || [])) continue;
+    of++;
+    if (today >= window.start && w <= today) week = of;
+  }
+  return { week: today > window.end ? of + 1 : week, of: of };
+}
+
+/** What the student's page is sent: { course, courses, window, week, answers }. */
+function projectView(email, course, data, today) {
+  const courses = projectCourses(email, data);
+  const id = courses.includes(norm(course)) ? norm(course) : courses[0] || '';
+  if (!id) return { course: '', courses: [], window: null, answers: null };
+  const index = projectIndex(email, id, data.projects);
+  const window = data.projectWindows[id];
+  return { course: id, courses: courses, window: window, week: projectWeek(window, today, data.holidays), answers: readProject(index < 0 ? null : data.projects[index].answers) };
+}
+
+/** For My courses and the menu: one entry for each course with My project switched on. */
+function myProjects(email, data) {
+  return projectCourses(email, data).map(course => {
+    const index = projectIndex(email, course, data.projects), a = readProject(index < 0 ? null : data.projects[index].answers);
+    return { course: course, started: a.focus.length > 0, title: a.text.title || '', focus: a.focus, stage: a.focus.includes('project') ? projectStage(a.stage).title : '', unseen: a.replies.filter(r => !r.seen).length };
+  });
+}
+
+/** For notifications: each message from the teacher, open until the student has seen it, then kept for 30 days. */
+function projectNotices(email, data) {
+  const keep = Date.now() - 30 * 86400000;
+  return projectCourses(email, data).flatMap(course => {
+    const index = projectIndex(email, course, data.projects), a = readProject(index < 0 ? null : data.projects[index].answers);
+    return a.replies.map(r => ({ kind: 'project', course: course, title: a.text.title || '', note: r.text, date: r.at, open: !r.seen }));
+  }).filter(n => n.open || new Date(n.date).getTime() > keep).sort((a, b) => Number(b.open) - Number(a.open) || b.date.localeCompare(a.date));
+}
+
+/** What a teacher needs to notice about one student: { stuck, waiting, quiet, late }. */
+function projectFlags(a, window, today, holidays) {
+  const last = a.log[a.log.length - 1];
+  const answered = Boolean(last && a.replies.some(r => r.at > last.at));
+  // Quiet: nothing in the log this week, or in the school week before it, once the project has been going that long.
+  let before = addDays(weekOf(today), -7);
+  while (before >= weekOf(window.start) && frozenWeek(before, holidays || [])) before = addDays(before, -7);
+  const quiet = today <= window.end && before >= weekOf(window.start) && !a.log.some(e => streakDay(e.at) >= before);
+  const late = a.focus.includes('project') ? PROJECT_STAGES.filter(s => a.dates[s.id] && a.dates[s.id] < today && !a.done[s.id]).map(s => s.id) : [];
+  return { stuck: Boolean(last && last.mood === 'stuck' && !answered), waiting: Boolean(last && !answered), quiet: quiet, late: late };
+}
+
+/** The teacher's page for one course: { course, courses, window, week, students: [{ email, groups, left, answers, flags }] }. Only call this after isAdmin() has said yes. */
+function projectsView(course, data, today) {
+  const ids = Array.from(new Set(data.access.map(r => norm(r.course)).filter(Boolean)));
+  const windows = data.projectWindows || {};
+  const id = ids.includes(norm(course)) ? norm(course) : ids.find(c => windows[c]) || (ids.includes('n5') ? 'n5' : ids[0] || '');
+  const window = windows[id] || null;
+  const emails = data.access.filter(r => norm(r.course) === id).map(r => norm(r.email)).concat((data.projects || []).filter(r => norm(r.course) === id).map(r => norm(r.email))).filter(Boolean);
+  return { course: id, courses: ids, window: window, week: window ? projectWeek(window, today, data.holidays) : null,
+    students: Array.from(new Set(emails)).sort().map(email => {
+      const index = projectIndex(email, id, data.projects), a = readProject(index < 0 ? null : data.projects[index].answers);
+      return { email: email, groups: studentGroupNames(email, id, data.access), left: !allowedUnits(email, id, data.access).length, answers: a,
+        flags: window ? projectFlags(a, window, today, data.holidays) : { stuck: false, waiting: false, quiet: false, late: [] } };
+    }) };
+}
+
 if (typeof module !== 'undefined') module.exports = { keepHints, badgeMark, passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView, addDays, cleanHolidays, frozenWeek, weekOf, workDays };
 if (typeof module !== 'undefined') Object.assign(module.exports, { recallView, recallAnswer, weekNumber });
 if (typeof module !== 'undefined') Object.assign(module.exports, { studyBreak, studyDays, withStudy });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PRACTICE_TOOLS, cleanCounts, addCounts, practiceStats });
 if (typeof module !== 'undefined') Object.assign(module.exports, { UNIT_COURSES, carriedOver, officialUnit, unitPassesOf, passesView, savePass });
 if (typeof module !== 'undefined') Object.assign(module.exports, { BUILDS_ON, FINAL_SOURCE, FINAL_PARTS, finalMarks, supportBefore, beforeGroups, beforeReasons, movedOn });
+if (typeof module !== 'undefined') Object.assign(module.exports, { PROJECT_STAGES, projectWindows, projectDates, projectWeek, readProject, applyProject, saveProject, teachProject, projectView, myProjects, projectNotices, projectFlags, projectsView });

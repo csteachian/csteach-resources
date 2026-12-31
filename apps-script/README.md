@@ -32,6 +32,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Codes** | `code`, `course`, `units`, `groups`, `email`, `used_by`, `used_at`, `note` | Course codes students type on *My courses* to add a course (below). |
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels, and `recall-right` / `recall-wrong` for the weekly questions (below). `study` is a study session (below), with `minutes \| when it started` in `detail`. |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
+| **Projects** | `email`, `course`, `title`, `using_weeks_for`, `stage`, `last_log`, `going`, `updated`, `answers` | Written by the script: each student's project page (see *My project* below). `answers` holds everything they wrote and your messages, so don't edit it. Made automatically. |
 | **PracticeCounts** | `week`, `resource`, `level`, `stage`, `question`, `opens`, `starts`, `finishes`, `helped`, `not_helped`, `answered`, `right_first` | Written by the script: weekly totals of how much each practice resource is used, with nothing about who (see [Practice use](#practice-use)). Made automatically. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released`, `hidden` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 | **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
@@ -356,6 +357,40 @@ entry and result your school sends to Qualifications Scotland. Their assessment 
 
 The standards are in `UNIT_COURSES` in `courses/vle-rules.js`, and the lessons in `courses/data/n5units.json`.
 
+### My project
+
+For a few weeks that follow each student's plan instead of the lesson order. There are no marks, scores or badges in it.
+
+**Switching it on.** Open *Projects* in the teachers' menu (`courses/admin/projects.html`), choose the course, type the first and last days and press
+*Switch on*. Every student on that course then sees *My project* in the menu and on *My courses*. *Switch off* hides it and keeps everything they
+wrote. The dates are a `my_project n5` row in **Settings**. The page stays open to students after the last day, until you switch it off.
+
+**What students do** (`courses/project.html`):
+
+- **How I'm using these weeks:** a project of their own, more Python practice, the databases unit, getting ready for Higher, or any mix. All but the
+  project ask for a goal, and link to lessons and practice.
+- **My idea:** what they want to make, who it is for and why it matters to them.
+- **My stages:** the seven LAUNCH stages, from *Launch* by John Spencer and A.J. Juliani, each with notes and a date they choose. They can go back a stage.
+- **Submitting it:** the project is the student's own work, made without AI. At the launch stage they say how it works, what they are proud of and who or
+  what helped them, then press *Submit my project*. That is kept as *My original*, with their idea and notes, and the page can't change it afterwards.
+  They can go back and submit another project, up to three.
+- **Making it better:** opens once a project is submitted, when AI is welcome. For each use they say what they asked for, what they used or changed, and what they turned down.
+- **My portfolio page:** made from what they wrote, to print or save as a PDF for an interview. It is made in their browser and isn't sent
+  anywhere. It leaves out their email address, their log and your messages. The site keeps what they wrote and any links, not their files.
+- **My questions:** what they need to find out, and the answers.
+- **My log:** what they did, what was hard, what is next, and whether it is going well, slowly or they are stuck. A new entry counts as work for the week's streak.
+
+What they type is saved when they leave a box or stop for a few seconds. Only you can read it, not their classmates.
+
+**What you see.** Students who say they are stuck come first, then those who are quiet, with nothing in the log this week or in the school week before
+(holiday weeks don't count). Click a student to read everything and write to them. The site can't tell whether someone used AI before
+submitting: it asks them, and their notes and log give you something to talk to them about. Messages go to their **Notifications** until they open their project.
+You can also change what they are using the weeks for, and they are told that you suggested it.
+
+The choices, stages and prompts are `PROJECT_FOCUS` and `PROJECT_STAGES` in `Rules.gs` and `courses/vle-rules.js`. The links are `HELP` in `courses/project.js`.
+
+Try it in the demo: `courses/project.html?demo` and `courses/admin/projects.html?demo`.
+
 ### Reflections after a check test
 
 When you show students their marks for a task from *Check test*, each student with a mark is asked to fill in
@@ -566,7 +601,7 @@ or the name of the web page, and `link` is only filled in for web pages.
 ### Weekly streaks
 
 Students see a 🔥 streak on *My courses* and their lessons page. It goes up by one for each week
-(Monday to Sunday, UK time) in which they **finish a step, or do some practice or a quiz**. Opening a page
+(Monday to Sunday, UK time) in which they **finish a step, do some practice or a quiz, or add to their project log**. Opening a page
 doesn't count. It is worked out from the dates in **Progress** and **Scores**, so work done before
 streaks were weekly counts too.
 

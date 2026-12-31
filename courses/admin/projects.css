@@ -1,0 +1,35 @@
+/* Projects: courses/admin/projects.html (with ../project.css and passes.css) */
+.p-dates { padding: 0.8rem 1.1rem; margin-bottom: 1rem; }
+.p-dates summary { cursor: pointer; font-size: 0.88rem; color: var(--heading); }
+.p-dates p { font-size: 0.85rem; margin: 0.7rem 0; }
+.p-dates input { color-scheme: dark; }
+html[data-theme="contrast-light"] .p-dates input, html[data-theme="cream"] .p-dates input, html[data-theme="blue"] .p-dates input { color-scheme: light; }
+.p-sum { font-size: 0.9rem; color: var(--heading); }
+.p-student { padding: 0; margin: 0; }
+.p-student > summary { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 0.3rem 1.2rem; align-items: center; padding: 1rem 1.2rem; cursor: pointer; list-style: none; }
+.p-student > summary::-webkit-details-marker { display: none; }
+.p-student > summary:hover { background: var(--purple-pale); border-radius: 16px; }
+.p-student.stuck { border-color: rgba(var(--bad-rgb),0.7); }
+.p-who { display: block; font-weight: 500; color: var(--heading); overflow-wrap: anywhere; }
+.p-sub { display: block; font-size: 0.82rem; overflow-wrap: anywhere; }
+.p-dots { display: flex; gap: 4px; }
+.p-dots i { width: 1.3rem; height: 0.5rem; border-radius: 4px; background: rgba(var(--ink-rgb),0.15); }
+.p-dots .done { background: var(--green); }
+.p-dots .now { background: var(--purple-light); }
+.p-flags { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: flex-end; }
+.p-flag { font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--purple-border); color: var(--heading); white-space: nowrap; }
+.p-flag.bad { border-color: var(--red); background: rgba(var(--bad-rgb),0.18); }
+.p-flag.good { border-color: var(--green); background: rgba(var(--ok-rgb),0.14); }
+.p-flag.warn { border-color: var(--amber); background: rgba(var(--warn-rgb),0.14); }
+.p-body { padding: 0 1.2rem 1.2rem; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.p-body h3 { font-size: 0.95rem; font-weight: 600; color: var(--heading); margin: 0.9rem 0 0.4rem; }
+.p-body .p-words + .p-words { margin-top: 0.4rem; }
+.p-uses { border: 0; display: grid; gap: 0.3rem; font-size: 0.87rem; }
+.p-uses label { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; }
+.p-write textarea { width: 100%; font-family: 'DM Sans', sans-serif; resize: vertical; }
+.p-write .btn { margin-top: 0.5rem; padding: 0.4rem 1rem; font-size: 0.8rem; }
+.p-none { font-size: 0.85rem; }
+@media (max-width: 700px) {
+  .p-student > summary { grid-template-columns: minmax(0, 1fr); }
+  .p-flags { justify-content: flex-start; }
+}

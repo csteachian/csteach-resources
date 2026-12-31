@@ -200,15 +200,15 @@ function notificationCount(email) {
 }
 
 /* The courses the signed-in person is in, kept so the menu (courses/sidebar.js) can link to them on every page. */
-const MY_COURSES_KEY = 'csteach-my-courses'; // { email, at, ids }
+const MY_COURSES_KEY = 'csteach-my-courses'; // { email, at, ids, projects }: projects is the courses that have My project switched on
 
 /** mycourses is the course sheet's answer to 'mycourses' or 'redeem'. */
 function rememberMyCourses(mycourses) {
-  localStorage.setItem(MY_COURSES_KEY, JSON.stringify({ email: String(mycourses.email).toLowerCase(), at: Date.now(), ids: mycourses.courses.map(c => c.course) }));
+  localStorage.setItem(MY_COURSES_KEY, JSON.stringify({ email: String(mycourses.email).toLowerCase(), at: Date.now(), ids: mycourses.courses.map(c => c.course), projects: (mycourses.projects || (savedMyCourses(mycourses.email) || {}).projects || []).map(p => p.course || p) }));
   window.dispatchEvent(new Event('csteach-my-courses-change'));
 }
 
-/** { at, ids } for this person, or null if this browser hasn't been told their courses yet. */
+/** { at, ids, projects } for this person, or null if this browser hasn't been told their courses yet. */
 function savedMyCourses(email) {
   try {
     const saved = JSON.parse(localStorage.getItem(MY_COURSES_KEY));

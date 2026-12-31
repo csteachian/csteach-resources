@@ -1,0 +1,94 @@
+/* My project: courses/project.html, and the teacher's page, courses/admin/projects.html */
+.p-card { padding: 1.3rem 1.4rem; }
+.p-card h2 { font-family: 'Fraunces', serif; color: var(--heading); font-size: 1.3rem; }
+.p-help { font-size: 0.85rem; color: var(--text); margin: 0.2rem 0 0.8rem; }
+.p-course { max-width: 260px; margin-bottom: 1rem; }
+.p-field { display: block; margin-top: 0.9rem; }
+.p-label { display: block; font-size: 0.85rem; font-weight: 500; color: var(--heading); }
+.p-hint { display: block; font-size: 0.8rem; color: var(--text); }
+.p-field .check-input { display: block; width: 100%; min-width: 0; margin-top: 0.3rem; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; line-height: 1.5; }
+.p-field textarea { resize: vertical; field-sizing: content; }
+.p-problem { display: block; font-size: 0.8rem; color: var(--orange); margin-top: 0.3rem; }
+.p-problem:empty { display: none; }
+.p-small { padding: 0.25rem 0.7rem; font-size: 0.75rem; }
+.p-words { font-size: 0.88rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.p-words b { font-weight: 500; color: var(--heading); }
+.p-links { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; margin-top: 0.7rem; font-size: 0.83rem; }
+.p-links a { color: var(--info-soft); }
+.p-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 1rem; }
+.p-actions .btn { padding: 0.5rem 1.2rem; font-size: 0.82rem; }
+
+.p-focus { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.p-option { padding: 0.9rem 1rem; border: 1px solid var(--purple-border); border-radius: 12px; }
+.p-option.on { border-color: var(--purple-light); background: var(--purple-pale); }
+.p-option > label:first-child { display: flex; gap: 0.7rem; align-items: flex-start; cursor: pointer; }
+.p-option input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; flex: none; accent-color: var(--purple-light); }
+.p-option b { font-weight: 500; font-size: 0.95rem; color: var(--heading); }
+
+.p-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.4rem; }
+.p-step { display: grid; justify-items: center; align-content: start; gap: 0.25rem; padding: 0.6rem 0.2rem; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--text); font: 0.78rem 'DM Sans', sans-serif; cursor: pointer; min-width: 0; }
+.p-step:hover { background: var(--purple-pale); }
+.p-step.open { border-color: var(--purple-light); background: var(--purple-pale); }
+.p-letter { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 2px solid var(--purple-border); font: 600 1.05rem 'Fraunces', serif; color: var(--heading); }
+.p-step.now .p-letter { background: var(--purple); border-color: var(--purple-light); color: var(--on-accent); }
+.p-step.done .p-letter { border-color: var(--green); color: var(--green); }
+.p-step-date { font-size: 0.72rem; min-height: 1em; }
+.p-panel { margin-top: 0.8rem; padding: 1rem 1.1rem; border: 1px solid var(--purple-border); border-radius: 12px; }
+.p-panel h3 { font-family: 'Fraunces', serif; font-size: 1.1rem; color: var(--heading); }
+.p-panel h3:focus, .p-entry:focus { outline: none; }
+.p-ask { font-size: 0.9rem; line-height: 1.5; margin-top: 0.2rem; }
+.p-date .check-input { width: auto; color-scheme: dark; }
+html[data-theme="contrast-light"] .p-date .check-input, html[data-theme="cream"] .p-date .check-input, html[data-theme="blue"] .p-date .check-input { color-scheme: light; }
+.p-keep { margin-top: 1.2rem; padding: 1rem 1.1rem; border: 1px dashed rgba(var(--ok-rgb),0.6); border-radius: 12px; }
+.p-keep h4 { font-size: 0.95rem; color: var(--heading); }
+.p-keep > .btn { margin-top: 1rem; padding: 0.5rem 1.2rem; font-size: 0.82rem; }
+.p-original { border-color: rgba(var(--ok-rgb),0.6); }
+.p-original h2:focus { outline: none; }
+.p-kept { display: grid; gap: 0.4rem; padding: 0.9rem 1rem; border-radius: 12px; background: rgba(var(--ok-rgb),0.08); }
+.p-kept + .p-kept { margin-top: 0.8rem; }
+.p-kept h3 { font-family: 'Fraunces', serif; font-size: 1.15rem; color: var(--heading); margin: 0; }
+.p-kept .p-links { margin-top: 0; }
+.p-kept summary { cursor: pointer; font-size: 0.83rem; color: var(--heading); }
+.p-kept details .p-words { margin-top: 0.4rem; }
+.p-sub { font-size: 0.82rem; }
+.p-done { font-size: 0.85rem; color: var(--green); }
+
+.p-questions, .p-log { list-style: none; }
+.p-questions li { padding: 0.8rem 0; border-top: 1px solid var(--purple-border); }
+.p-q { display: flex; gap: 0.8rem; align-items: flex-start; justify-content: space-between; font-size: 0.92rem; color: var(--heading); overflow-wrap: anywhere; }
+.p-questions .found .p-q > span::before { content: '✓ '; color: var(--green); }
+.p-questions .p-field { margin-top: 0.4rem; }
+.p-add { display: flex; gap: 0.7rem; align-items: flex-end; border-top: 1px solid var(--purple-border); }
+.p-add .p-field { flex: 1; min-width: 0; }
+.p-moods { border: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-top: 0.9rem; font-size: 0.88rem; min-width: 0; }
+.p-moods legend { margin-bottom: 0.3rem; }
+.p-moods label { display: inline-flex; gap: 0.4rem; align-items: center; cursor: pointer; }
+.p-log { margin-top: 1.2rem; }
+.p-entry { padding: 0.9rem 0; border-top: 1px solid var(--purple-border); display: grid; gap: 0.3rem; }
+.p-entry-top { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; align-items: center; font-size: 0.85rem; }
+.p-entry-top b { color: var(--heading); font-weight: 500; }
+.p-entry-top .btn { margin-left: auto; }
+.p-reply { margin: 0.4rem 0; padding: 0.7rem 0.9rem; border-left: 3px solid rgba(var(--info-rgb),0.6); background: rgba(var(--info-rgb),0.08); border-radius: 0 10px 10px 0; }
+#messages .p-reply { margin-bottom: 0.9rem; }
+.p-reply.new { border-left-color: var(--teal); }
+.p-reply-top { font-size: 0.78rem; color: var(--heading); margin-bottom: 0.2rem; }
+.p-private { font-size: 0.82rem; color: var(--text); }
+.p-status { position: sticky; bottom: 0.8rem; z-index: 5; width: fit-content; max-width: 100%; margin: 1rem 0 0 auto; padding: 0.45rem 0.9rem; border-radius: 999px; border: 1px solid var(--purple-border); background: var(--surface2); font-size: 0.8rem; color: var(--text); }
+.p-status.bad { border-color: var(--orange); border-radius: 12px; }
+.p-status .btn { padding: 0.25rem 0.8rem; font-size: 0.75rem; }
+
+@media (max-width: 600px) {
+  .p-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.p-after { margin-top: 1.1rem; padding-top: 0.2rem; border-top: 1px solid var(--purple-border); }
+.p-make { justify-self: start; margin-top: 0.4rem; padding: 0.5rem 1.2rem; font-size: 0.82rem; }
+
+/* The portfolio page takes the place of the rest while it is open. The paper is in admin/report.css. */
+body.portfolio #mine, body.portfolio .nav, body.portfolio .header { display: none; }
+#paper h4 { margin-top: 0.7rem; break-after: avoid; }
+#paper h3 + h4 { margin-top: 0; }
+#paper .p-said { white-space: pre-line; }
+#paper a { color: var(--r-accent); }
+#paper .r-line { white-space: pre-line; }
+@media print { body.portfolio .wrap { max-width: none; padding: 0; } }

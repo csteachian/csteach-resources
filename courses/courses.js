@@ -428,6 +428,46 @@ function demoStudentMarks() {
     mine({ unit: 'dbdd', source: 'Check test', task: 'Databases check test', mark: 13, max: 20, date: demoDay(9) })].map(m => Object.assign(m, { hidden: hidden.includes(taskKey(m)) ? 'yes' : '' }));
 }
 
+/* ── My project: used by the student's page and the teacher's ── */
+/** "Label: text", or "A question? text". */
+function labelled(label, text) {
+  const p = el('p', 'p-words');
+  p.append(el('b', null, label + (/[?!.)]$/.test(label) ? ' ' : ': ')), text);
+  return p;
+}
+/** A project as the student submitted it, with the thinking that led to it. */
+function originalCard(o) {
+  const box = el('article', 'p-kept');
+  box.append(el('h3', null, o.title || 'My project'), el('p', 'p-sub', `Submitted on ${longDay(streakDay(o.at))}`));
+  [['Making', 'what'], ['For', 'who'], ['Why it matters', 'why']].concat(PROJECT_PROTO.filter(p => p.key !== 'link').map(p => [p.label, p.key])).filter(([, key]) => o[key]).forEach(([label, key]) => box.appendChild(labelled(label, o[key])));
+  if (/^https?:\/\//i.test(o.link || '')) {
+    const a = el('a', null, 'Open it ↗');
+    a.href = o.link;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    const links = el('p', 'p-links');
+    links.appendChild(a);
+    box.appendChild(links);
+  }
+  const notes = PROJECT_STAGES.filter(s => (o.notes || {})[s.id]);
+  if (notes.length) {
+    const more = el('details');
+    more.append(el('summary', null, 'The thinking behind it'), ...notes.map(s => labelled(s.title, o.notes[s.id])));
+    box.appendChild(more);
+  }
+  return box;
+}
+
+/* ── My project in the demo ── */
+const DEMO_PROJECT_KEY = 'csteach-demo-project';
+/** The demo student's project, as projectView reads it. The course runs from last week, for six weeks. */
+function demoProject() {
+  let answers;
+  try { answers = JSON.parse(localStorage.getItem(DEMO_PROJECT_KEY)); } catch (err) { /* start again */ }
+  return { access: [{ email: DEMO_STUDENT, course: 'n5', units: 'all' }], holidays: [], projectWindows: { n5: { start: demoDay(9), end: demoDay(-33) } },
+    projects: answers ? [{ email: DEMO_STUDENT, course: 'n5', answers }] : [] };
+}
+
 const NAMES_KEY = 'csteach-course-names';
 const NAMES_FRESH_MS = 10 * 60 * 1000;
 

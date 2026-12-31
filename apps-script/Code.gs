@@ -11,7 +11,8 @@
  *             questions for quizzes done on the site; quiz is the title of a quiz item in Lessons
  *   Settings  setting | value | about   edpuzzle: yes or no, whether this school uses Edpuzzle;
  *             badge_mark: the percentage a student needs in quizzes or a check test for a unit's badge;
- *             pass_mark higher/cs: the percentage needed in each quiz in that unit to finish its step (set in the course builder)
+ *             pass_mark higher/cs: the percentage needed in each quiz in that unit to finish its step (set in the course builder);
+ *             my_project n5: the first and last days of My project for that course (set on courses/admin/projects.html)
  *   Progress  email | course | unit | step | completed   one row per finished step
  *   Checks    course | unit | step | question | answer | students | hint | explanation
  *             optional exit-ticket questions; "|" separates accepted answers. hint is shown after the
@@ -53,6 +54,9 @@
  *   UnitPasses email | course | unit | standards | passed | by | updated
  *             official unit passes, for students who are not sitting the exam: one row per student per unit, written by
  *             courses/admin/passes.html. standards is the assessment standards met ("1.1, 1.3") and passed is the date
+ *   Projects  email | course | title | using_weeks_for | stage | last_log | going | updated | answers
+ *             My project (courses/project.html): one row per student per course. answers is everything they wrote and the
+ *             teacher's messages, so don't edit it; the other columns are for reading here
  *   PracticeCounts week | resource | level | stage | question | opens | starts | finishes | helped | not_helped | answered | right_first
  *             written by the script: how much each practice resource was used in each week (from Monday), by everyone,
  *             signed in or not. Nothing about who. courses/admin/practice.html shows it
@@ -88,12 +92,13 @@ const SHEETS = {
   Reflections: ['email', 'course', 'unit', 'source', 'task', 'status', 'action_plan', 'for_teacher', 'chat', 'questions', 'time', 'answers'],
   CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision'],
   UnitPasses: ['email', 'course', 'unit', 'standards', 'passed', 'by', 'updated'],
+  Projects: ['email', 'course', 'title', 'using_weeks_for', 'stage', 'last_log', 'going', 'updated', 'answers'],
   PracticeCounts: ['week', 'resource', 'level', 'stage', 'question', 'opens', 'starts', 'finishes', 'helped', 'not_helped', 'answered', 'right_first']
 };
 
 // Tabs the script writes to on its own. If one is missing it is made on the spot, so a
 // new feature works before the teacher has run CSTeach → Set up sheets again.
-const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'UnitPasses', 'PracticeCounts'];
+const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'UnitPasses', 'Projects', 'PracticeCounts'];
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
@@ -119,6 +124,7 @@ const TIME_ZONE = 'Europe/London';
 
 const EDPUZZLE_ABOUT = 'yes or no. With no, items with an Edpuzzle link use their backup_link in Lessons instead.';
 const PASS_ABOUT = 'The percentage a student needs in each quiz on the site in this unit to finish its step. Set in the course builder.';
+const PROJECT_ABOUT = 'The first and last days of My project for this course. Set on the Projects page. Without this row, it is switched off.';
 const BADGE_ABOUT = 'The percentage a student needs in every quiz in a unit, or in its check test, to earn the badge.';
 
 /* ── Sheet menu and setup ── */
@@ -178,7 +184,7 @@ function onEdit(e) {
   if (!name || ['Access', 'Lessons', 'Checks', 'Quizzes', 'Settings', 'Links', 'Challenges', 'Courses', 'Admins', 'Holidays'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity', 'Scores', 'UnitPasses'].includes(name)) forget('students');
-  if (!name || ['Marks', 'Reflections', 'CheckTests'].includes(name)) forget('marks');
+  if (!name || ['Marks', 'Reflections', 'CheckTests', 'Projects'].includes(name)) forget('marks');
 }
 
 /** CSTeach → Refresh site data now: use after importing a CSV or editing a tab another way. */
@@ -423,6 +429,11 @@ function doGet(e) {
  *   { action: 'hide-mark', token, course, id, hidden }   a student hides one of their marks on My courses, or shows it again
  *   { action: 'reflect-reply', token, course, email, key, what, when, note, from }   admins: replies to a student's
  *                                                            further question; from 'marks' gets marks-load's answer
+ *   { action: 'project', token, course }        the student's own project page (courses/project.html)
+ *   { action: 'project-save', token, course, change }   changes it (applyProject in Rules.gs)
+ *   { action: 'projects-load', token, course }  admins: every student's project page on a course
+ *   { action: 'projects-save', token, course, email, reply, focus }   admins: replies to a student, or changes what they are using
+ *                                                            the weeks for; with dates instead, switches My project on or off
  *   { action: 'count', counts: [{ resource, level, stage, question, opens, … }] }   no token: adds to PracticeCounts
  *   { action: 'practice-stats', token, from }   admins: PracticeCounts added up from that week on
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
@@ -542,6 +553,26 @@ function doPost(e) {
       return json(Object.assign({ ok: true, email: email }, passesView(course, { access: shared.access, lessons: shared.lessons, progress: readTab('Progress'), activity: readTab('Activity'), unitPasses: readOptional('UnitPasses') })));
     }
 
+    // My project: the student's own page, and the teacher's page for the class.
+    if (request.action === 'project' || request.action === 'project-save') {
+      if (request.action === 'project-save') {
+        const saved = changeProject(email, course, request);
+        if (!saved.ok) return json({ ok: false, error: saved.error });
+      }
+      const shared = sharedData();
+      const data = withStudent(shared, studentData(email, shared, false));
+      return json(Object.assign({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared)) + projectMessages(email, shared) },
+        projectView(email, course, projectData(email, shared), ukDay(new Date()))));
+    }
+    if (request.action === 'projects-load' || request.action === 'projects-save') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      if (request.action === 'projects-save') {
+        const saved = 'dates' in request ? saveProjectDates(course, request.dates) : teachStudent(course, request);
+        if (!saved.ok) return json({ ok: false, error: saved.error });
+      }
+      return json(Object.assign({ ok: true, email: email }, projectsView(course, allProjects(sharedData()), ukDay(new Date()))));
+    }
+
     // The website only opens for people in Access or Admins (assets/js/gate.js).
     if (request.action === 'registered') {
       const shared = sharedData();
@@ -554,14 +585,14 @@ function doPost(e) {
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine, testMarks(email, shared));
       const marks = studentMarks(email, shared);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks), courses: myCourses(email, data), passes: unitPassesOf(email, mine.unitPasses), marks: marks, streak: streakFor(email, shared, mine), recall: recallView(email, data, Date.now()) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks) + projectMessages(email, shared), courses: myCourses(email, data), passes: unitPassesOf(email, mine.unitPasses), marks: marks, projects: projectList(email, shared), streak: streakFor(email, shared, mine), recall: recallView(email, data, Date.now()) });
     }
 
     // Everything the student's teacher has asked them to do (courses/notifications.html).
     if (request.action === 'notifications') {
       const shared = sharedData();
       const data = withStudent(shared, studentData(email, shared, false));
-      const list = reflectionNotices(studentMarks(email, shared)).concat(notificationsFor(email, data));
+      const list = projectNotices(email, projectData(email, shared)).concat(reflectionNotices(studentMarks(email, shared)), notificationsFor(email, data));
       return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: list.filter(n => n.open).length, list: list });
     }
 
@@ -571,7 +602,7 @@ function doPost(e) {
       if (!saved.ok) return json({ ok: false, error: saved.error });
       const data = withStudent(saved.shared, studentData(email, saved.shared, false));
       const emailed = request.finish ? emailReflection(email, course, saved.marks.find(m => m.course === course && m.key === String(request.key)), saved.shared) : undefined;
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks), marks: saved.marks, emailed: emailed });
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks) + projectMessages(email, saved.shared), marks: saved.marks, emailed: emailed });
     }
 
     // A student hides a mark they have finished with, or shows it again.
@@ -579,7 +610,7 @@ function doPost(e) {
       const saved = saveHidden(email, course, request);
       if (!saved.ok) return json({ ok: false, error: saved.error });
       const data = withStudent(saved.shared, studentData(email, saved.shared, false));
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks), marks: saved.marks });
+      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks) + projectMessages(email, saved.shared), marks: saved.marks });
     }
 
     if (request.action === 'streak-answer') {
@@ -598,7 +629,7 @@ function doPost(e) {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine, testMarks(email, shared));
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared)), units: courseView(email, course, data), streak: streakFor(email, shared, mine) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared)) + projectMessages(email, shared), units: courseView(email, course, data), streak: streakFor(email, shared, mine) });
     }
 
     // Saving: one request at a time, so a step is never finished twice or half saved.
@@ -639,7 +670,7 @@ function doPost(e) {
       if (request.action === 'recall') {
         return json({ ok: true, email: email, correct: result.correct, accepted: result.accepted, feedback: result.feedback, from: result.from, recall: recallView(email, data, Date.now()) });
       }
-      const reply = { ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)), correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, course, data) };
+      const reply = { ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)) + projectMessages(email, shared, true), correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, course, data) };
       if (result.add.Progress.length || result.add.Scores.length) reply.streak = streakFor(email, shared, mine, true); // this may have counted for the week
       return json(reply);
     } finally {
@@ -779,6 +810,103 @@ function changePass(course, request, teacher) {
   }
 }
 
+/* ── My project (courses/project.html and courses/admin/projects.html) ── */
+
+const allProjects = shared => ({ access: shared.access, holidays: shared.holidays, projectWindows: shared.projectWindows || {}, projects: readOptional('Projects') });
+
+/** The same with only one student's rows, from their saved copy. Nothing is read when no course has My project switched on. */
+function projectData(email, shared, haveLock) {
+  const windows = shared.projectWindows || {};
+  let projects = [];
+  if (Object.keys(windows).length) projects = studentMarkRows(email, shared, haveLock).projects || [];
+  return { access: shared.access, holidays: shared.holidays, projectWindows: windows, projects: projects };
+}
+
+/** The student's projects for My courses. If they can't be read, the courses still load. */
+function projectList(email, shared) {
+  try {
+    return myProjects(email, projectData(email, shared));
+  } catch (err) {
+    console.error(err);
+    return [];
+  }
+}
+
+/** How many of the teacher's messages about their project a student hasn't seen. A problem here never stops anything else loading. */
+function projectMessages(email, shared, haveLock) {
+  try {
+    return projectNotices(email, projectData(email, shared, haveLock)).filter(n => n.open).length;
+  } catch (err) {
+    console.error(err);
+    return 0;
+  }
+}
+
+/** Saves a change a student made. A new log entry is also a row in Activity, which counts as their work for the week's streak. */
+function changeProject(email, course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const shared = sharedData(), now = new Date();
+    const gen = generation('marks');
+    const mine = studentMarkRows(email, shared, true);
+    const all = allProjects(shared); // read fresh, for the row's place in the tab
+    const made = saveProject(email, course, request, all, now);
+    if (!made.ok) return made;
+    putRow('Projects', made.index, Object.assign({ updated: now }, made.row));
+    if (made.logged) {
+      const work = studentData(email, shared, true);
+      const row = { email: email, course: course, unit: '', step: '', item: PROJECT_EVENT, event: PROJECT_EVENT, detail: '', time: now };
+      SpreadsheetApp.getActive().getSheetByName('Activity').appendRow(SHEETS.Activity.map(col => asCell('Activity', col, row[col])));
+      work.activity.push(row);
+      saveStudent(work);
+    }
+    SpreadsheetApp.flush();
+    mine.projects = (mine.projects || []).filter(r => norm(r.course) !== course).concat(made.row);
+    return keepMarkRows(email, shared, gen, mine);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Saves a teacher's message to a student, or what they should use the weeks for. */
+function teachStudent(course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const now = new Date();
+    const made = teachProject(course, request, allProjects(sharedData()), now);
+    if (!made.ok) return made;
+    putRow('Projects', made.index, Object.assign({ updated: now }, made.row));
+    SpreadsheetApp.flush();
+    forget('marks'); // the student sees it on their next click
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Switches My project on for a course, changes its dates, or switches it off (dates is null). What students wrote is kept. */
+function saveProjectDates(course, dates) {
+  const made = projectDates(dates);
+  if (!made.ok) return made;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (!sharedData().access.some(r => norm(r.course) === course)) return { ok: false, error: 'Nobody is on that course yet. Add students in the Access tab first.' };
+    const rows = readOptional('Settings'), setting = 'my_project ' + course;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (norm(rows[i].setting) === setting) SpreadsheetApp.getActive().getSheetByName('Settings').deleteRow(i + 2);
+    }
+    if (made.value) putRow('Settings', -1, { setting: setting, value: made.value, about: PROJECT_ABOUT });
+    SpreadsheetApp.flush();
+    forget('static');
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** The Reflections tab: each student's reflection on each check test (none until the first one is saved). */
 function readReflections() {
   return readOptional('Reflections');
@@ -902,10 +1030,10 @@ function saveReply(course, request) {
 
 const marksOf = (email, shared, mine) => myMarks(email, { access: shared.access, marks: mine.marks, reflections: mine.reflections, checkTests: mine.checkTests });
 
-const markCopyKey = (gen, who) => 'marks3:' + gen + ':' + who;
+const markCopyKey = (gen, who) => 'marks4:' + gen + ':' + who;
 
 /**
- * One student's released rows in Marks and their rows in Reflections. On a cache miss both tabs are
+ * One student's released rows in Marks and their rows in Reflections and Projects. On a cache miss those tabs are
  * read once and every student in Access gets a saved copy of their own. That rebuild holds the lock,
  * so a reflection can't be saved between reading the sheet and saving the copies.
  */
@@ -913,16 +1041,17 @@ function studentMarkRows(email, shared, haveLock) {
   const gen = generation('marks');
   const saved = getBig(markCopyKey(gen, email));
   if (saved) return saved;
-  if (!shared.access.some(row => norm(row.email) === email)) return { marks: [], reflections: [], checkTests: [] };
+  if (!shared.access.some(row => norm(row.email) === email)) return { marks: [], reflections: [], checkTests: [], projects: [] };
   const lock = haveLock ? null : LockService.getScriptLock();
   if (lock) lock.waitLock(30000);
   try {
     const again = getBig(markCopyKey(gen, email)); // another request may have just rebuilt the copies
     if (again) return again;
     const packs = {};
-    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { marks: [], reflections: [], checkTests: [] }; });
+    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { marks: [], reflections: [], checkTests: [], projects: [] }; });
     readMarks().forEach(row => { if (isReleased(row) && packs[norm(row.email)]) packs[norm(row.email)].marks.push(pick(row, SHEETS.Marks)); });
     readReflections().forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].reflections.push(pick(row, SHEETS.Reflections)); });
+    readOptional('Projects').forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].projects.push({ email: row.email, course: row.course, answers: row.answers }); });
     const tests = readOptional('CheckTests').map(row => pick(row, SHEETS.CheckTests));
     Object.keys(packs).forEach(who => { packs[who].checkTests = tests.filter(t => packs[who].marks.some(m => norm(m.course) === norm(t.course) && taskKey(m) === taskKey(t))); });
     const entries = {};
@@ -1323,14 +1452,14 @@ function getBig(key) {
 
 /** Access, Lessons (with the links this school uses), Checks, Quizzes, Links, Challenges, Courses, Admins and Holidays: from the cache, or read from the sheet and saved there. */
 function sharedData() {
-  const key = 'shared11:' + generation('static');
+  const key = 'shared12:' + generation('static');
   const saved = getBig(key);
   if (saved) return saved;
   const book = SpreadsheetApp.getActive();
   const quizzes = readOptional('Quizzes');
   const data = { access: readTab('Access'), lessons: schoolLessons(readTab('Lessons'), usesEdpuzzle(readOptional('Settings')), quizzes), checks: readTab('Checks'), quizzes: quizzes, links: readLinks(),
     challenges: book.getSheetByName('Challenges') ? readTab('Challenges') : [], courses: readCourses(),
-    admins: readTab('Admins'), holidays: readHolidays(), badgeMark: badgeMark(readOptional('Settings')), passMarks: passMarks(readOptional('Settings')) };
+    admins: readTab('Admins'), holidays: readHolidays(), badgeMark: badgeMark(readOptional('Settings')), passMarks: passMarks(readOptional('Settings')), projectWindows: projectWindows(readOptional('Settings')) };
   const entries = {};
   addBig(entries, key, data);
   putAll(entries, SHARED_SECONDS);
@@ -1401,7 +1530,7 @@ function unpackStudent(email, gen, pack) {
 /** One Activity row for a student's saved copy. Only ratings, reviews, known steps, quizzes and linked lessons need their detail. */
 function packActivity(row) {
   const packed = [row.course, row.unit, row.step, row.item, row.event];
-  if (['confidence', 'review', 'review-request', 'known', 'known-miss', 'study'].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
+  if (['confidence', 'review', 'review-request', 'known', 'known-miss', 'study', PROJECT_EVENT].includes(norm(row.event))) packed.push(String(row.detail), row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
   if (['link-opened', 'link-answered', 'link-attempt', 'quiz'].includes(norm(row.event))) packed.push(String(row.detail));
   if (['recall-right', 'recall-wrong'].includes(norm(row.event))) packed.push('', row.time instanceof Date ? row.time.toISOString() : String(row.time || ''));
   return packed;
@@ -1427,9 +1556,9 @@ function streakPool(email, shared, mine) {
   return challengePool(email, { access: shared.access, checks: shared.checks, challenges: shared.challenges || [], progress: mine.progress });
 }
 
-/** How much the student finished on each day: steps from Progress, and practice and quizzes from Scores. */
+/** How much the student finished on each day: steps from Progress, practice and quizzes from Scores, and entries in their project log. */
 function studentWork(mine) {
-  const days = workDays(mine.progress);
+  const days = workDays(mine.progress, mine.activity.filter(r => norm(r.event) === PROJECT_EVENT));
   Object.keys(mine.scoreDays).forEach(day => { days[day] = (days[day] || 0) + mine.scoreDays[day]; });
   return days;
 }

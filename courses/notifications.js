@@ -234,7 +234,23 @@
     return box;
   }
 
+  // A message from the teacher on the student's project page. Opening that page marks it as seen.
+  function projectCard(n) {
+    const course = courseInfo(n.course);
+    const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
+    const top = el('div', 'notify-top');
+    top.append(el('span', 'notify-icon', n.open ? '💬' : '✅'), el('span', 'notify-what', 'Your teacher wrote to you about your project'), el('span', 'notify-when', when(n.date)));
+    box.append(top, el('h3', 'notify-step', n.title || 'My project'), el('p', 'notify-where', `${course.emoji || ''} ${course.title}`.trim()), el('p', 'notify-note', n.note));
+    if (n.open) {
+      const go = el('a', 'btn btn-primary notify-go', 'Open my project');
+      go.href = `project.html?c=${encodeURIComponent(n.course)}`;
+      box.appendChild(go);
+    }
+    return box;
+  }
+
   function card(n) {
+    if (n.kind === 'project') return projectCard(n);
     if (n.kind === 'reply') return replyCard(n);
     if (n.kind === 'action') return actionCard(n);
     if (n.kind === 'reflection') return reflectionCard(n);
