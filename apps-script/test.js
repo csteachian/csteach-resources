@@ -1279,10 +1279,10 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   assert.strictEqual(send({ action: 'mycourses', token: who }).passes[0].passed, '2027-01-05');
 }
 
-// Runs Code.gs and Rules.gs on a pretend sheet, which turns text into numbers and dates as Sheets does. tabs is { name: rows }.
+// Runs Code.gs and Rules.gs on a pretend sheet, which turns text into numbers, dates and formulas as Sheets does. tabs is { name: rows }.
 function pretendScript(tabs) {
   const fs = require('fs'), vm = require('vm'), root = path.join(__dirname, '..');
-  const cell = v => (typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d+(\.\d+)?$/.test(v) ? Number(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? new Date(v + 'T00:00:00Z') : v);
+  const cell = v => (typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : v[0] === '=' ? '#FORMULA' : /^\d+(\.\d+)?$/.test(v) ? Number(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? new Date(v + 'T00:00:00Z') : v);
   const sheet = name => tabs[name] && { getLastRow: () => tabs[name].length, getMaxRows: () => 1000, getLastColumn: () => tabs[name][0].length, appendRow: row => tabs[name].push(row.map(cell)), setFrozenRows() {}, hideColumns() {}, deleteRow: n => tabs[name].splice(n - 1, 1),
     getDataRange: () => ({ getValues: () => tabs[name].map(r => r.slice()) }),
     getRange: (row, col, n = 1, width = 1) => ({ setFontWeight() {}, getValues: () => tabs[name].slice(row - 1, row - 1 + n).map(r => r.slice(col - 1, col - 1 + width)), setValues: v => v.forEach((r, i) => { tabs[name][row - 1 + i] = r.map(cell); }) }) };
@@ -1651,6 +1651,18 @@ function pretendScript(tabs) {
   assert.strictEqual(send(head, 'strengths-load').students.find(s => s.email === amy).shared[0].text.enjoyed, 'Shown');
   context.askIn([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   assert.deepStrictEqual([send(ben, 'notifications').list.map(x => x.kind), send(amy, 'notifications').notifications, save(ben, { skip: true }).notifications], [['looking-back'], 0, 0]);
+}
+
+// What a browser sends with a practice score is kept as text.
+{
+  const tabs = { Admins: [['email', 'name']], Access: [['email', 'course', 'units', 'groups'], ['amy@s.org', 'n5', 'all', '']],
+    Lessons: [['course', 'unit', 'step', 'type', 'title', 'link'], ['n5', 'cs', 1, 'practice', 'Binary', 'https://x']], Checks: [['course', 'unit', 'step', 'question', 'answer']],
+    Progress: [['email', 'course', 'unit', 'step', 'completed']], Activity: [['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time']],
+    Scores: [['email', 'course', 'unit', 'step', 'item', 'resource', 'score', 'max', 'percent', 'detail', 'time']] };
+  const { send } = pretendScript(tabs), sent = { resource: '=1+1', score: 1, max: 2, detail: '=2+2' };
+  assert.strictEqual(send('amy@s.org', 'practice-score', sent).ok, true);
+  assert.strictEqual(send('amy@s.org', 'score', Object.assign({ unit: 'cs', step: 1, item: 'Binary' }, sent)).ok, true);
+  assert.deepStrictEqual(tabs.Scores.slice(1).map(r => [r[4], r[5], r[9]]), [['Practice page', '=1+1', '=2+2'], ['Binary', '=1+1', '=2+2']]);
 }
 
 console.log('All access rule tests passed.');
