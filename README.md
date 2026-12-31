@@ -284,6 +284,8 @@ from `n5cs.csteach.uk`; the other courses link to their current sites.
 courses/my.html             My courses: the students' dashboard, where they start after signing in
 courses/study.html          Study: a study timer that adds each session to the student's activity
 courses/project.html        My project: a few weeks that follow the student's own plan (switched on by the teacher)
+courses/how-far.html        How far I've come: a student's early reflections beside their latest, what they have made, and strengths their teacher has noticed
+courses/admin/strengths.html  Strengths: where the teacher writes them
 courses/profile.html        My profile: a link to the student's own GitHub page (opened from their name in the menu)
 courses/admin/code.html     Student code: links to source code students have shared, to answer with a question or a comment
 courses/index.html          course hub, built from courses/data/courses.json (not in the menu, as www.csteach.uk does this)

@@ -65,7 +65,7 @@
       progress: ids.flatMap(id => demoSaved(id).progress),
       activity: ids.flatMap(id => demoSaved(id).activity)
     };
-    const list = codeNotices(DEMO_STUDENT, demoCode(), data).concat(reflectionNotices(demoMyMarks(ids)), notificationsFor(DEMO_STUDENT, data));
+    const list = demoGrowthNotices().concat(codeNotices(DEMO_STUDENT, demoCode(), data), reflectionNotices(demoMyMarks(ids)), notificationsFor(DEMO_STUDENT, data));
     const reply = { ok: true, email: DEMO_STUDENT, notifications: list.filter(n => n.open).length, list };
     keepSession(reply);
     return reply;
@@ -249,6 +249,21 @@
     return box;
   }
 
+  // A strength the teacher has noticed, or a reminder to look back on the year. Opening that page marks a strength as seen.
+  function growthCard(n) {
+    const strength = n.kind === 'strength';
+    const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
+    const top = el('div', 'notify-top');
+    top.append(el('span', 'notify-icon', '🌱'), el('span', 'notify-what', strength ? 'Your teacher has noticed something you’re good at' : 'Take a few minutes to look back'), el('span', 'notify-when', when(n.date)));
+    box.append(top, strength ? el('p', 'notify-note', n.note) : el('p', 'notify-status', 'What have you enjoyed, what surprised you, and what do you want to try next? You can say not this time.'));
+    if (n.open) {
+      const go = el('a', 'btn btn-primary notify-go', strength ? 'See how far I’ve come' : 'Look back');
+      go.href = `how-far.html${demo ? '?demo' : ''}${strength ? '' : '#questions'}`;
+      box.appendChild(go);
+    }
+    return box;
+  }
+
   // A teacher's question or comment on a student's code, or (for a teacher) new code to look at.
   function codeCard(n) {
     const course = courseInfo(n.course), teacher = n.kind === 'code-new';
@@ -270,6 +285,7 @@
 
   function card(n) {
     if (n.kind === 'code' || n.kind === 'code-new') return codeCard(n);
+    if (n.kind === 'strength' || n.kind === 'looking-back') return growthCard(n);
     if (n.kind === 'project') return projectCard(n);
     if (n.kind === 'reply') return replyCard(n);
     if (n.kind === 'action') return actionCard(n);

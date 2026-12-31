@@ -27,6 +27,8 @@
     builder: '<path d="m14.5 5.5 4 4L8 20H4v-4z"/><path d="m12.5 7.5 4 4"/>',
     report: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',
     project: '<path d="M12 3c3.5 2 5 5.2 5 9l-2.2 4H9.2L7 12c0-3.8 1.5-7 5-9z"/><circle cx="12" cy="10" r="1.6"/><path d="M7.2 12.5 4.5 16l3.6-.4M16.8 12.5l2.7 3.5-3.6-.4M12 18.5V21"/>',
+    growth: '<path d="M12 21v-9"/><path d="M12 14c0-4-2.5-6.5-7.5-6.5 0 4.5 2.5 6.5 7.5 6.5z"/><path d="M12 11c0-4 2.5-7 7.5-7 0 4.5-2.5 7-7.5 7z"/>',
+    star: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
     code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/>',
     profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5"/>',
     marks: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 15h18M14 4v16"/>',
@@ -56,7 +58,7 @@
   /* ── Who is signed in (read from the sign-in token by courses.js; nothing is sent anywhere) ── */
   let user = typeof signedInUser === 'function' ? signedInUser() : null;
   const admin = (localStorage.getItem('csteach-admin') || '').toLowerCase();
-  let isAdmin = Boolean(demo && /^(admin|builder|marks|passes|counts|projects|studentcode)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
+  let isAdmin = Boolean(demo && /^(admin|builder|marks|passes|counts|projects|studentcode|strengths)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
 
   /* ── Building the sidebar ── */
   const side = make('aside', 'sb');
@@ -203,6 +205,9 @@
   showProjectLink();
   window.addEventListener('csteach-my-courses-change', showProjectLink);
 
+  // How far I've come: the student's own words and work, then and now.
+  if (user || demo || pageName === 'how-far') nav.appendChild(link('How far I’ve come', 'growth', at('how-far.html' + demo), { active: pageName === 'how-far' }));
+
   // Study: the timer going on now, if there is one, and a message when it runs out while they are on another page.
   const study = link('Study', 'study', at('study.html' + demo), { active: pageName === 'study' });
   const studyTime = make('span', 'sb-time');
@@ -258,6 +263,7 @@
       link('Teacher dashboard', 'dashboard', at('admin/' + demo), { active: pageName === 'admin' }),
       link('Markbook', 'marks', at('admin/marks.html' + demo), { active: pageName === 'marks' }),
       link('Projects', 'project', at('admin/projects.html' + demo), { active: pageName === 'projects' }),
+      link('Strengths', 'star', at('admin/strengths.html' + demo), { active: pageName === 'strengths' }),
       link('Student code', 'code', at('admin/code.html' + demo), { active: pageName === 'studentcode' }),
       link('Unit passes', 'passes', at('admin/passes.html' + demo), { active: pageName === 'passes' }),
       link('Progress reports', 'report', at('admin/report.html' + demo), { active: pageName === 'report' }),

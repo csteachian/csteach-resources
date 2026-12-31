@@ -328,8 +328,10 @@
   function drawIdea() {
     const box = $('idea');
     box.innerHTML = '';
-    box.append(...heading('ideaTitle', 'My idea', 'Leave this until you’re ready. Your first three stages are for finding an idea.'),
-      textField('What is it called?', 'title', 0), textField('What do I want to make?', 'what', 3), textField('Who is it for?', 'who', 2), textField('Why does it matter to me?', 'why', 3));
+    box.append(...heading('ideaTitle', 'My idea', 'Leave this until you’re ready. Your first three stages are for finding an idea.'));
+    // Left out until the course sheet's script can save it.
+    if (view.connect) box.appendChild(textField(PROJECT_CONNECT, 'connect', 2, 'A musician might make a practice tracker, and a footballer might look at match data. You can leave this blank.'));
+    box.append(textField('What is it called?', 'title', 0), textField('What do I want to make?', 'what', 3), textField('Who is it for?', 'who', 2), textField('Why does it matter to me?', 'why', 3));
   }
 
   function drawStages() {

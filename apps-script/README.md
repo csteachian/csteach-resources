@@ -35,6 +35,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Projects** | `email`, `course`, `title`, `using_weeks_for`, `stage`, `last_log`, `going`, `updated`, `answers` | Written by the script: each student's project page (see *My project* below). `answers` holds everything they wrote and your messages, so don't edit it. Made automatically. |
 | **Profiles** | `email`, `github`, `updated` | Written by the script: each person's GitHub page (see *Source code on GitHub* below). Made automatically. |
 | **Code** | `email`, `course`, `unit`, `step`, `item`, `link`, `status`, `shared`, `updated`, `messages` | Written by the script: source code students have shared, one row per student per item. `messages` holds the links, questions, comments and replies, so don't edit it. Made automatically. |
+| **Growth** | `email`, `strengths`, `beyond_computing`, `last_answered`, `updated`, `answers` | Written by the script: *How far I've come*, one row per student (see below). `answers` holds everything, including what students were told you aren't shown, so it is hidden: don't edit it. Made automatically. |
 | **PracticeCounts** | `week`, `resource`, `level`, `stage`, `question`, `opens`, `starts`, `finishes`, `helped`, `not_helped`, `answered`, `right_first` | Written by the script: weekly totals of how much each practice resource is used, with nothing about who (see [Practice use](#practice-use)). Made automatically. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released`, `hidden` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 | **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
@@ -373,7 +374,8 @@ wrote. The dates are a `my_project n5` row in **Settings**. The page stays open 
 
 - **How I'm using these weeks:** a project of their own, more Python practice, the databases unit, getting ready for Higher, or any mix. All but the
   project ask for a goal, and link to lessons and practice.
-- **My idea:** what they want to make, who it is for and why it matters to them.
+- **My idea:** what they know or love outside computing that could help (optional), what they want to make, who it is for and why it matters to them.
+  The first of these is left out of the portfolio page.
 - **My stages:** the seven LAUNCH stages, from *Launch* by John Spencer and A.J. Juliani, each with notes and a date they choose. They can go back a stage.
 - **Submitting it:** the project is the student's own work, made without AI. At the launch stage they say how it works, what they are proud of and who or
   what helped them, then press *Submit my project*. That is kept as *My original*, with their idea and notes, and the page can't change it afterwards.
@@ -394,6 +396,25 @@ You can also change what they are using the weeks for, and they are told that yo
 The choices, stages and prompts are `PROJECT_FOCUS` and `PROJECT_STAGES` in `Rules.gs` and `courses/vle-rules.js`. The links are `HELP` in `courses/project.js`.
 
 Try it in the demo: `courses/project.html?demo` and `courses/admin/projects.html?demo`.
+
+### How far I've come
+
+A page about the student and not the course (`courses/how-far.html`, in every student's menu). There are no marks on it.
+
+- **What my teacher has noticed:** strengths you have written. If there are none, nothing is shown.
+- **Then and now:** the first and latest thing they wrote about the same question, from *Looking back* and from their finished check test reflections.
+- **Lessons that feel easier now:** lessons they rate higher than when they first rated them, on every course. Ones that have gone down aren't shown here.
+- **What I've made:** projects they submitted and source code they shared.
+- **Beyond computing:** what else matters to them, and where it could meet computing science. It is optional, and the page tells them you can read it.
+  You aren't told when someone writes here, so look at it now and then in case they mention something you need to act on.
+- **Looking back:** what they enjoyed, what surprised them and what they want to try next. Their notifications ask in December and March, outside the
+  holidays, until they answer or choose *Not this time*. The answers are private unless they tick *Show these answers to my teacher*.
+
+**Strengths** in the teachers' menu (`courses/admin/strengths.html`) is where you write to them. Whoever has waited longest is first. A strength goes to the
+student's notifications. You also see their *Beyond computing* and any answers they chose to share.
+
+The questions and months are `GROWTH_QUESTIONS`, `GROWTH_BEYOND` and `GROWTH_ASK` in `Rules.gs` and `courses/vle-rules.js`.
+Try it in the demo: `courses/how-far.html?demo` and `courses/admin/strengths.html?demo`.
 
 ### Source code on GitHub
 

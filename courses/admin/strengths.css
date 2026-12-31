@@ -1,0 +1,8 @@
+/* Strengths: courses/admin/strengths.html (with ../project.css and passes.css) */
+.s-student { padding: 1.1rem 1.3rem; margin: 0; display: grid; gap: 0.7rem; }
+.s-write textarea { width: 100%; font-family: 'DM Sans', sans-serif; resize: vertical; }
+.s-write .btn { margin-top: 0.5rem; padding: 0.4rem 1rem; font-size: 0.8rem; }
+.s-note { display: flex; gap: 0.8rem; align-items: flex-start; justify-content: space-between; }
+.s-note .btn { flex: none; padding: 0.25rem 0.7rem; font-size: 0.75rem; }
+.s-student summary { cursor: pointer; font-size: 0.85rem; color: var(--heading); }
+.s-student details .p-words { margin-top: 0.4rem; }

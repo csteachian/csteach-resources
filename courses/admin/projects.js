@@ -62,7 +62,7 @@
     return { access: DEMO_CLASS.slice(0, 7).map((name, i) => ({ email: name + '@demo-school.org', course: 'n5', units: 'all', groups: i % 2 ? 'Set B' : 'Set A' })),
       holidays: [], projectWindows: { n5: { start: demoDay(18), end: demoDay(-24) } }, projects: [
         student(0, { focus: ['project'], stage: 'create', done: { look: demoDay(16), ask: demoDay(14), understand: demoDay(9), navigate: demoDay(7) }, dates: { create: demoDay(-5), launch: demoDay(-22) },
-          text: { title: 'Bus Buddy', what: 'A program that tells you when to leave the house for the bus.', who: 'My gran, who doesn’t like the bus app.', why: 'She misses the bus a lot and the timetable is tiny.', 'notes-navigate': 'I thought about a website, but a Python program is quicker to make and I can add big text later.' },
+          text: { title: 'Bus Buddy', what: 'A program that tells you when to leave the house for the bus.', who: 'My gran, who doesn’t like the bus app.', why: 'She misses the bus a lot and the timetable is tiny.', connect: 'I get the same bus to football, so I know which ones are always late.', 'notes-navigate': 'I thought about a website, but a Python program is quicker to make and I can add big text later.' },
           questions: [{ id: 'demoq1', q: 'How does Python know what time it is?', found: 'You import datetime.' }, { id: 'demoq2', q: 'How do I read the timetable from a file?', found: '' }],
           log: [entry('demoa1', 9, 'good', 'Drew what the screen will look like and showed my gran.', '', 'Start the code.'), entry('demoa2', 2, 'stuck', 'It can print the next bus if I type the time in.', 'It breaks after the last bus of the day. The list runs out.', 'Ask for help with the loop.')] }),
         student(1, { focus: ['python'], stage: 'look', done: {}, dates: {}, text: { 'goal-python': 'Write loops and arrays without looking at my notes.' }, questions: [], log: [entry('demob1', 3, 'good', 'Finished the fill in the blanks stage.', 'Running totals.', 'Try writing it myself.')] }),
@@ -265,7 +265,7 @@
       if (a.ai.length) plan.appendChild(el('h3', null, 'Making it better with AI'));
       a.ai.slice().reverse().forEach(e => { plan.appendChild(el('p', 'p-sub', dayName(e.at))); PROJECT_AI.filter(([key]) => e[key]).forEach(([key, label]) => plan.appendChild(words(label, e[key]))); });
       plan.appendChild(el('h3', null, a.originals.length ? 'Their idea now' : 'Their idea'));
-      const idea = [['Making', 'what'], ['For', 'who'], ['Why', 'why']].filter(([, key]) => a.text[key]);
+      const idea = [['Making', 'what'], ['For', 'who'], ['Why', 'why'], [PROJECT_CONNECT, 'connect']].filter(([, key]) => a.text[key]);
       idea.forEach(([label, key]) => plan.appendChild(words(label, a.text[key])));
       if (!idea.length) plan.appendChild(el('p', 'p-none', 'Nothing written yet.'));
       const stages = PROJECT_STAGES.filter(st => a.text['notes-' + st.id] || a.dates[st.id] || a.done[st.id]);
