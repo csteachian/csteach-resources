@@ -27,6 +27,8 @@
     builder: '<path d="m14.5 5.5 4 4L8 20H4v-4z"/><path d="m12.5 7.5 4 4"/>',
     report: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',
     project: '<path d="M12 3c3.5 2 5 5.2 5 9l-2.2 4H9.2L7 12c0-3.8 1.5-7 5-9z"/><circle cx="12" cy="10" r="1.6"/><path d="M7.2 12.5 4.5 16l3.6-.4M16.8 12.5l2.7 3.5-3.6-.4M12 18.5V21"/>',
+    code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/>',
+    profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5"/>',
     marks: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 15h18M14 4v16"/>',
     passes: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V17c3.5 2.5 8.5 2.5 12 0v-5.5M22 9v6"/>',
     counts: '<path d="M4 5h16M4 12h10M4 19h6"/>',
@@ -54,7 +56,7 @@
   /* ── Who is signed in (read from the sign-in token by courses.js; nothing is sent anywhere) ── */
   let user = typeof signedInUser === 'function' ? signedInUser() : null;
   const admin = (localStorage.getItem('csteach-admin') || '').toLowerCase();
-  let isAdmin = Boolean(demo && /^(admin|builder|marks|passes|counts|projects)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
+  let isAdmin = Boolean(demo && /^(admin|builder|marks|passes|counts|projects|studentcode)$/.test(pageName)) || Boolean(user && admin && user.email === admin);
 
   /* ── Building the sidebar ── */
   const side = make('aside', 'sb');
@@ -160,10 +162,10 @@
     loadHub(base, named).then(named).catch(() => { /* ids are shown instead */ });
   }
   // Students start on My courses, which saves their list. Teachers often don't open it, so the menu
-  // asks for theirs.
+  // asks for theirs. The answer also says how much new code there is to look at, so it is asked for every ten minutes.
   async function loadTeachersCourses() {
     const saved = user && savedMyCourses(user.email);
-    if (!isAdmin || demo || !user || pageName === 'my' || loadingCourses || (saved && Date.now() - saved.at < 60 * 60 * 1000)) return;
+    if (!isAdmin || demo || !user || pageName === 'my' || loadingCourses || (saved && Date.now() - saved.at < 10 * 60 * 1000)) return;
     loadingCourses = true;
     drawMyCourses();
     try {
@@ -256,6 +258,7 @@
       link('Teacher dashboard', 'dashboard', at('admin/' + demo), { active: pageName === 'admin' }),
       link('Markbook', 'marks', at('admin/marks.html' + demo), { active: pageName === 'marks' }),
       link('Projects', 'project', at('admin/projects.html' + demo), { active: pageName === 'projects' }),
+      link('Student code', 'code', at('admin/code.html' + demo), { active: pageName === 'studentcode' }),
       link('Unit passes', 'passes', at('admin/passes.html' + demo), { active: pageName === 'passes' }),
       link('Progress reports', 'report', at('admin/report.html' + demo), { active: pageName === 'report' }),
       link('Practice use', 'counts', at('admin/practice.html' + demo), { active: pageName === 'counts' }),
@@ -294,7 +297,7 @@
     out.title = 'Sign out';
     out.append(icon('signout'), make('span', 'sb-label', 'Sign out'));
     out.addEventListener('click', signOut);
-    list.appendChild(out);
+    list.append(link('My profile', 'profile', at('profile.html' + demo), { active: pageName === 'profile' }), out);
     account.appendChild(list);
     me.addEventListener('click', () => showAccountMenu(list.hidden));
     showAccountMenu(false);

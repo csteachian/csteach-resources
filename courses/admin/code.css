@@ -1,0 +1,14 @@
+/* Student code: courses/admin/code.html (with passes.css, and the .code- styles in ../courses.css) */
+.c-new { border-color: rgba(var(--info-rgb),0.55); }
+.c-name { font-weight: 500; color: var(--heading); overflow-wrap: anywhere; min-width: 0; }
+details.u-student > summary { cursor: pointer; }
+.c-where { font-size: 0.82rem; margin-top: 0.3rem; }
+.c-body { margin-top: 0.8rem; }
+.c-own { font-size: 0.83rem; margin-bottom: 0.7rem; overflow-wrap: anywhere; }
+.c-form { display: grid; gap: 0.6rem; }
+.c-form textarea { width: 100%; min-width: 0; box-sizing: border-box; font-family: 'DM Sans', sans-serif; resize: vertical; }
+.c-kinds { border: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; font-size: 0.85rem; min-width: 0; }
+.c-kinds label { display: inline-flex; gap: 0.4rem; align-items: center; cursor: pointer; }
+.c-kinds b { font-weight: 500; color: var(--heading); }
+.c-kinds input { accent-color: var(--purple-light); }
+.c-missing { font-size: 0.85rem; margin-top: 0.5rem; overflow-wrap: anywhere; }

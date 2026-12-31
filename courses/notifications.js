@@ -58,14 +58,14 @@
       const entry = courseInfo(id);
       if (entry.data) lessons.push(...demoFocus(lessonRows(await loadJSON(entry.data), new URL('../', location.href).href)));
     }
-    lessons.push(demoReviewExtra(new URL('../', location.href).href));
+    lessons.push(DEMO_CODE_ITEM, demoReviewExtra(new URL('../', location.href).href));
     const data = {
       access: ids.map(course => ({ email: DEMO_STUDENT, course, units: 'all', groups: 'demo group' })),
       lessons, checks: [],
       progress: ids.flatMap(id => demoSaved(id).progress),
       activity: ids.flatMap(id => demoSaved(id).activity)
     };
-    const list = reflectionNotices(demoMyMarks(ids)).concat(notificationsFor(DEMO_STUDENT, data));
+    const list = codeNotices(DEMO_STUDENT, demoCode(), data).concat(reflectionNotices(demoMyMarks(ids)), notificationsFor(DEMO_STUDENT, data));
     const reply = { ok: true, email: DEMO_STUDENT, notifications: list.filter(n => n.open).length, list };
     keepSession(reply);
     return reply;
@@ -249,7 +249,27 @@
     return box;
   }
 
+  // A teacher's question or comment on a student's code, or (for a teacher) new code to look at.
+  function codeCard(n) {
+    const course = courseInfo(n.course), teacher = n.kind === 'code-new';
+    const unit = (unitNames[n.course] || []).find(u => u.id === n.unit) || { title: n.unit, emoji: '' };
+    const box = el('article', 'card notify' + (n.open ? ' notify-open' : ' notify-done'));
+    const top = el('div', 'notify-top');
+    const what = teacher ? { share: 'New code to look at', update: 'A student has updated their code', reply: 'A student replied about their code' }[n.what]
+      : n.ask === 'question' ? 'Your teacher asked about your code' : 'Your teacher commented on your code';
+    top.append(el('span', 'notify-icon', n.open ? '💻' : '✅'), el('span', 'notify-what', what), el('span', 'notify-when', when(n.date)));
+    box.append(top, el('h3', 'notify-step', teacher ? n.email : n.item), el('p', 'notify-where', [teacher && n.item, `${course.emoji || ''} ${course.title}`.trim(), `${unit.emoji || ''} ${unit.title}`.trim(), `Step ${n.step}`].filter(Boolean).join(' · ')));
+    if (n.note) box.appendChild(el('p', 'notify-note', n.note));
+    if (n.open) {
+      const go = el('a', 'btn btn-primary notify-go', teacher ? 'Look at the code' : n.ask === 'question' ? 'Answer my teacher' : 'Go to my code');
+      go.href = teacher ? 'admin/code.html' : `learn.html?c=${encodeURIComponent(n.course)}&review=${encodeURIComponent(n.unit + '-' + n.step)}${demo ? '&demo' : ''}#${encodeURIComponent(n.unit)}`;
+      box.appendChild(go);
+    }
+    return box;
+  }
+
   function card(n) {
+    if (n.kind === 'code' || n.kind === 'code-new') return codeCard(n);
     if (n.kind === 'project') return projectCard(n);
     if (n.kind === 'reply') return replyCard(n);
     if (n.kind === 'action') return actionCard(n);

@@ -33,6 +33,8 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 | **Activity** | `email`, `course`, `unit`, `step`, `item`, `event`, `detail`, `time` | Written by the script: `opened`, `watched`, `answered`, `quiz` (with the score in `detail`), and `attempt` for a wrong answer (with what they typed in `detail`). Rows starting `link-` are for links to other levels, and `recall-right` / `recall-wrong` for the weekly questions (below). `study` is a study session (below), with `minutes \| when it started` in `detail`. |
 | **Scores** | `email`, `course`, `unit`, `step`, `item`, `resource`, `score`, `max`, `percent`, `detail`, `time` | Written by the script: one row for every attempt at a practice page or a quiz (below). Made automatically the first time a score is saved. |
 | **Projects** | `email`, `course`, `title`, `using_weeks_for`, `stage`, `last_log`, `going`, `updated`, `answers` | Written by the script: each student's project page (see *My project* below). `answers` holds everything they wrote and your messages, so don't edit it. Made automatically. |
+| **Profiles** | `email`, `github`, `updated` | Written by the script: each person's GitHub page (see *Source code on GitHub* below). Made automatically. |
+| **Code** | `email`, `course`, `unit`, `step`, `item`, `link`, `status`, `shared`, `updated`, `messages` | Written by the script: source code students have shared, one row per student per item. `messages` holds the links, questions, comments and replies, so don't edit it. Made automatically. |
 | **PracticeCounts** | `week`, `resource`, `level`, `stage`, `question`, `opens`, `starts`, `finishes`, `helped`, `not_helped`, `answered`, `right_first` | Written by the script: weekly totals of how much each practice resource is used, with nothing about who (see [Practice use](#practice-use)). Made automatically. |
 | **Marks** | `email`, `course`, `unit`, `step`, `source`, `task`, `mark`, `max`, `date`, `released`, `hidden` | Marks from outside the lessons, one row per student per task (see *Markbook* below). Made automatically the first time you save marks. |
 | **Reflections** | `email`, `course`, `unit`, `source`, `task`, `status`, `action_plan`, `for_teacher`, `chat`, `questions`, `time`, `answers` | Written by the script: each student's reflection on a check test (see *Reflections after a check test* below). `answers` holds the whole sheet, so don't edit it. Made automatically. |
@@ -42,7 +44,7 @@ learn.html  ──sign in with Google──▶  Apps Script web app  ──reads
 Unit ids for Higher are `home`, `cs`, `sdd`, `dbdd`, `wdd`, `assignment` and `revision`.
 For National 5 (course `n5`) they are `cs`, `wdd`, `sdd`, `dbdd`, `assignment` and `revision`.
 For Advanced Higher (course `ah`) they are `home`, `analysis`, `sdd`, `dbdd`, `wdd`, `testing`, `project` and `revision`.
-`type` is one of `slides`, `video`, `notes`, `quiz`, `practice`, `sheet`, `task` or `link`;
+`type` is one of `slides`, `video`, `notes`, `quiz`, `practice`, `sheet`, `task`, `code` or `link`;
 slides, YouTube and Edpuzzle links (see below) open in the viewer on the page. A `task` can have no link: its
 title is the instruction, e.g. *Write −1000 as a 16-bit two's complement number*.
 
@@ -120,6 +122,7 @@ The **I've finished this step** button stays greyed out, and the script refuses 
 - every main item with a link in the step has been **opened** (support and extension extras don't count);
 - every YouTube video in the step has been **watched to 90%**, counted in seconds actually played, so skipping ahead doesn't count;
 - every main **quiz** on the site has been done at least once, or has reached the unit's pass mark if it has one (below);
+- every main **source code** item has had a link shared (see *Source code on GitHub*);
 - every **check question** for the step has been answered correctly.
 
 Answers are checked by the script and never sent to the browser. Case, spaces and a full stop at the
@@ -289,7 +292,8 @@ you to allow the script to send email and run on a timer; say yes. From then on,
 listing the students who rated a step 😟 or 😕 and haven't been asked to review it yet, grouped by
 step with how long ago they rated it, and a button to the dashboard. A student who reviewed a step
 but still rated it low counts as waiting again. Any further questions students asked when reviewing their
-action plans since the last email are at the top. On a day with neither, no email is sent.
+action plans since the last email are at the top. Source code
+nobody has looked at yet is listed too. On a day with none of these, no email is sent.
 **Send the support email now** sends one straight away (even if nobody is waiting) so you can see
 it, and **Daily support email: turn off** stops it. Course and unit names come from the website;
 if it can't be reached the email uses the ids.
@@ -390,6 +394,32 @@ You can also change what they are using the weeks for, and they are told that yo
 The choices, stages and prompts are `PROJECT_FOCUS` and `PROJECT_STAGES` in `Rules.gs` and `courses/vle-rules.js`. The links are `HELP` in `courses/project.js`.
 
 Try it in the demo: `courses/project.html?demo` and `courses/admin/projects.html?demo`.
+
+### Source code on GitHub
+
+**Asking for code.** In the course builder, add an item to a step and choose *Source code* as its type. The title says what to share, such as
+*Share the code for your guessing game*. A link to the task is optional. Students must share a link to finish the step, unless the item is
+support or extension.
+
+**What students do**
+
+- **My profile** (`courses/profile.html`): opens from their name at the bottom of the menu. They add their GitHub page there once.
+- **In the lesson:** they paste the link to their repository, with a note if they like. It has to be a repository, a file or folder in one, or a gist,
+  on github.com. When they change the code they can tell you with *Share an update*.
+- You can only open a private repository if they have added you to it. The site doesn't check this, and it never reads their code or signs in to GitHub.
+
+**What you do.** New code is counted beside *Notifications* and listed there, and it is in the daily support email if that is on. The count is
+updated about every ten minutes as you move around the site. *Student code* in the teachers' menu (`courses/admin/code.html`) shows new links first. For each one:
+
+- **Question:** the student has to answer it. It stays in their notifications until they do.
+- **Comment:** the student only has to press *I've read this*.
+- **Looked at, nothing to say:** takes it off your list. The student sees that you have looked at it.
+
+The page also lists each item that asks for code, with who hasn't shared any. Only you and the student can see their links and messages.
+If you rename an item or move it to another step, code already shared for it stays on *Student code*, but the lesson asks for it again.
+
+The rules are `studentCode` and `teacherCode` in `Rules.gs` and `courses/vle-rules.js`. To try both sides, share a link in
+`courses/learn.html?c=higher&demo#wdd`, then answer it in `courses/admin/code.html?demo` in the same browser.
 
 ### Reflections after a check test
 

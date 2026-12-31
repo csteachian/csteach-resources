@@ -69,7 +69,7 @@
       const others = demoStudentReflections().filter(r => r.course !== made.row.course || taskKey(r) !== taskKey(made.row));
       localStorage.setItem(DEMO_REFLECTIONS_KEY, JSON.stringify(others.concat(Object.assign(made.row, { time: new Date().toISOString() }))));
       const marks = demoMyMarks(access.map(a => a.course));
-      const saved = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), marks };
+      const saved = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks) + demoCodeToDo(), marks };
       keepSession(saved);
       return saved;
     }
@@ -91,7 +91,7 @@
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
     const marks = demoMyMarks(access.map(a => a.course));
-    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), passes: unitPassesOf(DEMO_EMAIL, DEMO_UNIT_PASSES), projects: myProjects(DEMO_EMAIL, demoProject()), marks, streak: await Streak.demo(DEMO_EMAIL, body, ''), recall: await Recall.demo(DEMO_EMAIL, data(), body, '') };
+    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks) + demoCodeToDo(), courses: myCourses(DEMO_EMAIL, data()), passes: unitPassesOf(DEMO_EMAIL, DEMO_UNIT_PASSES), projects: myProjects(DEMO_EMAIL, demoProject()), marks, streak: await Streak.demo(DEMO_EMAIL, body, ''), recall: await Recall.demo(DEMO_EMAIL, data(), body, '') };
     keepSession(reply);
     return reply;
   }

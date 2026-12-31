@@ -57,12 +57,16 @@
  *   Projects  email | course | title | using_weeks_for | stage | last_log | going | updated | answers
  *             My project (courses/project.html): one row per student per course. answers is everything they wrote and the
  *             teacher's messages, so don't edit it; the other columns are for reading here
+ *   Profiles  email | github | updated   written by the script: each person's GitHub page, from courses/profile.html
+ *   Code      email | course | unit | step | item | link | status | shared | updated | messages
+ *             written by the script: source code students shared for a "code" item in Lessons, one row per student per item.
+ *             messages is every link, question, comment and reply, so don't edit it; the other columns are for reading here
  *   PracticeCounts week | resource | level | stage | question | opens | starts | finishes | helped | not_helped | answered | right_first
  *             written by the script: how much each practice resource was used in each week (from Monday), by everyone,
  *             signed in or not. Nothing about who. courses/admin/practice.html shows it
  *
  * A step can only be finished once its main items have been opened, its YouTube videos
- * watched to 90%, and its check questions answered correctly.
+ * watched to 90%, any source code it asks for shared, and its check questions answered correctly.
  * Steps in a unit unlock in order: step 1 is always open, and step N opens once
  * step N-1 has a row in Progress, or a "known" row in Activity ("show what you know"). Links for locked steps are never sent to the browser.
  *
@@ -93,12 +97,14 @@ const SHEETS = {
   CheckTests: ['course', 'unit', 'source', 'task', 'topics', 'questions', 'revision'],
   UnitPasses: ['email', 'course', 'unit', 'standards', 'passed', 'by', 'updated'],
   Projects: ['email', 'course', 'title', 'using_weeks_for', 'stage', 'last_log', 'going', 'updated', 'answers'],
+  Profiles: ['email', 'github', 'updated'],
+  Code:     ['email', 'course', 'unit', 'step', 'item', 'link', 'status', 'shared', 'updated', 'messages'],
   PracticeCounts: ['week', 'resource', 'level', 'stage', 'question', 'opens', 'starts', 'finishes', 'helped', 'not_helped', 'answered', 'right_first']
 };
 
 // Tabs the script writes to on its own. If one is missing it is made on the spot, so a
 // new feature works before the teacher has run CSTeach → Set up sheets again.
-const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'UnitPasses', 'Projects', 'PracticeCounts'];
+const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'UnitPasses', 'Projects', 'Profiles', 'Code', 'PracticeCounts'];
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
@@ -184,7 +190,7 @@ function onEdit(e) {
   if (!name || ['Access', 'Lessons', 'Checks', 'Quizzes', 'Settings', 'Links', 'Challenges', 'Courses', 'Admins', 'Holidays'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity', 'Scores', 'UnitPasses'].includes(name)) forget('students');
-  if (!name || ['Marks', 'Reflections', 'CheckTests', 'Projects'].includes(name)) forget('marks');
+  if (!name || ['Marks', 'Reflections', 'CheckTests', 'Projects', 'Profiles', 'Code'].includes(name)) forget('marks');
 }
 
 /** CSTeach → Refresh site data now: use after importing a CSV or editing a tab another way. */
@@ -200,7 +206,8 @@ function refreshSiteData() {
  * At about 6pm (UK time) every day, everyone in the Admins tab gets an email listing the students
  * who rated a step 😟 or 😕 and haven't been asked to review it since, so nobody waits unnoticed.
  * It also has the further questions students asked when reviewing their action plans, since the last email.
- * Nothing is sent on a day when there is nobody waiting and no questions. Turn it on from the CSTeach menu.
+ * And it lists source code students have shared that nobody has looked at.
+ * Nothing is sent on a day when there is none of these. Turn it on from the CSTeach menu.
  */
 const SUPPORT_EMAIL_HOUR = 18;
 const SITE_URL = 'https://plus.csteach.uk/'; // where the website is published
@@ -209,7 +216,7 @@ function turnOnSupportEmail() {
   turnOffSupportEmail(true);
   ScriptApp.newTrigger('sendSupportEmail').timeBased().atHour(SUPPORT_EMAIL_HOUR).everyDays(1).inTimezone(TIME_ZONE).create();
   SpreadsheetApp.getUi().alert('Daily support email is on',
-    `Every day between ${SUPPORT_EMAIL_HOUR}:00 and ${SUPPORT_EMAIL_HOUR + 1}:00 (UK time), everyone in the Admins tab gets an email listing students who rated a step 😟 or 😕 and haven't been asked to review it yet, and any questions students asked about their action plans. No email is sent on days when there is nothing to tell you.\n\nUse "Send the support email now" to see what it looks like.`,
+    `Every day between ${SUPPORT_EMAIL_HOUR}:00 and ${SUPPORT_EMAIL_HOUR + 1}:00 (UK time), everyone in the Admins tab gets an email listing students who rated a step 😟 or 😕 and haven't been asked to review it yet, any questions students asked about their action plans, and any source code waiting for you to look at. No email is sent on days when there is nothing to tell you.\n\nUse "Send the support email now" to see what it looks like.`,
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
@@ -234,15 +241,17 @@ function sendSupportEmail(options) {
   const props = PropertiesService.getScriptProperties();
   const now = Date.now();
   const questions = reflectionQuestions(readReflections(), Number(props.getProperty('QUESTIONS_SENT')) || now - 86400000);
-  if (!digest.steps.length && !digest.stuck.length && !questions.length && !always) { props.setProperty('QUESTIONS_SENT', String(now)); return 0; }
+  const code = codeToLookAt(readOptional('Code'), data.access);
+  if (!digest.steps.length && !digest.stuck.length && !questions.length && !code.length && !always) { props.setProperty('QUESTIONS_SENT', String(now)); return 0; }
   const names = siteNames();
   const day = Utilities.formatDate(new Date(), TIME_ZONE, 'EEE d MMM');
   const asked = [questions.length ? `${questions.length} question${questions.length === 1 ? '' : 's'} from students` : '',
+    code.length ? `${code.length} piece${code.length === 1 ? '' : 's'} of code to look at` : '',
     digest.stuckStudents ? `${digest.stuckStudents} below the pass mark` : ''].filter(Boolean).join(', ');
   const subject = asked ? `CSTeach: ${asked}${digest.students ? `, ${digest.students} waiting for support` : ''} (${day})` : digest.students
     ? `CSTeach: ${digest.students} student${digest.students === 1 ? '' : 's'} waiting for support (${day})`
     : `CSTeach: nobody waiting for support (${day})`;
-  const mail = addQuestions(addStuck(supportEmailBody(digest, names), digest.stuck, names), questions, names);
+  const mail = addQuestions(addCode(addStuck(supportEmailBody(digest, names), digest.stuck, names), code, names), questions, names);
   MailApp.sendEmail({ to: admins.join(','), subject: subject, body: mail.text, htmlBody: mail.html, name: 'CSTeach' });
   props.setProperty('QUESTIONS_SENT', String(now)); // only once it has been sent, so a failed email loses nothing
   return admins.length;
@@ -260,6 +269,20 @@ function addStuck(mail, stuck, names) {
     text: [title, help, ''].concat(stuck.map(g => `${where(g)}\n${g.students.map(x => '  - ' + line(x)).join('\n')}\n`)).join('\n') + '\n' + mail.text,
     html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222"><h3 style="font-size:16px;margin:0 0 8px">${title}</h3><p>${esc(help)}</p>` +
       stuck.map(g => `<p style="margin:12px 0 4px"><b>${esc(where(g))}</b></p><ul style="margin:0;padding-left:20px">${g.students.map(x => `<li>${esc(line(x))}</li>`).join('')}</ul>`).join('') + '</div><hr>' + mail.html
+  };
+}
+
+/** Puts source code nobody has looked at yet in the support email. */
+function addCode(mail, code, names) {
+  if (!code.length) return mail;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const title = 'Source code to look at', page = SITE_URL + 'courses/admin/code.html';
+  const what = { share: 'shared', update: 'shared an update to', reply: 'replied about' };
+  const line = c => `${c.email} ${what[c.what]} ${c.item} (${(names.courses[c.course] && names.courses[c.course].title) || c.course})`;
+  return {
+    text: [title, ''].concat(code.map(c => `  - ${line(c)}: ${c.link}`), ['', `Answer with a question or a comment: ${page}`, '']).join('\n') + '\n' + mail.text,
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222"><h3 style="font-size:16px;margin:0 0 8px">${title}</h3><ul style="margin:0;padding-left:20px">` +
+      code.map(c => `<li>${esc(line(c))}: <a href="${esc(c.link)}">${esc(c.link)}</a></li>`).join('') + `</ul><p><a href="${page}">Answer with a question or a comment</a></p></div><hr>` + mail.html
   };
 }
 
@@ -434,6 +457,12 @@ function doGet(e) {
  *   { action: 'projects-load', token, course }  admins: every student's project page on a course
  *   { action: 'projects-save', token, course, email, reply, focus }   admins: replies to a student, or changes what they are using
  *                                                            the weeks for; with dates instead, switches My project on or off
+ *   { action: 'profile', token }                the signed-in person's profile (courses/profile.html)
+ *   { action: 'profile-save', token, github }   saves their GitHub page, or takes it away if it is blank
+ *   { action: 'code-share' | 'code-reply' | 'code-seen', token, course, unit, step, item, upTo, … }   source code for a step (studentCode in Rules.gs)
+ *   { action: 'code-load', token }              admins: all the source code students have shared
+ *   { action: 'code-answer', token, course, email, unit, step, item, upTo, id, kind, text }   admins: a question or a comment on it, or
+ *                                                            with looked: true, nothing to say (teacherCode in Rules.gs)
  *   { action: 'count', counts: [{ resource, level, stage, question, opens, … }] }   no token: adds to PracticeCounts
  *   { action: 'practice-stats', token, from }   admins: PracticeCounts added up from that week on
  * The rules are in handleRequest (Rules.gs); this function only reads and writes the sheet.
@@ -561,7 +590,7 @@ function doPost(e) {
       }
       const shared = sharedData();
       const data = withStudent(shared, studentData(email, shared, false));
-      return json(Object.assign({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared)) + projectMessages(email, shared) },
+      return json(Object.assign({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: toDoCount(email, shared, data, studentMarks(email, shared)) },
         projectView(email, course, projectData(email, shared), ukDay(new Date()))));
     }
     if (request.action === 'projects-load' || request.action === 'projects-save') {
@@ -571,6 +600,37 @@ function doPost(e) {
         if (!saved.ok) return json({ ok: false, error: saved.error });
       }
       return json(Object.assign({ ok: true, email: email }, projectsView(course, allProjects(sharedData()), ukDay(new Date()))));
+    }
+
+    // Someone's own profile, which has their GitHub page.
+    if (request.action === 'profile' || request.action === 'profile-save') {
+      const shared = sharedData();
+      const admin = isAdmin(email, shared.admins || []);
+      if (!isRegistered(email, shared.access, shared.admins || [])) return json({ ok: false, error: 'Only people on a course have a profile. Ask your teacher to add you.' });
+      if (request.action === 'profile-save') {
+        const saved = saveProfile(email, request.github, shared);
+        if (!saved.ok) return json({ ok: false, error: saved.error });
+      }
+      return json({ ok: true, email: email, admin: admin, github: githubOf(email, readOptional('Profiles')) });
+    }
+
+    // Source code: a student shares a link in a lesson, and the teacher answers it.
+    if (['code-share', 'code-reply', 'code-seen'].includes(request.action)) {
+      const saved = changeCode(email, course, request);
+      if (!saved.ok) return json({ ok: false, error: saved.error });
+      const data = withStudent(saved.shared, studentData(email, saved.shared, false), testMarks(email, saved.shared));
+      return json({ ok: true, email: email, notifications: toDoCount(email, saved.shared, data, studentMarks(email, saved.shared)), units: courseView(email, course, data), code: sharedCode(email, course, saved.shared) });
+    }
+    if (request.action === 'code-load' || request.action === 'code-answer') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      if (request.action === 'code-answer') {
+        const saved = answerCode(course, request);
+        if (!saved.ok) return json({ ok: false, error: saved.error });
+      }
+      const shared = sharedData();
+      const data = withStudent(shared, studentData(email, shared, false));
+      return json(Object.assign({ ok: true, email: email, notifications: toDoCount(email, shared, data, studentMarks(email, shared)) },
+        codeView({ access: shared.access, lessons: shared.lessons, code: readOptional('Code'), profiles: readOptional('Profiles') })));
     }
 
     // The website only opens for people in Access or Admins (assets/js/gate.js).
@@ -585,14 +645,14 @@ function doPost(e) {
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine, testMarks(email, shared));
       const marks = studentMarks(email, shared);
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(marks) + projectMessages(email, shared), courses: myCourses(email, data), passes: unitPassesOf(email, mine.unitPasses), marks: marks, projects: projectList(email, shared), streak: streakFor(email, shared, mine), recall: recallView(email, data, Date.now()) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: toDoCount(email, shared, data, marks), courses: myCourses(email, data), passes: unitPassesOf(email, mine.unitPasses), marks: marks, projects: projectList(email, shared), streak: streakFor(email, shared, mine), recall: recallView(email, data, Date.now()) });
     }
 
     // Everything the student's teacher has asked them to do (courses/notifications.html).
     if (request.action === 'notifications') {
       const shared = sharedData();
       const data = withStudent(shared, studentData(email, shared, false));
-      const list = projectNotices(email, projectData(email, shared)).concat(reflectionNotices(studentMarks(email, shared)), notificationsFor(email, data));
+      const list = codeNews(email, shared).concat(projectNotices(email, projectData(email, shared)), reflectionNotices(studentMarks(email, shared)), notificationsFor(email, data));
       return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: list.filter(n => n.open).length, list: list });
     }
 
@@ -602,7 +662,7 @@ function doPost(e) {
       if (!saved.ok) return json({ ok: false, error: saved.error });
       const data = withStudent(saved.shared, studentData(email, saved.shared, false));
       const emailed = request.finish ? emailReflection(email, course, saved.marks.find(m => m.course === course && m.key === String(request.key)), saved.shared) : undefined;
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks) + projectMessages(email, saved.shared), marks: saved.marks, emailed: emailed });
+      return json({ ok: true, email: email, notifications: toDoCount(email, saved.shared, data, saved.marks), marks: saved.marks, emailed: emailed });
     }
 
     // A student hides a mark they have finished with, or shows it again.
@@ -610,7 +670,7 @@ function doPost(e) {
       const saved = saveHidden(email, course, request);
       if (!saved.ok) return json({ ok: false, error: saved.error });
       const data = withStudent(saved.shared, studentData(email, saved.shared, false));
-      return json({ ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(saved.marks) + projectMessages(email, saved.shared), marks: saved.marks });
+      return json({ ok: true, email: email, notifications: toDoCount(email, saved.shared, data, saved.marks), marks: saved.marks });
     }
 
     if (request.action === 'streak-answer') {
@@ -629,7 +689,7 @@ function doPost(e) {
       const shared = sharedData();
       const mine = studentData(email, shared, false);
       const data = withStudent(shared, mine, testMarks(email, shared));
-      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared)) + projectMessages(email, shared), units: courseView(email, course, data), streak: streakFor(email, shared, mine) });
+      return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: toDoCount(email, shared, data, studentMarks(email, shared)), units: courseView(email, course, data), code: sharedCode(email, course, shared), github: studentGithub(email, shared), streak: streakFor(email, shared, mine) });
     }
 
     // Saving: one request at a time, so a step is never finished twice or half saved.
@@ -670,7 +730,7 @@ function doPost(e) {
       if (request.action === 'recall') {
         return json({ ok: true, email: email, correct: result.correct, accepted: result.accepted, feedback: result.feedback, from: result.from, recall: recallView(email, data, Date.now()) });
       }
-      const reply = { ok: true, email: email, notifications: openReviewCount(email, data) + reflectionsToDo(studentMarks(email, shared, true)) + projectMessages(email, shared, true), correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, course, data) };
+      const reply = { ok: true, email: email, notifications: toDoCount(email, shared, data, studentMarks(email, shared, true), true), correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, course, data) };
       if (result.add.Progress.length || result.add.Scores.length) reply.streak = streakFor(email, shared, mine, true); // this may have counted for the week
       return json(reply);
     } finally {
@@ -730,7 +790,7 @@ function makeTab(name) {
 function adminData(shared) {
   const book = SpreadsheetApp.getActive();
   return { access: shared.access, lessons: shared.lessons, checks: shared.checks, quizzes: shared.quizzes || [], links: shared.links || [], progress: readTab('Progress'), activity: readTab('Activity'),
-    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), reflections: readReflections(), badges: readOptional('Badges'), badgeMark: shared.badgeMark, passMarks: shared.passMarks };
+    scores: book.getSheetByName('Scores') ? readTab('Scores') : [], marks: readMarks(), reflections: readReflections(), badges: readOptional('Badges'), profiles: readOptional('Profiles'), badgeMark: shared.badgeMark, passMarks: shared.passMarks };
 }
 
 /* ── Markbook (courses/admin/marks.html) ── */
@@ -907,6 +967,109 @@ function saveProjectDates(course, dates) {
   }
 }
 
+/* ── Source code and profiles (courses/learn.js, courses/profile.html and courses/admin/code.html) ── */
+
+/** How many things someone has to do or read, for the count beside Notifications. */
+function toDoCount(email, shared, data, marks, haveLock) {
+  let code = 0;
+  try {
+    code = codeNews(email, shared, haveLock).filter(n => n.open).length;
+  } catch (err) {
+    console.error(err); // a problem here never stops anything else loading
+  }
+  return openReviewCount(email, data) + reflectionsToDo(marks) + projectMessages(email, shared, haveLock) + code;
+}
+
+/** Notifications about source code: the teacher's messages for a student, and new code for a teacher. */
+function codeNews(email, shared, haveLock) {
+  const mine = codeNotices(email, studentMarkRows(email, shared, haveLock).code, shared);
+  return isAdmin(email, shared.admins || []) ? codeToLookAt(readOptional('Code'), shared.access).concat(mine) : mine;
+}
+
+/** What the student has shared on a course. If it can't be read, the lessons still load. */
+function sharedCode(email, course, shared) {
+  try {
+    return myCode(email, course, studentMarkRows(email, shared).code);
+  } catch (err) {
+    console.error(err);
+    return [];
+  }
+}
+
+/** The GitHub page in a student's profile, or ''. */
+function studentGithub(email, shared) {
+  try {
+    return studentMarkRows(email, shared).github || '';
+  } catch (err) {
+    console.error(err);
+    return '';
+  }
+}
+
+/** Saves a link, a reply, or that a comment has been read. The first link for an item is also a row in Activity, which finishes the item. */
+function changeCode(email, course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const shared = sharedData(), now = new Date();
+    const gen = generation('marks');
+    const mine = studentMarkRows(email, shared, true);
+    const work = studentData(email, shared, true);
+    const made = studentCode(email, course, request, withStudent(shared, work, mine.marks), readOptional('Code'), now);
+    if (!made.ok) return made;
+    putRow('Code', made.index, Object.assign({ updated: now }, made.row));
+    if (made.first) {
+      const row = { email: email, course: course, unit: made.row.unit, step: made.row.step, item: made.row.item, event: CODE_EVENT, detail: made.row.link, time: now };
+      SpreadsheetApp.getActive().getSheetByName('Activity').appendRow(SHEETS.Activity.map(col => asCell('Activity', col, row[col])));
+      work.activity.push(row);
+      saveStudent(work);
+    }
+    SpreadsheetApp.flush();
+    mine.code = mine.code.filter(r => codeKey(r) !== codeKey(made.row)).concat(pickCode(made.row));
+    return keepMarkRows(email, shared, gen, mine);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+const pickCode = row => ({ email: row.email, course: row.course, unit: row.unit, step: row.step, item: row.item, messages: row.messages });
+
+/** Saves a teacher's question or comment on a student's code, or that they have looked at it. */
+function answerCode(course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const now = new Date();
+    const made = teacherCode(course, request, readOptional('Code'), now);
+    if (!made.ok) return made;
+    putRow('Code', made.index, Object.assign({ updated: now }, made.row));
+    SpreadsheetApp.flush();
+    forget('marks'); // the student sees it on their next click
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Saves someone's GitHub page, or takes it away. */
+function saveProfile(email, github, shared) {
+  const page = githubProfile(github);
+  if (!page.ok) return page;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const gen = generation('marks');
+    const mine = shared.access.some(row => norm(row.email) === email) ? studentMarkRows(email, shared, true) : null;
+    const index = readOptional('Profiles').reduce((found, r, i) => (norm(r.email) === email ? i : found), -1);
+    if (index >= 0 || page.link) putRow('Profiles', index, { email: email, github: page.link, updated: new Date() });
+    SpreadsheetApp.flush();
+    if (mine) keepMarkRows(email, shared, gen, Object.assign(mine, { github: page.link }));
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** The Reflections tab: each student's reflection on each check test (none until the first one is saved). */
 function readReflections() {
   return readOptional('Reflections');
@@ -1030,10 +1193,10 @@ function saveReply(course, request) {
 
 const marksOf = (email, shared, mine) => myMarks(email, { access: shared.access, marks: mine.marks, reflections: mine.reflections, checkTests: mine.checkTests });
 
-const markCopyKey = (gen, who) => 'marks4:' + gen + ':' + who;
+const markCopyKey = (gen, who) => 'marks5:' + gen + ':' + who;
 
 /**
- * One student's released rows in Marks and their rows in Reflections and Projects. On a cache miss those tabs are
+ * One student's released rows in Marks, their rows in Reflections, Projects and Code, and their GitHub page. On a cache miss those tabs are
  * read once and every student in Access gets a saved copy of their own. That rebuild holds the lock,
  * so a reflection can't be saved between reading the sheet and saving the copies.
  */
@@ -1041,17 +1204,20 @@ function studentMarkRows(email, shared, haveLock) {
   const gen = generation('marks');
   const saved = getBig(markCopyKey(gen, email));
   if (saved) return saved;
-  if (!shared.access.some(row => norm(row.email) === email)) return { marks: [], reflections: [], checkTests: [], projects: [] };
+  if (!shared.access.some(row => norm(row.email) === email)) return { marks: [], reflections: [], checkTests: [], projects: [], code: [], github: '' };
   const lock = haveLock ? null : LockService.getScriptLock();
   if (lock) lock.waitLock(30000);
   try {
     const again = getBig(markCopyKey(gen, email)); // another request may have just rebuilt the copies
     if (again) return again;
     const packs = {};
-    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { marks: [], reflections: [], checkTests: [], projects: [] }; });
+    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { marks: [], reflections: [], checkTests: [], projects: [], code: [], github: '' }; });
     readMarks().forEach(row => { if (isReleased(row) && packs[norm(row.email)]) packs[norm(row.email)].marks.push(pick(row, SHEETS.Marks)); });
     readReflections().forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].reflections.push(pick(row, SHEETS.Reflections)); });
     readOptional('Projects').forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].projects.push({ email: row.email, course: row.course, answers: row.answers }); });
+    readOptional('Code').forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].code.push(pickCode(row)); });
+    const profiles = readOptional('Profiles');
+    if (profiles.length) Object.keys(packs).forEach(who => { packs[who].github = githubOf(who, profiles); });
     const tests = readOptional('CheckTests').map(row => pick(row, SHEETS.CheckTests));
     Object.keys(packs).forEach(who => { packs[who].checkTests = tests.filter(t => packs[who].marks.some(m => norm(m.course) === norm(t.course) && taskKey(m) === taskKey(t))); });
     const entries = {};
@@ -1133,6 +1299,7 @@ function loadCourse(course) {
   const named = names[course] || { title: '', emoji: '' };
   return { courses: ids, names: names, course: course, title: named.title, emoji: named.emoji, lessons: mine.lessons, checks: mine.checks,
     hints: true, // this script saves a hint and an explanation with each check question
+    sourceCode: true, // and items that ask for a link to source code
     quizzes: mine.quizzes, passMarks: mine.passMarks, edpuzzle: usesEdpuzzle(readOptional('Settings')),
     links: builderLinks(mine.links, lessons), library: linkableSteps(lessons), stamp: stampOf(mine) };
 }

@@ -320,6 +320,11 @@
     const report = el('a', 'btn btn-secondary report-link', '📄 Progress report…');
     report.href = `report.html?c=${encodeURIComponent(selected.course)}&s=${encodeURIComponent(s.email)}${demo ? '&demo' : ''}`;
     cell.appendChild(report);
+    if (s.github) {
+      const line = el('p', 'muted', 'GitHub: ');
+      line.appendChild(codeLink(s.github));
+      cell.appendChild(line);
+    }
     const list = el('ul', 'detail-list');
     if (s.brought) list.appendChild(beforeItem(s.brought));
     units.forEach(u => {
@@ -334,11 +339,12 @@
       } else if (p.current) {
         item.appendChild(el('div', null, `Up next: ${stepName(p.current).replace(/^Step/, 'step')}`));
         const t = p.current.todo;
-        if (t && (t.open || t.watch || t.answer || t.quiz)) {
+        if (t && (t.open || t.watch || t.answer || t.quiz || t.code)) {
           const needs = [];
           if (t.open) needs.push(`${t.open} to open`);
           if (t.watch) needs.push(`${t.watch} video${t.watch === 1 ? '' : 's'} to watch`);
           if (t.quiz) needs.push(`${t.quiz} quiz${t.quiz === 1 ? '' : 'zes'} to ${p.stuck ? `reach ${p.stuck.mark}% in` : 'do'}`);
+          if (t.code) needs.push('source code to share');
           if (t.answer) needs.push(`${t.answer} question${t.answer === 1 ? '' : 's'} to answer`);
           item.appendChild(el('div', 'muted', `Still to do in this step: ${needs.join(', ')}`));
         }

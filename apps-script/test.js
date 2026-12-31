@@ -62,7 +62,7 @@ const run = request => {
   return r;
 };
 let step2 = () => courseView('amy@school.org', 'higher', data)[0].steps[1];
-assert.deepStrictEqual(step2().todo, { open: 1, watch: 0, answer: 1, quiz: 0 }, 'support video is not required');
+assert.deepStrictEqual(step2().todo, { open: 1, watch: 0, answer: 1, quiz: 0, code: 0 }, 'support video is not required');
 assert.strictEqual(step2().checks[0].answer, undefined, 'answers are never sent');
 assert.strictEqual(run({ action: 'event', unit: 'cs', step: 3, item: 'Floating point', event: 'opened' }).ok, false, 'cannot log a locked step');
 assert.strictEqual(run({ action: 'event', unit: 'cs', step: 2, item: 'Nope', event: 'opened' }).ok, false);
@@ -1279,9 +1279,30 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   assert.strictEqual(send({ action: 'mycourses', token: who }).passes[0].passed, '2027-01-05');
 }
 
+// Runs Code.gs and Rules.gs on a pretend sheet, which turns text into numbers and dates as Sheets does. tabs is { name: rows }.
+function pretendScript(tabs) {
+  const fs = require('fs'), vm = require('vm'), root = path.join(__dirname, '..');
+  const cell = v => (typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d+(\.\d+)?$/.test(v) ? Number(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? new Date(v + 'T00:00:00Z') : v);
+  const sheet = name => tabs[name] && { getLastRow: () => tabs[name].length, getMaxRows: () => 1000, getLastColumn: () => tabs[name][0].length, appendRow: row => tabs[name].push(row.map(cell)), setFrozenRows() {}, hideColumns() {}, deleteRow: n => tabs[name].splice(n - 1, 1),
+    getDataRange: () => ({ getValues: () => tabs[name].map(r => r.slice()) }),
+    getRange: (row, col, n = 1, width = 1) => ({ setFontWeight() {}, getValues: () => tabs[name].slice(row - 1, row - 1 + n).map(r => r.slice(col - 1, col - 1 + width)), setValues: v => v.forEach((r, i) => { tabs[name][row - 1 + i] = r.map(cell); }) }) };
+  const store = new Map();
+  const cache = { get: k => (store.has(k) ? store.get(k) : null), put: (k, v) => store.set(k, v), putAll: o => Object.keys(o).forEach(k => store.set(k, o[k])), getAll: keys => Object.fromEntries(keys.filter(k => store.has(k)).map(k => [k, store.get(k)])), remove: k => store.delete(k) };
+  let uuid = 0;
+  const context = vm.createContext({ console: { error(err) { throw err; } }, Intl, Date, module: undefined,
+    SpreadsheetApp: { getActive: () => ({ getSheetByName: name => sheet(name) || null, getSpreadsheetTimeZone: () => 'Europe/London', insertSheet: name => { tabs[name] = []; return sheet(name); } }), flush() {} },
+    CacheService: { getScriptCache: () => cache }, Utilities: { getUuid: () => String(++uuid).padStart(8, '0'), formatDate: d => d.toISOString().slice(0, 10) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
+    ContentService: { MimeType: {}, createTextOutput: text => ({ setMimeType: () => JSON.parse(text) }) } });
+  ['courses/vle-rules.js', 'apps-script/Code.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context));
+  context.verifiedEmail = token => token;
+  const send = (token, action, body) => context.doPost({ postData: { contents: JSON.stringify(Object.assign({ course: 'n5', token, action }, body)) } });
+  return { context, send };
+}
+
 // My project: the students' own plans, and the teacher's page
 {
-  const fs = require('fs'), vm = require('vm'), root = path.join(__dirname, '..');
+  const root = path.join(__dirname, '..');
   const { PROJECT_STAGES, projectWindows, projectDates, projectWeek, readProject, applyProject, projectFlags } = require(path.join(root, 'courses', 'vle-rules.js'));
   const now = new Date('2027-01-13T10:00:00Z'), who = 'amy@s.org';
   const change = (a, c) => applyProject(a, c, now);
@@ -1344,21 +1365,7 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   // Through the script, with a pretend sheet that turns text into numbers and dates as Sheets does.
   const tabs = { Admins: [['email', 'name'], ['head@s.org', '']], Access: [['email', 'course', 'units', 'groups'], [who, 'n5', 'all', ''], ['ben@s.org', 'n5', 'all', ''], ['cat@s.org', 'higher', 'all', '']],
     Activity: [['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time']], Checks: [['course']], Progress: [['email', 'course', 'unit', 'step', 'completed']], Lessons: [['course', 'unit', 'step', 'title', 'link', 'type']], Settings: [['setting', 'value', 'about'], ['edpuzzle', 'yes', '']] };
-  const cell = v => (typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d+(\.\d+)?$/.test(v) ? Number(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? new Date(v + 'T00:00:00Z') : v);
-  const sheet = name => tabs[name] && { getLastRow: () => tabs[name].length, getMaxRows: () => 1000, getLastColumn: () => tabs[name][0].length, appendRow: row => tabs[name].push(row.map(cell)), setFrozenRows() {}, hideColumns() {}, deleteRow: n => tabs[name].splice(n - 1, 1),
-    getDataRange: () => ({ getValues: () => tabs[name].map(r => r.slice()) }),
-    getRange: (row, col, n = 1, width = 1) => ({ setFontWeight() {}, getValues: () => tabs[name].slice(row - 1, row - 1 + n).map(r => r.slice(col - 1, col - 1 + width)), setValues: v => v.forEach((r, i) => { tabs[name][row - 1 + i] = r.map(cell); }) }) };
-  const store = new Map();
-  const cache = { get: k => (store.has(k) ? store.get(k) : null), put: (k, v) => store.set(k, v), putAll: o => Object.keys(o).forEach(k => store.set(k, o[k])), getAll: keys => Object.fromEntries(keys.filter(k => store.has(k)).map(k => [k, store.get(k)])), remove: k => store.delete(k) };
-  let uuid = 0;
-  const context = vm.createContext({ console: { error(err) { throw err; } }, Intl, Date, module: undefined,
-    SpreadsheetApp: { getActive: () => ({ getSheetByName: name => sheet(name) || null, getSpreadsheetTimeZone: () => 'Europe/London', insertSheet: name => { tabs[name] = []; return sheet(name); } }), flush() {} },
-    CacheService: { getScriptCache: () => cache }, Utilities: { getUuid: () => String(++uuid).padStart(8, '0'), formatDate: d => d.toISOString().slice(0, 10) },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
-    ContentService: { MimeType: {}, createTextOutput: text => ({ setMimeType: () => JSON.parse(text) }) } });
-  ['courses/vle-rules.js', 'apps-script/Code.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context));
-  context.verifiedEmail = token => token;
-  const send = (token, action, body) => context.doPost({ postData: { contents: JSON.stringify(Object.assign({ course: 'n5', token, action }, body)) } });
+  const { context, send } = pretendScript(tabs);
   const today = context.ukDay(new Date()), dates = { start: today, end: '2099-01-01' };
 
   assert.deepStrictEqual([send(who, 'mycourses').projects, send(who, 'project').course, send(who, 'project-save', { change: { focus: ['project'] } }).ok, tabs.Projects], [[], '', false, undefined], 'off until the teacher switches it on');
@@ -1394,6 +1401,110 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
 
   assert.strictEqual(send('head@s.org', 'projects-save', { dates: null }).window, null);
   assert.deepStrictEqual([send(who, 'project').course, send(who, 'mycourses').projects, tabs.Projects.length], ['', [], 3], 'switched off, and nothing is lost');
+}
+
+// Source code on GitHub: profiles, links, questions and comments
+{
+  const { githubProfile, githubCode, readCode, studentCode, codeView } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+  const user = v => { const p = githubProfile(v); return p.ok ? p.link : 'no'; };
+  assert.deepStrictEqual(['amy-b', '@amy-b', 'github.com/amy-b/', 'http://www.github.com/amy-b?tab=repositories', ' '].map(user), Array(4).fill('https://github.com/amy-b').concat(''));
+  assert.deepStrictEqual(['amy b', '-amy', 'https://github.com/settings', 'https://gitlab.com/amy', 'https://github.com/amy/game', 'javascript:alert(1)'].map(user), Array(6).fill('no'));
+  const repo = v => { const p = githubCode(v); return p.ok ? p.link.replace('https://', '') : 'no'; };
+  assert.deepStrictEqual(['github.com/amy/game', 'https://github.com/amy/game.git', 'git@github.com:amy/game.git', 'https://github.com/amy/game/settings', 'https://github.com/amy/game?tab=readme#top'].map(repo), Array(5).fill('github.com/amy/game'));
+  assert.deepStrictEqual(['https://github.com/amy/game/blob/main/a%20b.py#L3', 'https://github.com/amy/game/edit/main/a.py', 'https://github.com/amy/game/tree/main', 'https://gist.github.com/amy/0123456789abcdef0123'].map(repo),
+    ['github.com/amy/game/blob/main/a%20b.py', 'github.com/amy/game/blob/main/a.py', 'github.com/amy/game/tree/main', 'gist.github.com/amy/0123456789abcdef0123']);
+  assert.deepStrictEqual(['', 'https://github.com/amy', 'https://amy.github.io/game', 'https://github.com.evil.com/amy/game', 'https://evil.com/github.com/amy/game', 'https://github.com/login/oauth', 'https://github.com/amy/"><script>'].map(repo), Array(7).fill('no'));
+  assert.deepStrictEqual([readCode('not json').messages, codeView({ access: [], lessons: [], code: [] })], [[], { threads: [], asked: [] }]);
+
+  const amy = 'amy@s.org', ben = 'ben@s.org', head = 'head@s.org', repoLink = 'https://github.com/amy/game';
+  const tabs = { Admins: [['email', 'name'], [head, '']], Access: [['email', 'course', 'units', 'groups'], [amy, 'n5', 'all', 'Set A'], [ben, 'n5', 'all', '']],
+    Activity: [['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time']], Checks: [['course']], Progress: [['email', 'course', 'unit', 'step', 'completed']],
+    Lessons: [['course', 'unit', 'step', 'title', 'link', 'type', 'kind'], ['n5', 'sdd', 1, 'Share your game', '', 'code', ''], ['n5', 'sdd', 2, 'Share your quiz', '', 'code', ''], ['n5', 'sdd', 2, 'Extra program', '', 'code', 'extension']], Settings: [['setting', 'value', 'about'], ['edpuzzle', 'yes', '']] };
+  const { context, send } = pretendScript(tabs);
+  const at = { unit: 'sdd', step: 1, item: 'Share your game' };
+  let n = 0;
+  const act = (who, action, more) => send(who, action, Object.assign({ id: 'msg' + ++n }, at, more));
+  const newest = r => r.code[0].messages.map(m => m.at).sort().pop();
+  const pause = () => { const t = Date.now(); while (Date.now() < t + 2); }; // so each message has its own time
+
+  assert.deepStrictEqual([send(amy, 'profile').github, send(amy, 'profile-save', { github: '' }).ok, tabs.Profiles], ['', true, undefined]);
+  assert.match(send(amy, 'profile-save', { github: 'https://github.com/amy/game' }).error, /one repository/);
+  assert.match(send('stranger@s.org', 'profile-save', { github: 'x' }).error, /on a course/);
+  assert.deepStrictEqual([send(amy, 'profile-save', { github: 'Amy-B' }).github, send(amy, 'course').github, send(ben, 'course').github, send(head, 'profile-save', { github: 'head' }).github], ['https://github.com/Amy-B', 'https://github.com/Amy-B', '', 'https://github.com/head']);
+  context.forget('marks');
+  assert.strictEqual(send(amy, 'course').github, 'https://github.com/Amy-B', 'read from the sheet again');
+
+  // Sharing the link is what finishes the step.
+  assert.strictEqual(send(amy, 'course').units[0].steps[0].todo.code, 1);
+  assert.match(act(amy, 'complete').error, /share your source code/);
+  assert.match(act(amy, 'code-share', { link: 'https://github.com/amy' }).error, /not one repository/);
+  assert.match(act(amy, 'code-share', { step: 2, item: 'Share your quiz', link: repoLink }).error, /earlier steps/);
+  assert.match(act(amy, 'code-reply', { text: 'hello' }).error, /Share your code first/);
+  assert.match(act('stranger@s.org', 'code-share', { link: repoLink }).error, /access/);
+  const first = act(amy, 'code-share', { id: 'same1', link: repoLink + '.git', note: '=1+1' });
+  assert.deepStrictEqual([first.units[0].steps[0].ready, first.code[0].link, first.code[0].messages[0].text, first.notifications], [true, repoLink, '=1+1', 0]);
+  act(amy, 'code-share', { id: 'same1', link: repoLink, note: '=1+1' });
+  assert.deepStrictEqual([tabs.Code.length, tabs.Activity.length, tabs.Activity[1][5], readCode(tabs.Code[1][9]).messages.length, tabs.Code[1][6]], [2, 2, 'shared', 1, 'new'], 'sent twice, saved once');
+  assert.strictEqual(act(amy, 'complete').ok, true);
+  assert.strictEqual(send(ben, 'course').code.length, 0, 'nobody else sees it');
+
+  // The teacher is told, and asks a question.
+  const news = send(head, 'notifications');
+  assert.deepStrictEqual([news.notifications, news.list[0].kind, news.list[0].email, news.list[0].what, send(head, 'mycourses').notifications], [1, 'code-new', amy, 'share', 1]);
+  assert.deepStrictEqual([send(ben, 'notifications').list, send(amy, 'notifications').list], [[], []]);
+  ['code-load', 'code-answer'].forEach(action => assert.match(act(amy, action, { email: amy, looked: true }).error, /not an administrator/));
+  const page = send(head, 'code-load');
+  assert.deepStrictEqual([page.threads[0].github, page.threads[0].waiting, page.threads[0].groups, page.asked.map(a => [a.item, a.optional, a.students.filter(s => s.shared).length, a.students.length])],
+    ['https://github.com/Amy-B', true, ['Set A'], [['Share your game', false, 1, 2], ['Share your quiz', false, 0, 2], ['Extra program', true, 0, 2]]]);
+  const seen = newest(first);
+  pause();
+  const update = act(amy, 'code-share', { link: repoLink, note: 'Fixed it' }); // while the teacher is writing
+  pause();
+  let teacher = act(head, 'code-answer', { email: amy, upTo: seen, kind: 'question', text: 'Why a while loop?' });
+  assert.deepStrictEqual([teacher.threads[0].waiting, teacher.threads[0].todo], [true, 'question'], 'the update the teacher had not seen is still new');
+  assert.strictEqual(send(head, 'notifications').list[0].what, 'update');
+  teacher = act(head, 'code-answer', { email: amy, upTo: newest(update), looked: true });
+  assert.deepStrictEqual([teacher.threads[0].waiting, teacher.notifications], [false, 0]);
+  assert.match(act(head, 'code-answer', { email: ben, looked: true }).error, /isn’t in the course sheet/);
+  assert.match(act(head, 'code-answer', { email: amy, kind: 'shout', text: 'x' }).error, /question or a comment/);
+
+  // The student has to answer a question, and only has to read a comment.
+  const told = send(amy, 'notifications');
+  assert.deepStrictEqual([told.notifications, told.list[0].kind, told.list[0].ask, told.list[0].note], [1, 'code', 'question', 'Why a while loop?']);
+  const asked = newest(send(amy, 'course'));
+  assert.strictEqual(act(amy, 'code-seen', { upTo: asked }).notifications, 1, 'reading a question does not answer it');
+  assert.match(act(amy, 'code-reply', { text: ' ', upTo: asked }).error, /Write your reply/);
+  pause();
+  const replied = act(amy, 'code-reply', { text: 'I don’t know how many guesses they need.', upTo: asked });
+  assert.deepStrictEqual([replied.notifications, replied.code[0].todo, send(head, 'notifications').list[0].what], [0, '', 'reply']);
+  pause();
+  act(head, 'code-answer', { email: amy, upTo: newest(replied), kind: 'comment', text: 'Good reason.' });
+  const comment = send(amy, 'course');
+  assert.deepStrictEqual([comment.notifications, comment.code[0].todo], [1, 'comment']);
+  assert.strictEqual(act(amy, 'code-seen', { upTo: newest(comment) }).notifications, 0);
+  assert.deepStrictEqual(send(amy, 'notifications').list.map(x => x.open), [false], 'kept in the list once read');
+  assert.strictEqual(send(head, 'notifications').notifications, 0, 'reading it is not news for the teacher');
+
+  // The daily email lists code nobody has looked at.
+  act(ben, 'code-share', { link: 'https://github.com/ben/game' });
+  const sent = [], props = {};
+  Object.assign(context, { MailApp: { sendEmail: m => sent.push(m) }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], setProperty: (k, v) => { props[k] = v; } }) } });
+  assert.strictEqual(context.sendSupportEmail(), 1);
+  assert.match(sent[0].subject, /1 piece of code to look at/);
+  assert.match(sent[0].body, /ben@s\.org shared Share your game \(n5\): https:\/\/github\.com\/ben\/game/);
+
+  // Taking the item out of the course takes its notification away. The builder can save one with no link.
+  act(head, 'code-answer', { email: ben, upTo: '9', kind: 'question', text: 'What does this do?' });
+  assert.strictEqual(send(ben, 'notifications').notifications, 1);
+  tabs.Lessons.splice(1, 1);
+  context.forget('static');
+  assert.strictEqual(send(ben, 'notifications').notifications, 0);
+  assert.strictEqual(cleanCourse('n5', [{ unit: 'sdd', step: 1, title: 'Share your game', type: 'code' }], []).lessons[0].type, 'code');
+
+  // A full thread refuses more, so it always fits in a cell.
+  const data = { access: [{ email: amy, course: 'n5', units: 'all' }], lessons: [{ course: 'n5', unit: 'sdd', step: 1, title: at.item, type: 'code', link: '' }], progress: [], activity: [] };
+  const big = { link: repoLink, messages: Array.from({ length: 60 }, (x, i) => ({ id: 'm' + i, by: 'student', kind: 'share', text: 'x'.repeat(740), at: '2027-01-01T00:00:00.000Z' })) };
+  assert.match(studentCode(amy, 'n5', Object.assign({ action: 'code-share', id: 'more1', link: repoLink, note: 'x'.repeat(400) }, at), data, [Object.assign({ email: amy, course: 'n5', messages: big }, at)], new Date()).error, /no room/);
 }
 
 // What students bring from National 5 into Higher
