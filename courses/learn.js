@@ -42,6 +42,8 @@
   const configured = Boolean(config.scriptUrl && config.clientId);
   let demo = params.has('demo');
   let units = [];
+  let code = [];   // source code this student has shared on this course (myCode in vle-rules.js)
+  let github = ''; // their GitHub page, from their profile
 
   /* ── Talking to the sheet (or the demo) ── */
 
@@ -64,6 +66,7 @@
   // Examples of extras given to one student (by email) or a group, as they would be in the Lessons sheet.
   const DEMO_EXTRAS = [
     demoReviewExtra(new URL('../', location.href).href),
+    DEMO_CODE_ITEM,
     { course: 'higher', unit: 'cs', step: 3, type: 'video', kind: 'support', students: 'demo.student@example.org',
       title: 'Another floating point worked example', link: 'https://www.youtube.com/watch?v=SePugYnzCPw' },
     { course: 'higher', unit: 'cs', step: 2, type: 'task', kind: 'extension', students: 'demo group',
@@ -111,6 +114,17 @@
     if (body.action === 'streak-answer') return Streak.demo(email, body, '');
     const before = demoUnitWork(courseId, demoOtherRows); // finished in National 5 before they moved to the units
     data.progress = data.progress.concat(before);
+    if (/^code-/.test(body.action)) {
+      const rows = demoCode(), made = studentCode(email, courseId, body, data, rows, new Date());
+      if (!made.ok) throw new Error(made.error);
+      if (made.index < 0) rows.push(made.row); else rows[made.index] = made.row;
+      saveDemoCode(rows);
+      if (made.first) {
+        data.activity.push({ email, course: courseId, unit: made.row.unit, step: made.row.step, item: made.row.item, event: CODE_EVENT, detail: made.row.link, time: new Date().toISOString() });
+        localStorage.setItem(DEMO_KEY, JSON.stringify(Object.assign({}, saved, { progress: demoSaved(courseId).progress, activity: data.activity.filter(r => r.course === courseId) })));
+      }
+      body = { action: 'course' };
+    }
     const result = handleRequest(email, courseId, body, data);
     if (!result.ok) throw new Error(result.error);
     data.progress.push(...result.add.Progress);
@@ -120,8 +134,8 @@
     data.badges.push(...result.add.Badges);
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
     localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress.filter(r => !before.includes(r)), activity: data.activity.filter(r => r.course === courseId), badges: data.badges, scores }));
-    const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, courseId, data) };
-    reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher']));
+    const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, courseId, data), code: myCode(email, courseId, demoCode()), github: demoGithub() };
+    reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher'])) + demoCodeToDo();
     keepSession(reply);
     if (body.action === 'course' || result.add.Progress.length || (result.add.Scores || []).length) reply.streak = await Streak.demo(email, body, '');
     return reply;
@@ -177,6 +191,7 @@
   document.getElementById('demoButton').addEventListener('click', () => { demo = true; load(); });
   document.getElementById('resetDemo').addEventListener('click', () => {
     localStorage.removeItem(DEMO_KEY);
+    saveDemoCode(demoCode().filter(r => r.email !== DEMO_STUDENT || r.course !== courseId));
     Streak.demoReset();
     load();
   });
@@ -235,6 +250,7 @@
   function show(result) {
     if ('streak' in result) showStreak(result.streak);
     units = result.units;
+    keepCode(result);
     studentEmail = result.email || '';
     signInBox.hidden = true;
     learnBox.hidden = false;
@@ -268,6 +284,11 @@
       const card = document.getElementById('review-' + target);
       if (card) setTimeout(() => card.scrollIntoView({ block: 'start' }), 50);
     }
+  }
+
+  function keepCode(result) {
+    if (result.code) code = result.code;
+    if ('github' in result) github = result.github;
   }
 
   function itemFromRow(row) {
@@ -443,7 +464,18 @@
     }
   });
 
+  /** Draws the unit. A background save can do this while someone is typing about their code, so the cursor goes back where it was. */
   function render() {
+    const active = document.activeElement, typing = active && active.closest('.code-box') && active.id ? { id: active.id, at: active.selectionStart } : null;
+    drawUnit();
+    const back = typing && document.getElementById(typing.id);
+    if (!back) return;
+    if (back.closest('details')) back.closest('details').open = true;
+    back.focus({ preventScroll: true });
+    if (back.setSelectionRange) back.setSelectionRange(typing.at, typing.at);
+  }
+
+  function drawUnit() {
     renderShelf();
     const current = units.find(u => '#' + u.unit === location.hash) || units[0];
     tabs.querySelectorAll('.unit-tab').forEach(t => {
@@ -488,13 +520,16 @@
         ['support', '🤝 Extra support for you'],
         ['extension', '🚀 Extension: try this if you want a challenge']
       ].forEach(([kind, label]) => {
-        const rows = step.items.filter(row => (row.kind || 'core') === kind);
-        if (!rows.length) return;
+        const all = step.items.filter(row => (row.kind || 'core') === kind);
+        if (!all.length) return;
+        const isCode = row => row.type === 'code' && step.state !== 'locked';
+        const rows = all.filter(row => !isCode(row));
         const group = el('div', `kind kind-${kind}`);
         if (label) group.appendChild(el('div', 'kind-label', label));
         const grid = el('div', 'items');
         rows.forEach(row => grid.appendChild(tileFor(row)));
-        group.appendChild(grid);
+        if (rows.length) group.appendChild(grid);
+        all.filter(isCode).forEach(row => group.appendChild(shareBox(row, current.unit, step)));
         body.appendChild(group);
       });
 
@@ -503,11 +538,20 @@
       if (step.checks && step.checks.length) body.appendChild(checksBox(current.unit, step));
       if (step.review && step.review.open && step.state !== 'locked') body.appendChild(reviewBox(current.unit, step));
       else if (step.state !== 'locked') body.appendChild(confidenceBox(current.unit, step));
-      if (step.review) card.id = `review-${current.unit}-${step.step}`;
+      if (step.review || step.items.some(i => i.type === 'code')) card.id = `review-${current.unit}-${step.step}`;
       if (step.state === 'open') body.appendChild(finishBox(current.unit, step));
       card.dataset.step = step.step;
       card.append(marker, body);
       content.appendChild(card);
+    });
+  }
+
+  /* ── Source code (code.js) ── */
+
+  function shareBox(row, unit, step) {
+    return codeBox(row, code.find(c => c.unit === unit && c.step === step.step && c.item === row.title.trim()), { unit, step: step.step }, {
+      github, send, profileUrl: 'profile.html' + (demo ? '?demo' : ''),
+      onOpen: () => { if (!row.opened) track(unit, step.step, row.title, 'opened'); }
     });
   }
 
@@ -616,7 +660,9 @@
     'link-answer': 'Checking your answer…',
     'link-score': 'Saving your score…',
     confidence: 'Saving your rating…',
-    review: 'Sending your review…'
+    review: 'Sending your review…',
+    'code-share': 'Sharing your code…',
+    'code-reply': 'Sending your answer…'
   };
 
   let lastSendError = '';
@@ -627,6 +673,7 @@
     try {
       const result = await api(body);
       units = result.units;
+      keepCode(result);
       if ('streak' in result && !Streak.typing(streakBox)) showStreak(result.streak);
       pending.forEach(args => markLocal(...args)); // clicks the sheet hasn't saved yet
       render();
@@ -664,7 +711,7 @@
     if (st.review && st.review.todo) st.review.todo = st.review.todo.filter(t => !(t.title === title && t.need === need));
     if (st.todo && row.need === need && st.todo[need] > 0) {
       st.todo[need]--;
-      st.ready = !st.todo.open && !st.todo.watch && !st.todo.answer && !st.todo.quiz;
+      st.ready = !st.todo.open && !st.todo.watch && !st.todo.answer && !st.todo.quiz && !st.todo.code;
     }
   }
 
@@ -686,6 +733,7 @@
     try {
       const result = await api({ action: 'course' });
       units = result.units;
+      keepCode(result);
       pending.forEach(args => markLocal(...args));
       render();
     } catch (err) { /* the error is already showing */ }
@@ -1129,6 +1177,7 @@
     if (todo.watch) parts.push(`watch ${plural(todo.watch, 'video')}`);
     const mark = (step.items.find(i => i.need === 'quiz' && i.mark) || {}).mark;
     if (todo.quiz) parts.push(mark ? `get ${mark}% in ${todo.quiz === 1 ? 'the quiz' : todo.quiz + ' quizzes'}` : `do ${todo.quiz} quiz${todo.quiz === 1 ? '' : 'zes'}`);
+    if (todo.code) parts.push(todo.code === 1 ? 'share your source code' : `share your source code ${todo.code} times`);
     if (todo.answer) parts.push(`answer ${plural(todo.answer, 'question')}`);
 
     const btn = el('button', 'btn btn-primary finish-btn', "I've finished this step ✓");

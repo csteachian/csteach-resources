@@ -278,6 +278,7 @@ function courseView(email, course, data) {
           opened: log.has(`${s.step}|${item.title}|opened`),
           watched: log.has(`${s.step}|${item.title}|watched`)
         };
+        if (item.type === 'code') status.shared = log.has(`${s.step}|${item.title.trim()}|shared`);
         if (item.quiz) status.tries = tries.get(`${s.step}|${item.title.trim()}`) || null;
         return Object.assign({}, item, { need: need }, status);
       });
@@ -297,11 +298,12 @@ function courseView(email, course, data) {
         open: items.filter(i => i.need === 'open' && !i.opened).length,
         watch: items.filter(i => i.need === 'watch' && !i.watched).length,
         answer: checks.filter(c => !c.answered).length,
-        quiz: items.filter(i => i.need === 'quiz' && !(letThrough ? i.tries : reachesMark(i.tries, mark))).length
+        quiz: items.filter(i => i.need === 'quiz' && !(letThrough ? i.tries : reachesMark(i.tries, mark))).length,
+        code: items.filter(i => i.need === 'code' && !i.shared).length
       };
       const rating = rated.get(s.step);
       const before = support.get(unit + '|' + s.step);
-      return { lookBack: before && !isSettled({ state: state, confidence: rating && rating.rating }) ? { course: LEVEL_BEFORE[norm(course)], lessons: before } : null, step: s.step, section: s.section, focus: s.focus, state: state, carried: carried.steps.has(unit + '|' + s.step), items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer && !todo.quiz,
+      return { lookBack: before && !isSettled({ state: state, confidence: rating && rating.rating }) ? { course: LEVEL_BEFORE[norm(course)], lessons: before } : null, step: s.step, section: s.section, focus: s.focus, state: state, carried: carried.steps.has(unit + '|' + s.step), items: items, checks: checks, todo: todo, ready: !todo.open && !todo.watch && !todo.answer && !todo.quiz && !todo.code,
         links: links,
         confidence: rating ? rating.rating : null, ratedAt: rating ? rating.time : null,
         review: reviewState((reviews.get(s.step) || []).slice(-1)[0], items) };
@@ -667,7 +669,8 @@ function levelLinksFor(email, course, groups, data) {
       if (!/^https?:\/\//i.test(web)) return;
       Object.assign(view, { key: view.course + '/web', unit: '', step: 0, name: title || web, items: [{ type: 'link', title: title || web, link: web }] });
     } else {
-      const items = linkedItems(row, data.lessons);
+      // Source code is only shared in the student's own course, so there it shows only if it has a page to open.
+      const items = linkedItems(row, data.lessons).filter(i => norm(i.type) !== 'code' || String(i.link || '').trim());
       if (!items.length) return; // that lesson has been removed
       const focus = items.map(i => String(i.focus || '').trim()).find(Boolean);
       Object.assign(view, { unit: norm(items[0].unit), step: Number(items[0].step) || 1, name: focus || String(items[0].title).trim(),
@@ -757,11 +760,12 @@ function youtubeId(link) {
 /**
  * What a main (core) item needs before its step can be finished:
  * "watch" for YouTube videos (90% played), "quiz" for one of the site's own quizzes (tried once),
- * "open" for anything else with a link, nothing for a task with no link. Support and extension extras are never required.
+ * "code" for a link to their own source code (shared once), "open" for anything else with a link, nothing for a task with no link. Support and extension extras are never required.
  */
 function requirementOf(item) {
   if (item.kind && item.kind !== 'core') return null;
   if (item.quiz) return 'quiz';
+  if (item.type === 'code') return 'code';
   if (!item.link) return null;
   if (item.type === 'video' && youtubeId(item.link)) return 'watch';
   return 'open';
@@ -1131,6 +1135,7 @@ function canComplete(email, course, unit, step, data) {
       const mark = (target.items.find(i => i.need === 'quiz' && i.mark) || {}).mark;
       parts.push(mark ? `get ${mark}% or more in ${target.todo.quiz} more quiz${target.todo.quiz === 1 ? '' : 'zes'}` : `do ${target.todo.quiz} more quiz${target.todo.quiz === 1 ? '' : 'zes'}`);
     }
+    if (target.todo.code) parts.push(`share your source code for ${target.todo.code} more item${target.todo.code === 1 ? '' : 's'}`);
     if (target.todo.answer) parts.push(`answer ${target.todo.answer} more check question${target.todo.answer === 1 ? '' : 's'}`);
     return { ok: false, error: `Before you finish this step, ${parts.join(', ')}.` };
   }
@@ -1492,7 +1497,7 @@ function cleanCourseName(title, emoji) {
 
 /* ── Course builder ── */
 
-const ITEM_TYPES = ['slides', 'video', 'notes', 'quiz', 'practice', 'sheet', 'task', 'link'];
+const ITEM_TYPES = ['slides', 'video', 'notes', 'quiz', 'practice', 'sheet', 'task', 'code', 'link'];
 
 /**
  * Checks and tidies a course sent from the course builder before it replaces that
@@ -1523,7 +1528,7 @@ function cleanCourse(course, lessons, checks, quizzes) {
     const backup = text(row.backup_link, 2000);
     if (backup && !/^https?:\/\//i.test(backup)) return { ok: false, error: `${where}: the link for schools without Edpuzzle must start with https://` };
     if (isEdpuzzle(backup)) return { ok: false, error: `${where}: the link for schools without Edpuzzle can't be an Edpuzzle link.` };
-    if (!link && type !== 'task' && !(type === 'quiz' && asked.has(norm(title)))) return { ok: false, error: `${where} needs a link${type === 'quiz' ? ' or some questions' : ''} (only a task can have none).` };
+    if (!link && type !== 'task' && type !== 'code' && !(type === 'quiz' && asked.has(norm(title)))) return { ok: false, error: `${where} needs a link${type === 'quiz' ? ' or some questions' : ''} (only a task or source code can have none).` };
     const kind = kindOf(row) === 'core' ? '' : kindOf(row);
     outLessons.push({ course: id, unit: unit, step: step, section: text(row.section, 200), focus: text(row.focus, 120), type: type, title: title, link: link, kind: kind, students: text(row.students, 2000), backup_link: backup });
   }
@@ -3053,6 +3058,7 @@ function adminView(data) {
       return {
         email: student.email,
         groups: student.groups,
+        github: githubOf(student.email, data.profiles),
         units: perUnit,
         done: done,
         total: total,
@@ -3518,6 +3524,221 @@ function projectsView(course, data, today) {
     }) };
 }
 
+/* ── Source code on GitHub (Profiles and Code tabs, courses/profile.html, learn.js and courses/admin/code.html) ──
+ * A student puts their GitHub page in their profile. An item in Lessons of type "code" asks them to share a link to their
+ * source code, and sharing one finishes the item. The teacher sees each new link, and answers with a question or a comment.
+ * There is one row in Code per student per item. Its messages cell holds:
+ *   { link, messages: [{ id, by: 'student' | 'teacher', kind: 'share' | 'reply' | 'question' | 'comment', text, link?, at }],
+ *     looked, seen, answered }
+ * looked is the time of the newest student message the teacher has dealt with, seen is the newest teacher message the
+ * student has read, and answered the newest one they have replied to. They come from what was on the screen, so a message that
+ * arrives while someone is writing is never counted as read.
+ */
+const CODE_NOTE_MOST = 500, CODE_TEXT_MOST = 800, CODE_SIZE = 45000; // characters: a cell in Google Sheets holds 50,000
+const CODE_EVENT = 'shared'; // the Activity row for the first link
+const GITHUB_NAME = '[a-z\\d](?:[a-z\\d]|-(?=[a-z\\d])){0,38}';
+const GITHUB_PAGES = ['about', 'apps', 'codespaces', 'collections', 'contact', 'dashboard', 'enterprise', 'explore', 'features', 'issues', 'join', 'login', 'marketplace', 'new', 'notifications', 'orgs', 'pricing', 'pulls', 'search', 'security', 'settings', 'signup', 'site', 'sponsors', 'stars', 'topics', 'trending', 'users'];
+const isGithubUser = name => new RegExp(`^${GITHUB_NAME}$`, 'i').test(name) && !GITHUB_PAGES.includes(norm(name));
+
+/** A student's own GitHub page, from its address or their username: { ok, error?, user, link }. Blank takes it away. */
+function githubProfile(value) {
+  const text = cellText(value);
+  if (!text) return { ok: true, user: '', link: '' };
+  const path = text.replace(/^(?:https?:\/\/)?(?:www\.)?github\.com\//i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/^@/, '');
+  if (/^[^/\s]+\/[^/\s]+/.test(path) && /github\.com\//i.test(text)) return { ok: false, error: 'That is a link to one repository. Put your own GitHub page here, like https://github.com/your-username.' };
+  if (!isGithubUser(path)) return { ok: false, error: 'That doesn’t look like a GitHub page. It should be like https://github.com/your-username.' };
+  return { ok: true, user: path, link: `https://github.com/${path}` };
+}
+
+/** A link to a repository, or a file or folder in one, or a gist: { ok, error?, link, owner, name }. */
+function githubCode(value) {
+  const fail = error => ({ ok: false, error: error });
+  const text = cellText(value).replace(/^git@github\.com:/i, 'https://github.com/');
+  if (!text) return fail('Paste the link to your repository.');
+  if (text.length > 500 || /[\s<>"'\\]/.test(text)) return fail('That link isn’t right. Copy it again from the address bar.');
+  if (/^(?:https?:\/\/)?[\w-]+\.github\.io(?:\/|$)/i.test(text)) return fail('That is the finished website. Paste the link to its repository on github.com, so your teacher can see the code.');
+  const parts = text.replace(/[?#].*$/, '').match(/^(?:https?:\/\/)?(?:www\.)?(gist\.)?github\.com(?:\/(.*))?$/i);
+  if (!parts) return fail('The link should start with https://github.com/');
+  const path = (parts[2] || '').split('/').filter(Boolean);
+  if (!path.length || !isGithubUser(path[0])) return fail('That isn’t a repository. Open your repository on GitHub and copy its address.');
+  if (parts[1]) {
+    if (!/^[a-f\d]{20,40}$/i.test(path[1] || '')) return fail('Open your gist on GitHub and copy its address.');
+    return { ok: true, owner: path[0], name: 'gist', link: `https://gist.github.com/${path[0]}/${path[1]}` };
+  }
+  const name = (path[1] || '').replace(/\.git$/i, '');
+  if (!name) return fail('That is a GitHub page, not one repository. Open the repository and copy its address.');
+  if (!/^[\w.-]{1,100}$/.test(name) || /^\.+$/.test(name)) return fail('That isn’t a repository. Open your repository on GitHub and copy its address.');
+  const inside = ['tree', 'blob', 'edit'].includes(path[2]) && path.length > 3 ? '/' + [path[2] === 'tree' ? 'tree' : 'blob'].concat(path.slice(3)).join('/') : '';
+  return { ok: true, owner: path[0], name: name, link: `https://github.com/${path[0]}/${name}${inside}` };
+}
+
+/** The GitHub page in someone's profile, or ''. */
+function githubOf(email, profiles) {
+  const row = (profiles || []).filter(r => norm(r.email) === norm(email)).pop();
+  const page = githubProfile(row && row.github);
+  return page.ok ? page.link : '';
+}
+
+/** What a Code row's messages cell holds, tidied. */
+function readCode(value) {
+  let a = value;
+  if (typeof a === 'string') { try { a = JSON.parse(a); } catch (err) { a = null; } }
+  a = a && typeof a === 'object' ? a : {};
+  return { link: String(a.link || ''), messages: (Array.isArray(a.messages) ? a.messages : []).filter(m => m && m.id && m.at).map(m => Object.assign({}, m)),
+    looked: String(a.looked || ''), seen: String(a.seen || ''), answered: String(a.answered || '') };
+}
+
+const codeFrom = (a, by) => a.messages.filter(m => m.by === by);
+/** The time of the newest message from by that was on the screen, whose newest message was at upTo. */
+const codeUpTo = (a, by, upTo, before) => codeFrom(a, by).reduce((at, m) => (m.at <= String(upTo || '') && m.at > at ? m.at : at), before);
+/** What the student has to do: 'question' to answer, 'comment' to read, or ''. */
+const codeToDo = a => (codeFrom(a, 'teacher').some(m => m.kind === 'question' && m.at > a.answered) ? 'question' : codeFrom(a, 'teacher').some(m => m.at > a.seen) ? 'comment' : '');
+/** Whether the student has sent something the teacher hasn't dealt with. */
+const codeWaiting = a => codeFrom(a, 'student').some(m => m.at > a.looked);
+
+const codeKey = r => [norm(r.course), norm(r.unit), Number(r.step) || 1, cellText(r.item)].join('|');
+const codeIndex = (email, course, at, rows) => (rows || []).reduce((found, r, i) => (norm(r.email) === norm(email) && codeKey(r) === codeKey(Object.assign({}, at, { course: course })) ? i : found), -1);
+
+/** The row to write in Code. The columns before messages are for reading in the sheet. */
+function codeCells(email, course, at, a) {
+  const last = codeFrom(a, 'student').pop();
+  return { email: norm(email), course: norm(course), unit: norm(at.unit), step: Number(at.step) || 1, item: cellText(at.item), link: a.link,
+    status: codeWaiting(a) ? 'new' : codeToDo(a) ? `waiting for the student (${codeToDo(a)})` : 'looked at', shared: last ? streakDay(last.at) : '', messages: JSON.stringify(a) };
+}
+
+/** Adds a message once, however often it is sent. Returns an error to show, or ''. */
+function addCodeMessage(a, message, id, now) {
+  if (!/^[a-z0-9]{4,20}$/.test(String(id || ''))) return 'Something went wrong. Reload the page and try again.';
+  if (!a.messages.some(m => m.id === id)) a.messages.push(Object.assign({ id: id }, message, { at: new Date(now).toISOString() }));
+  return '';
+}
+
+/**
+ * A student shares a link, replies, or has read a comment. data is what courseView reads, and rows is the Code tab. request has
+ * { action, unit, step, item, upTo } and
+ *   'code-share'  { id, link, note }
+ *   'code-reply'  { id, text }
+ *   'code-seen'   nothing more
+ * Returns { ok, error?, index (-1 for a new row), row, first (the first link for this item) }.
+ */
+function studentCode(email, course, request, data, rows, now) {
+  const fail = error => ({ ok: false, error: error });
+  const found = findStep(email, course, request.unit, request.step, data);
+  if (found.error) return fail(found.error);
+  const item = found.step.items.find(i => i.type === 'code' && i.title.trim() === cellText(request.item));
+  if (!item) return fail('That item is not in this step any more. Reload the page.');
+  const at = { unit: request.unit, step: found.step.step, item: item.title };
+  const index = codeIndex(email, course, at, rows);
+  const a = readCode(index < 0 ? null : rows[index].messages);
+  if (request.action === 'code-share') {
+    const code = githubCode(request.link), note = cellText(request.note);
+    if (!code.ok) return code;
+    if (note.length > CODE_NOTE_MOST) return fail(`Keep your note to ${CODE_NOTE_MOST} characters or fewer.`);
+    const problem = addCodeMessage(a, { by: 'student', kind: 'share', text: note, link: code.link }, request.id, now);
+    if (problem) return fail(problem);
+    a.link = codeFrom(a, 'student').filter(m => m.link).pop().link;
+  } else {
+    if (index < 0) return fail('Share your code first.');
+    if (request.action === 'code-reply') {
+      const text = cellText(request.text);
+      if (!text) return fail('Write your reply first.');
+      if (text.length > CODE_TEXT_MOST) return fail(`Keep your reply to ${CODE_TEXT_MOST} characters or fewer.`);
+      const problem = addCodeMessage(a, { by: 'student', kind: 'reply', text: text }, request.id, now);
+      if (problem) return fail(problem);
+      a.answered = codeUpTo(a, 'teacher', request.upTo, a.answered);
+    } else if (request.action !== 'code-seen') return fail('Unknown action.');
+  }
+  a.seen = codeUpTo(a, 'teacher', request.upTo, a.seen);
+  const row = codeCells(email, course, at, a);
+  if (request.action !== 'code-seen' && row.messages.length > CODE_SIZE) return fail('There is no room for more messages here. Speak to your teacher instead.');
+  return { ok: true, index: index, row: row, first: !item.shared };
+}
+
+/**
+ * The teacher's answer: request is { email, unit, step, item, upTo } with { id, kind: 'question' | 'comment', text }, or with
+ * looked: true when there is nothing to say. Returns { ok, error?, index, row }.
+ */
+function teacherCode(course, request, rows, now) {
+  const fail = error => ({ ok: false, error: error });
+  const index = codeIndex(request.email, course, request, rows);
+  if (index < 0) return fail('That code isn’t in the course sheet any more. Reload the page.');
+  const a = readCode(rows[index].messages);
+  if (request.looked !== true) {
+    const text = cellText(request.text);
+    if (!['question', 'comment'].includes(request.kind)) return fail('Choose a question or a comment.');
+    if (!text) return fail(`Write your ${request.kind} first.`);
+    if (text.length > CODE_TEXT_MOST) return fail(`Keep it to ${CODE_TEXT_MOST} characters or fewer.`);
+    const problem = addCodeMessage(a, { by: 'teacher', kind: request.kind, text: text }, request.id, now);
+    if (problem) return fail(problem);
+  }
+  a.looked = codeUpTo(a, 'student', request.upTo, a.looked);
+  const row = codeCells(request.email, course, rows[index], a);
+  if (row.messages.length > CODE_SIZE + 3000) return fail('There is no room for more messages here. Speak to the student instead.');
+  return { ok: true, index: index, row: row };
+}
+
+/** For the lessons page: everything a student has shared on a course, with its messages and what they have to do. */
+function myCode(email, course, rows) {
+  return (rows || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === norm(course)).map(r => {
+    const a = readCode(r.messages);
+    return { unit: norm(r.unit), step: Number(r.step) || 1, item: cellText(r.item), link: a.link, messages: a.messages, todo: codeToDo(a), waiting: codeWaiting(a) };
+  });
+}
+
+/** For a student's notifications: the teacher's last message on each piece of code, open until it is answered or read, then kept for 30 days. */
+function codeNotices(email, rows, data) {
+  const keep = Date.now() - 30 * 86400000;
+  const asked = new Set((data.lessons || []).filter(r => norm(r.type) === 'code').map(r => codeKey(Object.assign({}, r, { item: r.title }))));
+  return (rows || []).filter(r => norm(r.email) === norm(email) && asked.has(codeKey(r)) && allowedUnits(email, r.course, data.access).some(u => u === '*' || u === norm(r.unit))).map(r => {
+    const a = readCode(r.messages), todo = codeToDo(a);
+    const last = codeFrom(a, 'teacher').filter(m => todo !== 'question' || (m.kind === 'question' && m.at > a.answered)).pop();
+    return last && { kind: 'code', ask: last.kind, course: norm(r.course), unit: norm(r.unit), step: Number(r.step) || 1, item: cellText(r.item), note: last.text, date: last.at, open: Boolean(todo) };
+  }).filter(n => n && (n.open || new Date(n.date).getTime() > keep)).sort((a, b) => Number(b.open) - Number(a.open) || b.date.localeCompare(a.date));
+}
+
+/** For the teacher's notifications: every piece of code with something new, longest waiting first. */
+function codeToLookAt(rows, access) {
+  return (rows || []).map(r => {
+    const a = readCode(r.messages);
+    const fresh = codeFrom(a, 'student').filter(m => m.at > a.looked);
+    if (!fresh.length || !allowedUnits(r.email, r.course, access).length) return null;
+    const last = fresh[fresh.length - 1];
+    return { kind: 'code-new', email: norm(r.email), course: norm(r.course), unit: norm(r.unit), step: Number(r.step) || 1, item: cellText(r.item), link: a.link,
+      what: !fresh.some(m => m.kind === 'share') ? 'reply' : codeFrom(a, 'student').filter(m => m.kind === 'share').length > fresh.filter(m => m.kind === 'share').length ? 'update' : 'share',
+      note: last.text, date: fresh[0].at, open: true };
+  }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * The teacher's page, for every course: { threads, asked }. threads is each piece of code shared, and asked is each item that asks
+ * for some, with the students who haven't shared any. data is { access, lessons, code, profiles }.
+ */
+function codeView(data) {
+  const lessons = (data.lessons || []).filter(r => cellText(r.title));
+  const focusOf = at => cellText((lessons.find(r => cellText(r.focus) && norm(r.course) === norm(at.course) && norm(r.unit) === norm(at.unit) && (Number(r.step) || 1) === (Number(at.step) || 1)) || {}).focus);
+  const people = new Map();
+  (data.access || []).forEach(r => { if (norm(r.email) && norm(r.course)) people.set(norm(r.course) + '|' + norm(r.email), { email: norm(r.email), course: norm(r.course) }); });
+  const shared = new Set();
+  const threads = (data.code || []).filter(r => people.has(norm(r.course) + '|' + norm(r.email))).map(r => {
+    const a = readCode(r.messages);
+    shared.add(norm(r.email) + '|' + codeKey(r));
+    return { email: norm(r.email), course: norm(r.course), unit: norm(r.unit), step: Number(r.step) || 1, item: cellText(r.item), focus: focusOf(r), groups: studentGroupNames(norm(r.email), norm(r.course), data.access),
+      github: githubOf(r.email, data.profiles), link: a.link, messages: a.messages, waiting: codeWaiting(a), todo: codeToDo(a) };
+  });
+  const asked = new Map();
+  lessons.filter(r => norm(r.type) === 'code').forEach(r => {
+    const at = { course: norm(r.course), unit: norm(r.unit), step: Number(r.step) || 1, item: cellText(r.title) }, key = codeKey(at);
+    if (!asked.has(key)) asked.set(key, Object.assign(at, { focus: focusOf(at), optional: kindOf(r) !== 'core', students: [] }));
+    const list = asked.get(key).students;
+    people.forEach(p => {
+      if (p.course !== at.course || list.some(s => s.email === p.email)) return;
+      if (!allowedUnits(p.email, p.course, data.access).some(u => u === '*' || u === at.unit) || !isForStudent(r, p.email, studentGroups(p.email, p.course, data.access))) return;
+      list.push({ email: p.email, groups: studentGroupNames(p.email, p.course, data.access), shared: shared.has(p.email + '|' + key) });
+    });
+  });
+  return { threads: threads, asked: Array.from(asked.values()) };
+}
+
 if (typeof module !== 'undefined') module.exports = { keepHints, badgeMark, passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView, addDays, cleanHolidays, frozenWeek, weekOf, workDays };
 if (typeof module !== 'undefined') Object.assign(module.exports, { recallView, recallAnswer, weekNumber });
 if (typeof module !== 'undefined') Object.assign(module.exports, { studyBreak, studyDays, withStudy });
@@ -3525,3 +3746,4 @@ if (typeof module !== 'undefined') Object.assign(module.exports, { PRACTICE_TOOL
 if (typeof module !== 'undefined') Object.assign(module.exports, { UNIT_COURSES, carriedOver, officialUnit, unitPassesOf, passesView, savePass });
 if (typeof module !== 'undefined') Object.assign(module.exports, { BUILDS_ON, FINAL_SOURCE, FINAL_PARTS, finalMarks, supportBefore, beforeGroups, beforeReasons, movedOn });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PROJECT_STAGES, projectWindows, projectDates, projectWeek, readProject, applyProject, saveProject, teachProject, projectView, myProjects, projectNotices, projectFlags, projectsView });
+if (typeof module !== 'undefined') Object.assign(module.exports, { githubProfile, githubCode, githubOf, readCode, studentCode, teacherCode, myCode, codeNotices, codeToLookAt, codeView });

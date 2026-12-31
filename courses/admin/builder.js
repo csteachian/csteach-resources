@@ -29,6 +29,7 @@
   let state = null;
   let courseIds = [];
   let spareQuizzes = []; // questions whose quiz item isn't in Lessons (renamed in the sheet): kept when saving
+  let canCode = false; // whether it knows about items that ask for source code
   let canHint = false; // whether it saves hints and explanations with check questions
   let canQuiz = false; // whether the course sheet's script knows about quizzes and backup links
   let sheetNames = {}; // the Courses tab: { id: { title, emoji } }
@@ -121,7 +122,7 @@
       const links = sheet.links.filter(r => r.course === course);
       const quizzes = sheet.quizzes.filter(r => r.course === course);
       const named = sheet.names[course] || { title: '', emoji: '' };
-      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks, hints: true, quizzes, passMarks: coursePassMarks(course, sheet.passMarks), edpuzzle: sheet.edpuzzle !== false,
+      return { ok: true, email: 'demo.teacher@example.org', courses: [...new Set(sheet.lessons.map(r => r.course))], names: sheet.names, course, title: named.title, emoji: named.emoji, lessons, checks, hints: true, sourceCode: true, quizzes, passMarks: coursePassMarks(course, sheet.passMarks), edpuzzle: sheet.edpuzzle !== false,
         links: builderLinks(links, sheet.lessons), library: linkableSteps(sheet.lessons), stamp: JSON.stringify([lessons, checks, links, quizzes, coursePassMarks(course, sheet.passMarks)]).length + ':' + lessons.length };
     };
     if (body.action === 'builder-save') {
@@ -210,6 +211,7 @@
     canQuiz = Array.isArray(result.quizzes);
     canMark = Boolean(result.passMarks);
     canHint = result.hints === true;
+    canCode = result.sourceCode === true;
     library = result.library || [];
     return { course: result.course, title: result.title || '', emoji: result.emoji || '', stamp: result.stamp, edpuzzle: result.edpuzzle !== false, units: fromRows(result.lessons, result.checks, result.links, result.quizzes)
       .map(u => Object.assign(u, { passMark: String((result.passMarks || {})[u.unit] || '') })) };
@@ -616,7 +618,7 @@
 
         st.items.forEach((item, ii) => {
           const row = el('div', 'b-row');
-          const linkBox = input(item.link, item.type === 'task' ? 'Link (optional for a task)' : 'https://…', v => { item.link = v; showEdpuzzleNote(); }, 'b-grow b-link');
+          const linkBox = input(item.link, item.type === 'task' ? 'Link (optional for a task)' : item.type === 'code' ? 'Link to the task (optional)' : 'https://…', v => { item.link = v; showEdpuzzleNote(); }, 'b-grow b-link');
           const note = el('p', 'b-note');
           note.setAttribute('role', 'status');
           const backup = input(item.backup_link, 'Link for schools without Edpuzzle, e.g. the same video on YouTube', v => { item.backup_link = v; showEdpuzzleNote(); }, 'b-link b-backup');
@@ -640,7 +642,7 @@
             if (dropped) note.textContent += state.edpuzzle ? ' Schools without Edpuzzle won\'t see it unless you add another link.' : ' Hidden from your students until you add another link, as this school doesn\'t use Edpuzzle.';
           };
           row.append(
-            select(TYPE_OPTIONS, item.type, 'Type', v => { item.type = v; render(); }),
+            select(TYPE_OPTIONS.filter(([t]) => t !== 'code' || canCode || item.type === 'code'), item.type, 'Type', v => { item.type = v; render(); }),
             input(item.title, 'Title', v => { item.title = v; }, 'b-grow'),
             linkBox,
             select(KIND_OPTIONS, item.kind, 'Kind', v => { item.kind = v; }),

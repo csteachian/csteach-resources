@@ -10,6 +10,7 @@ const TYPES = {
   practice: { label: 'Practice', plural: 'Practice', icon: '🧠' },
   sheet:    { label: 'Sheet',    plural: 'Sheets',   icon: '📊' },
   task:     { label: 'Task',     plural: 'Tasks',    icon: '✏️' },
+  code:     { label: 'Source code', plural: 'Source code', icon: '💻' },
   link:     { label: 'Website',  plural: 'Websites', icon: '🔗' }
 };
 
@@ -457,6 +458,59 @@ function originalCard(o) {
   }
   return box;
 }
+
+/* ── Source code on GitHub: used by the lessons page (code.js) and the teacher's page ── */
+const newCodeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/** The links, questions, comments and replies about one piece of code. viewer is 'student' or 'teacher'. */
+function codeThread(messages, viewer) {
+  const list = el('ol', 'code-thread');
+  messages.forEach((m, i) => {
+    const mine = m.by === viewer, who = mine ? 'You' : m.by === 'teacher' ? 'Your teacher' : 'They';
+    const what = m.kind === 'share' ? (messages.slice(0, i).some(x => x.kind === 'share') ? 'shared an update' : 'shared a link') : m.kind === 'question' ? 'asked' : m.kind === 'comment' ? 'commented' : 'replied';
+    const item = el('li', `code-msg by-${m.by}`);
+    const time = el('span', 'code-when', new Date(m.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+    const top = el('p', 'code-who', `${who} ${what} `);
+    top.appendChild(time);
+    item.appendChild(top);
+    if (m.link) item.appendChild(codeLink(m.link));
+    if (m.text) item.appendChild(el('p', 'code-text', m.text));
+    list.appendChild(item);
+  });
+  return list;
+}
+
+/** A link to GitHub, without the https://. Anything else in the sheet is shown as text. */
+function codeLink(link) {
+  const ok = /^https:\/\/(gist\.)?github\.com\//.test(link);
+  const a = el(ok ? 'a' : 'span', 'code-link', link.replace(/^https:\/\//, '') + (ok ? ' ↗' : ''));
+  if (ok) { a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  return a;
+}
+
+/* ── Source code in the demo ──
+ * The student's and the teacher's demo pages share these rows in this browser, so code shared in the lessons demo can be
+ * answered on the teacher's page, and the answer read back in the lessons.
+ */
+const DEMO_CODE_ITEM = { course: 'higher', unit: 'wdd', step: 1, type: 'code', kind: '', students: '', title: 'Share the code for your home page', link: '' };
+const DEMO_CODE_KEY = 'csteach-demo-code', DEMO_PROFILE_KEY = 'csteach-demo-profile';
+function demoCode() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DEMO_CODE_KEY));
+    if (Array.isArray(saved)) return saved;
+  } catch (err) { /* start again */ }
+  const ago = hours => new Date(Date.now() - hours * 3600000).toISOString();
+  const row = (name, link, messages, more) => ({ email: name + '@demo-school.org', course: 'higher', unit: 'wdd', step: 1, item: DEMO_CODE_ITEM.title, messages: Object.assign({ link, messages }, more) });
+  const share = (id, hours, link, text) => ({ id, by: 'student', kind: 'share', link, text, at: ago(hours) });
+  const amy = 'https://github.com/example-amy/kennel-site', ben = 'https://github.com/example-ben/home-page', erin = 'https://github.com/example-erin/band-site';
+  return [row('amy.b', amy, [share('demo1', 20, amy, 'The nav bar works but the footer is in the wrong place.')]),
+    row('ben.c', ben, [share('demo2', 50, ben, ''), { id: 'demo3', by: 'teacher', kind: 'question', text: 'Why did you use an id for the headings and not a class?', at: ago(30) }, { id: 'demo4', by: 'student', kind: 'reply', text: 'I thought they were the same. I need a class because there are three headings.', at: ago(3) }], { looked: ago(30), seen: ago(30), answered: ago(30) }),
+    row('erin.f', erin, [share('demo5', 70, erin, ''), { id: 'demo6', by: 'teacher', kind: 'comment', text: 'Your file names are clear, and the styles are all in one place.', at: ago(48) }], { looked: ago(48) })];
+}
+const saveDemoCode = rows => localStorage.setItem(DEMO_CODE_KEY, JSON.stringify(rows));
+/** How many of the teacher's messages the demo student has still to answer or read. */
+const demoCodeToDo = () => codeNotices(DEMO_STUDENT, demoCode(), { access: [{ email: DEMO_STUDENT, course: 'higher', units: 'all' }], lessons: [DEMO_CODE_ITEM] }).filter(n => n.open).length;
+const demoGithub = () => localStorage.getItem(DEMO_PROFILE_KEY) || '';
 
 /* ── My project in the demo ── */
 const DEMO_PROJECT_KEY = 'csteach-demo-project';
