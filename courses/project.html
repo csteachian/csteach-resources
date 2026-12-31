@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" class="has-sidebar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../assets/js/gate.js"></script>
+<title>My project · CSTeach</title>
+<link rel="icon" href="../assets/images/new_csteach_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/theme.css">
+<link rel="stylesheet" href="../assets/css/menu.css">
+<link rel="stylesheet" href="courses.css">
+<link rel="stylesheet" href="project.css">
+<link rel="stylesheet" href="sidebar.css">
+<link rel="stylesheet" href="../assets/css/a11y.css">
+<script src="../assets/js/a11y.js"></script>
+</head>
+<body data-page="project">
+
+<div class="bg"></div>
+
+<div class="wrap course" id="page">
+  <nav class="nav">
+    <a class="back-link" href="my.html">← My courses</a>
+  </nav>
+
+  <div class="header">
+    <img class="logo" src="../assets/images/new_csteach_logo.png" alt="csteach.uk">
+    <div class="header-text">
+      <p class="eyebrow" id="weeks">Signed-in students</p>
+      <h1>My project</h1>
+      <p>These weeks follow your plan. You decide what to work on, when to do it and what you need to find out. Nothing here has a mark, and you can change your mind.</p>
+    </div>
+  </div>
+
+  <div class="card loading" id="loading" role="status" aria-live="polite" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loadingText">Loading your project…</p>
+    <p class="loading-hint">This can take a few seconds.</p>
+  </div>
+
+  <div class="card sign-in" id="signIn" hidden>
+    <h2>Sign in to see your project</h2>
+    <p class="subtitle">Use your school Google account.</p>
+    <div id="googleButton"></div>
+    <p class="no-items" id="notSetUp" hidden>Sign-in has not been set up for this site yet.</p>
+    <p class="sign-in-msg" id="signInMsg" role="status"></p>
+    <button class="btn btn-secondary" id="demoButton" type="button">Try the demo</button>
+  </div>
+
+  <div id="mine" hidden>
+    <p class="demo-banner" id="demoBanner" hidden>Demo: what you write is saved in this browser only. <button class="btn btn-secondary" id="resetDemo" type="button">Start again</button></p>
+    <div class="m-field p-course" id="courseBox" hidden><label for="coursePick">Course</label> <select class="check-input" id="coursePick"></select></div>
+    <section id="messages" aria-label="Messages from your teacher"></section>
+    <section class="card p-card" id="focus" aria-labelledby="focusTitle"></section>
+    <section class="card p-card" id="idea" aria-labelledby="ideaTitle" hidden></section>
+    <section class="card p-card" id="stages" aria-labelledby="stagesTitle" hidden></section>
+    <section class="card p-card" id="questions" aria-labelledby="questionsTitle" hidden></section>
+    <section class="card p-card" id="log" aria-labelledby="logTitle" hidden></section>
+    <p class="p-private" id="private" hidden>Your teacher can read everything on this page. Your classmates can’t.</p>
+    <div class="p-status" id="status" hidden><span id="statusText" role="status"></span> <button class="btn btn-secondary" id="retry" type="button" hidden>Try again</button></div>
+  </div>
+
+  <div class="footer">© 2026 I Simpson</div>
+</div>
+
+<script src="../assets/js/common.js"></script>
+<script src="vle-rules.js"></script>
+<script src="courses.js"></script>
+<script src="sidebar.js"></script>
+<script src="project.js"></script>
+</body>
+</html>

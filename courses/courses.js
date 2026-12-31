@@ -428,6 +428,16 @@ function demoStudentMarks() {
     mine({ unit: 'dbdd', source: 'Check test', task: 'Databases check test', mark: 13, max: 20, date: demoDay(9) })].map(m => Object.assign(m, { hidden: hidden.includes(taskKey(m)) ? 'yes' : '' }));
 }
 
+/* ── My project in the demo ── */
+const DEMO_PROJECT_KEY = 'csteach-demo-project';
+/** The demo student's project, as projectView reads it. The course runs from last week, for six weeks. */
+function demoProject() {
+  let answers;
+  try { answers = JSON.parse(localStorage.getItem(DEMO_PROJECT_KEY)); } catch (err) { /* start again */ }
+  return { access: [{ email: DEMO_STUDENT, course: 'n5', units: 'all' }], holidays: [], projectWindows: { n5: { start: demoDay(9), end: demoDay(-33) } },
+    projects: answers ? [{ email: DEMO_STUDENT, course: 'n5', answers }] : [] };
+}
+
 const NAMES_KEY = 'csteach-course-names';
 const NAMES_FRESH_MS = 10 * 60 * 1000;
 

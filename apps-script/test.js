@@ -1279,6 +1279,106 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   assert.strictEqual(send({ action: 'mycourses', token: who }).passes[0].passed, '2027-01-05');
 }
 
+// My project: the students' own plans, and the teacher's page
+{
+  const fs = require('fs'), vm = require('vm'), root = path.join(__dirname, '..');
+  const { PROJECT_STAGES, projectWindows, projectDates, projectWeek, readProject, applyProject, projectFlags } = require(path.join(root, 'courses', 'vle-rules.js'));
+  const now = new Date('2027-01-13T10:00:00Z'), who = 'amy@s.org';
+  const change = (a, c) => applyProject(a, c, now);
+  assert.deepStrictEqual(projectWindows([{ setting: 'my_project N5', value: '2027-01-11 to 2027-02-19' }, { setting: 'my_project ah', value: 'soon' }]), { n5: { start: '2027-01-11', end: '2027-02-19' } });
+  assert.deepStrictEqual([projectDates(null).value, projectDates({ start: '2027-02-01', end: '2027-01-01' }).ok, projectDates({ start: '2027-02-01' }).ok], ['', false, false]);
+  const off = [{ start: '2027-02-08', end: '2027-02-15', name: 'February break' }], six = { start: '2027-01-11', end: '2027-02-19' };
+  assert.deepStrictEqual(['2027-01-04', '2027-01-13', '2027-02-17', '2027-03-01'].map(d => projectWeek(six, d, off).week), [0, 1, 5, 6], 'the holiday week is not counted');
+  assert.strictEqual(projectWeek(six, '2027-01-13', off).of, 5);
+
+  // Stages are in the student's own order, and they can go back.
+  let a = change(null, { focus: ['python', 'project'], text: { title: ' Bus Buddy ' }, dates: { look: '2027-01-15' } }).answers;
+  assert.deepStrictEqual([a.focus, a.text.title, a.stage], [['project', 'python'], 'Bus Buddy', 'look']);
+  a = change(a, { stage: { id: 'look', done: true } }).answers;
+  assert.deepStrictEqual([a.done, a.stage], [{ look: '2027-01-13' }, 'ask']);
+  a = change(a, { stage: { id: 'create' } }).answers;
+  a = change(a, { stage: { id: 'launch', done: true } }).answers;
+  assert.strictEqual(a.stage, 'ask', 'after the last one, the first that is not finished');
+  a = change(a, { stage: { id: 'look', done: false } }).answers;
+  assert.deepStrictEqual([a.done.look, a.stage], [undefined, 'look']);
+  assert.strictEqual(PROJECT_STAGES.reduce((x, s) => change(x, { stage: { id: s.id, done: true } }).answers, a).stage, 'launch');
+  [{ text: { constructor: 'x' } }, { text: { title: 'x'.repeat(101) } }, { dates: { look: 'soon' } }, { focus: ['x'] }, { stage: { id: 'x' } }, { question: { id: 'q1', q: 'x' } }, { question: { id: 'abcd', q: ' ' } },
+    { log: { id: 'abcd', made: 'x' } }, { log: { id: 'abcd', mood: 'good' } }].forEach(bad => assert.strictEqual(change(a, bad).ok, false, JSON.stringify(bad)));
+  a = change(change(a, { question: { id: 'abcd', q: 'How?' } }).answers, { question: { id: 'abcd', found: 'Like this' } }).answers;
+  assert.deepStrictEqual(a.questions, [{ id: 'abcd', q: 'How?', found: 'Like this' }]);
+  assert.strictEqual(change(a, { question: { id: 'abcd', remove: true } }).answers.questions.length, 0);
+  const entry = { log: { id: 'log1', made: 'A menu', wrong: '', next: '', mood: 'stuck' } };
+  const first = change(a, entry), twice = change(first.answers, entry);
+  assert.deepStrictEqual([first.logged, twice.logged, twice.answers.log.length], [true, false, 1], 'sent twice, saved once');
+  let big = readProject(null);
+  for (let i = 0; i < 100; i++) { const r = change(big, { log: { id: 'big' + String(i).padStart(3, '0'), made: 'x'.repeat(800), mood: 'good' } }); if (!r.ok) { assert.match(r.error, /full/); break; } big = r.answers; }
+  assert.ok(JSON.stringify(big).length <= 45000);
+  assert.strictEqual(change(big, { stage: { id: 'look', done: true } }).ok, JSON.stringify(big).length < 44900);
+  assert.deepStrictEqual(readProject('not json').log, []);
+
+  // Who to talk to first
+  const flags = (x, day) => projectFlags(readProject(x), six, day, off);
+  assert.deepStrictEqual([flags(first.answers, '2027-01-14').stuck, flags(Object.assign({}, first.answers, { replies: [{ id: 'r', log: '', at: '2027-01-14T09:00:00Z' }] }), '2027-01-14').stuck], [true, false]);
+  assert.deepStrictEqual(['2027-01-15', '2027-01-18', '2027-02-26'].map(d => flags(null, d).quiet), [false, true, false], 'not in the first week, or after the end');
+  assert.deepStrictEqual(['2027-01-24', '2027-01-25'].map(d => flags(first.answers, d).quiet), [false, true]);
+  const beforeBreak = { log: [{ id: 'abcd', at: '2027-02-03T10:00:00Z', mood: 'good' }] };
+  assert.strictEqual(flags(beforeBreak, '2027-02-17').quiet, false, 'the holiday is not a week missed');
+
+  // Through the script, with a pretend sheet that turns text into numbers and dates as Sheets does.
+  const tabs = { Admins: [['email', 'name'], ['head@s.org', '']], Access: [['email', 'course', 'units', 'groups'], [who, 'n5', 'all', ''], ['ben@s.org', 'n5', 'all', ''], ['cat@s.org', 'higher', 'all', '']],
+    Activity: [['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time']], Checks: [['course']], Progress: [['email', 'course', 'unit', 'step', 'completed']], Lessons: [['course', 'unit', 'step', 'title', 'link', 'type']], Settings: [['setting', 'value', 'about'], ['edpuzzle', 'yes', '']] };
+  const cell = v => (typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d+(\.\d+)?$/.test(v) ? Number(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? new Date(v + 'T00:00:00Z') : v);
+  const sheet = name => tabs[name] && { getLastRow: () => tabs[name].length, getMaxRows: () => 1000, getLastColumn: () => tabs[name][0].length, appendRow: row => tabs[name].push(row.map(cell)), setFrozenRows() {}, hideColumns() {}, deleteRow: n => tabs[name].splice(n - 1, 1),
+    getDataRange: () => ({ getValues: () => tabs[name].map(r => r.slice()) }),
+    getRange: (row, col, n = 1, width = 1) => ({ setFontWeight() {}, getValues: () => tabs[name].slice(row - 1, row - 1 + n).map(r => r.slice(col - 1, col - 1 + width)), setValues: v => v.forEach((r, i) => { tabs[name][row - 1 + i] = r.map(cell); }) }) };
+  const store = new Map();
+  const cache = { get: k => (store.has(k) ? store.get(k) : null), put: (k, v) => store.set(k, v), putAll: o => Object.keys(o).forEach(k => store.set(k, o[k])), getAll: keys => Object.fromEntries(keys.filter(k => store.has(k)).map(k => [k, store.get(k)])), remove: k => store.delete(k) };
+  let uuid = 0;
+  const context = vm.createContext({ console: { error(err) { throw err; } }, Intl, Date, module: undefined,
+    SpreadsheetApp: { getActive: () => ({ getSheetByName: name => sheet(name) || null, getSpreadsheetTimeZone: () => 'Europe/London', insertSheet: name => { tabs[name] = []; return sheet(name); } }), flush() {} },
+    CacheService: { getScriptCache: () => cache }, Utilities: { getUuid: () => String(++uuid).padStart(8, '0'), formatDate: d => d.toISOString().slice(0, 10) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
+    ContentService: { MimeType: {}, createTextOutput: text => ({ setMimeType: () => JSON.parse(text) }) } });
+  ['courses/vle-rules.js', 'apps-script/Code.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context));
+  context.verifiedEmail = token => token;
+  const send = (token, action, body) => context.doPost({ postData: { contents: JSON.stringify(Object.assign({ course: 'n5', token, action }, body)) } });
+  const today = context.ukDay(new Date()), dates = { start: today, end: '2099-01-01' };
+
+  assert.deepStrictEqual([send(who, 'mycourses').projects, send(who, 'project').course, send(who, 'project-save', { change: { focus: ['project'] } }).ok, tabs.Projects], [[], '', false, undefined], 'off until the teacher switches it on');
+  ['projects-load', 'projects-save'].forEach(action => assert.match(send(who, action, { dates }).error, /not an administrator/));
+  assert.match(send('head@s.org', 'projects-save', { dates, course: 'ah' }).error, /Nobody/);
+  assert.deepStrictEqual(send('head@s.org', 'projects-save', { dates }).window, dates);
+  send('head@s.org', 'projects-save', { dates });
+  assert.strictEqual(tabs.Settings.filter(r => r[0] === 'my_project n5').length, 1);
+  assert.deepStrictEqual([send(who, 'mycourses').projects.map(p => p.course), send('cat@s.org', 'mycourses').projects, send('cat@s.org', 'project').course], [['n5'], [], ''], 'only for that course');
+
+  assert.strictEqual(send(who, 'project-save', { change: { focus: ['project'], text: { title: '=1+1', what: '2027-01-01' } } }).ok, true);
+  assert.deepStrictEqual([tabs.Projects[1][2], tabs.Projects.length], ['=1+1', 2]);
+  send('ben@s.org', 'project-save', { change: { focus: ['python'] } });
+  send(who, 'project-save', { change: entry });
+  assert.deepStrictEqual([tabs.Projects.length, tabs.Projects[1][6], tabs.Activity.length, tabs.Activity[1][5]], [3, 'I’m stuck', 2, 'project log']);
+  assert.strictEqual(send(who, 'mycourses').streak.doneThisWeek, true, 'a log entry counts for the week');
+  context.forget('students');
+  assert.strictEqual(send(who, 'mycourses').streak.doneThisWeek, true, 'and after it is read from the sheet again');
+  const page = send(who, 'project');
+  assert.deepStrictEqual([page.answers.text.what, page.answers.log.length, send('ben@s.org', 'project').answers.text, page.notifications], ['2027-01-01', 1, {}, 0], 'each student gets only their own');
+
+  const reply = { email: who, reply: { id: 'reply1', log: 'log1', text: 'Try a smaller list.' } };
+  assert.match(send('head@s.org', 'projects-save', { email: 'cat@s.org', reply: { id: 'reply1', log: '', text: 'x' } }).error, /isn’t on this course/);
+  assert.strictEqual(send('head@s.org', 'projects-save', { email: who, reply: { id: 'reply1', log: 'nope', text: 'x' } }).ok, false);
+  send('head@s.org', 'projects-save', reply);
+  assert.strictEqual(send('head@s.org', 'projects-save', reply).students.find(s => s.email === who).answers.replies.length, 1, 'sent twice, saved once');
+  const notices = send(who, 'notifications');
+  assert.deepStrictEqual([notices.notifications, notices.list[0].kind, notices.list[0].note, send(who, 'mycourses').projects[0].unseen], [1, 'project', 'Try a smaller list.', 1]);
+  assert.match(send(who, 'project-save', { change: { log: Object.assign({}, entry.log, { made: 'Changed' }) } }).error, /has replied/);
+  assert.strictEqual(send(who, 'project-save', { change: { seen: ['reply1'] } }).notifications, 0);
+  const focus = send('head@s.org', 'projects-save', { email: 'ben@s.org', focus: ['databases'] }).students.find(s => s.email === 'ben@s.org').answers;
+  assert.deepStrictEqual([focus.focus, focus.focusBy, send('ben@s.org', 'project').answers.focusBy], [['databases'], 'teacher', 'teacher']);
+
+  assert.strictEqual(send('head@s.org', 'projects-save', { dates: null }).window, null);
+  assert.deepStrictEqual([send(who, 'project').course, send(who, 'mycourses').projects, tabs.Projects.length], ['', [], 3], 'switched off, and nothing is lost');
+}
+
 // What students bring from National 5 into Higher
 {
   const { BUILDS_ON, FINAL_SOURCE, FINAL_PARTS, finalMarks, supportBefore, beforeGroups, beforeReasons, movedOn } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));

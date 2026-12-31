@@ -91,7 +91,7 @@
       return { ok: true, email: DEMO_EMAIL, course: result.course, already: result.already, courses: myCourses(DEMO_EMAIL, data()) };
     }
     const marks = demoMyMarks(access.map(a => a.course));
-    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), passes: unitPassesOf(DEMO_EMAIL, DEMO_UNIT_PASSES), marks, streak: await Streak.demo(DEMO_EMAIL, body, ''), recall: await Recall.demo(DEMO_EMAIL, data(), body, '') };
+    const reply = { ok: true, email: DEMO_EMAIL, notifications: openReviewCount(DEMO_EMAIL, data()) + reflectionsToDo(marks), courses: myCourses(DEMO_EMAIL, data()), passes: unitPassesOf(DEMO_EMAIL, DEMO_UNIT_PASSES), projects: myProjects(DEMO_EMAIL, demoProject()), marks, streak: await Streak.demo(DEMO_EMAIL, body, ''), recall: await Recall.demo(DEMO_EMAIL, data(), body, '') };
     keepSession(reply);
     return reply;
   }
@@ -184,6 +184,28 @@
       lesson: from => `learn.html?c=${encodeURIComponent(from.course)}${demo ? '&demo' : ''}#${encodeURIComponent(from.unit)}`,
       courseTitle: id => info(id).title,
       demoTools: demo ? async () => { Recall.demoNextWeek(); showRecall((await api({ action: 'mycourses' })).recall); } : null
+    });
+  }
+
+  // My project, when the teacher has switched it on for one of their courses.
+  function showProjects(projects) {
+    const box = document.getElementById('projects');
+    box.innerHTML = '';
+    box.hidden = !projects.length;
+    projects.forEach(p => {
+      const bar = el('section', 'recall recall-bar');
+      bar.setAttribute('aria-label', 'My project');
+      const icon = el('span', 'recall-icon', '🚀');
+      icon.setAttribute('aria-hidden', 'true');
+      const words = el('div', 'recall-words');
+      const uses = p.focus.filter(id => id !== 'project').map(id => PROJECT_FOCUS.find(f => f.id === id).title);
+      words.append(el('b', null, p.title || 'My project'), el('span', null, p.unseen ? '💬 Your teacher has written to you.'
+        : p.started ? [p.stage && `Stage: ${p.stage}`].concat(uses).filter(Boolean).join(' · ') : 'A few weeks that follow your plan. Choose how you’ll use them.'));
+      const go = el('a', 'btn btn-primary', p.started ? 'Open' : 'Start');
+      go.href = `project.html?${demo ? 'demo&' : ''}c=${encodeURIComponent(p.course)}`;
+      go.setAttribute('aria-label', `${go.textContent} my project`);
+      bar.append(icon, words, go);
+      box.appendChild(bar);
     });
   }
 
@@ -409,6 +431,7 @@
     if (demo) window.dispatchEvent(new Event('csteach-my-courses-change')); else rememberMyCourses(result); // the menu's quick links
     if (sheet && sheet.email !== signedInAs) closeSheet(); // someone else signed in on this computer
     mineBox.hidden = false;
+    if ('projects' in result) showProjects(result.projects);
     if ('passes' in result) showPasses(result.passes);
     if ('marks' in result) showMarks(result.marks);
     if ('streak' in result) showStreak(result.streak);
