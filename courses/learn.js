@@ -135,7 +135,7 @@
     const scores = (Array.isArray(saved.scores) ? saved.scores : []).concat(result.add.Scores || []);
     localStorage.setItem(DEMO_KEY, JSON.stringify({ progress: data.progress.filter(r => !before.includes(r)), activity: data.activity.filter(r => r.course === courseId), badges: data.badges, scores }));
     const reply = { ok: true, email, correct: result.correct, quiz: result.quiz, show: result.show, badge: result.badge, units: courseView(email, courseId, data), code: myCode(email, courseId, demoCode()), github: demoGithub() };
-    reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher'])) + demoCodeToDo();
+    reply.notifications = courseView(email, courseId, data).reduce((n, u) => n + u.steps.filter(st => st.review && st.review.open && st.state !== 'locked').length, 0) + reflectionsToDo(demoMyMarks(['higher'])) + demoCodeToDo() + demoGrowthToDo();
     keepSession(reply);
     if (body.action === 'course' || result.add.Progress.length || (result.add.Scores || []).length) reply.streak = await Streak.demo(email, body, '');
     return reply;

@@ -1295,6 +1295,8 @@ function pretendScript(tabs) {
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
     ContentService: { MimeType: {}, createTextOutput: text => ({ setMimeType: () => JSON.parse(text) }) } });
   ['courses/vle-rules.js', 'apps-script/Code.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), context));
+  context.askIn = months => { context.months = months; vm.runInContext('GROWTH_ASK.splice(0, 12, ...months)', context); };
+  context.askIn([]); // or the counts of notifications would depend on the month the tests are run in
   context.verifiedEmail = token => token;
   const send = (token, action, body) => context.doPost({ postData: { contents: JSON.stringify(Object.assign({ course: 'n5', token, action }, body)) } });
   return { context, send };
@@ -1328,11 +1330,12 @@ function pretendScript(tabs) {
   assert.match(change(a, { stage: { id: 'launch', done: true } }).error, /Submit your project/);
   assert.match(change(a, { ai: { id: 'ai01', asked: 'x', used: 'y' } }).error, /Submit your project first/);
   assert.match(change(a, { text: proto, original: make }).error, /what you are making/);
-  a = change(a, { text: { what: 'Bus times', 'notes-ask': 'Who waits?' } }).answers;
+  a = change(a, { text: { what: 'Bus times', connect: 'I play the fiddle', 'notes-ask': 'Who waits?' } }).answers;
   assert.match(change(a, { original: make }).error, /first three boxes/);
   assert.match(change(a, { text: Object.assign({ 'proto-link': 'javascript:alert(1)' }, proto), original: make }).error, /https/);
   a = change(a, { text: proto, original: make }).answers;
   const kept = JSON.stringify(a.originals);
+  assert.strictEqual(a.originals[0].connect, 'I play the fiddle');
   assert.deepStrictEqual([a.originals[0].how, a.originals[0].notes, a.text['proto-how'], a.stage, a.done.launch], ['A loop', { ask: 'Who waits?' }, undefined, 'launch', '2027-01-13']);
   a = change(a, { text: { what: 'Something else', 'notes-ask': '' }, original: make, stage: { id: 'create', done: false } }).answers;
   a = change(a, { ai: { id: 'ai01', asked: 'Faster', used: 'One line', refused: '' } }).answers;
@@ -1588,6 +1591,66 @@ function pretendScript(tabs) {
   assert.strictEqual(amy().units.assignment.percent, 45);
   assert.strictEqual(finalMarks([mark('', '', FINAL_SOURCE, 'Question paper 2027', 60, 80, 'no', '2027-08-03'), mark('', '', FINAL_SOURCE, 'Question paper 2026', 30, 80, 'no', '2026-08-04')]).paper.mark, 60, 'the newest, after a resit');
   assert.deepStrictEqual([finalMarks([]), finalMarks([mark('', '', FINAL_SOURCE, 'Question paper', 60, 80, 'no')]).total], [null, null]);
+}
+
+// How far I've come: then and now, strengths, and what a student chooses to show
+{
+  const { readGrowth, applyGrowth, growthAsking, growthView, growthNotices } = require(path.join(__dirname, '..', 'courses', 'vle-rules.js'));
+  const change = (a, c, day) => applyGrowth(a, c, new Date(day + 'T10:00:00Z'));
+  assert.deepStrictEqual([readGrowth('not json'), readGrowth(null).beyond], [{ answers: [], skipped: [], strengths: [], beyond: { matters: '', meets: '' } }, { matters: '', meets: '' }]);
+  let a = change(null, { text: { enjoyed: ' Loops ' } }, '2026-12-07').answers;
+  assert.deepStrictEqual([a.answers[0].period, a.answers[0].text, a.answers[0].share], ['2026-2', { enjoyed: 'Loops', surprised: '', next: '' }, false], 'private unless they say so');
+  a = change(a, { text: { enjoyed: 'Arrays' }, share: true }, '2026-12-08').answers;
+  a = change(a, { text: { enjoyed: 'Recursion' } }, '2027-03-02').answers;
+  assert.deepStrictEqual(a.answers.map(x => [x.period, x.text.enjoyed, x.share]), [['2026-2', 'Arrays', true], ['2027-1', 'Recursion', false]]);
+  assert.strictEqual(change(a, { shared: { period: '2026-2', on: false } }, '2027-03-02').answers.answers[0].share, false);
+  assert.deepStrictEqual([change(a, { text: {} }, '2027-03-03').answers.answers.length, change(null, { text: {} }, '2027-03-03').ok, change(a, { text: { next: 'x'.repeat(1001) } }, '2027-03-03').ok, change(a, { beyond: { matters: 'x'.repeat(601) } }, '2027-03-03').ok], [1, false, false, false]);
+  const off = [{ start: '2026-12-18', end: '2027-01-04', name: 'Christmas' }], asking = (x, day) => growthAsking(readGrowth(x), day, off);
+  assert.deepStrictEqual(['2026-11-30', '2026-12-01', '2026-12-31', '2027-01-06', '2027-03-01', '2027-07-31'].map(d => asking(null, d)), [false, true, false, false, true, false]);
+  const skipped = change(null, { skip: true }, '2026-12-01').answers;
+  assert.deepStrictEqual([asking(a, '2026-12-09'), asking(skipped, '2026-12-02'), asking(skipped, '2027-03-02')], [false, false, true]);
+
+  // Only what has gone up is shown, by the first and last days it was rated.
+  const rate = (step, day, detail) => ({ course: 'n5', unit: 'sdd', step, event: 'confidence', detail, time: day + 'T10:00:00Z' });
+  const reflected = (task, date, useful) => ({ course: 'n5', unit: 'cs', source: 'Check test', task, status: 'done', time: '2027-01-01T00:00:00Z', date, answers: JSON.stringify({ useful, plan: [] }) });
+  const tests = [reflected('Second', '2026-11-01', 'Past papers'), reflected('First', '2026-09-01', 'My notes')];
+  const seen = growthView({ growth: a, holidays: off, lessons: [1, 2, 3].map(step => ({ course: 'n5', unit: 'sdd', step, title: 'Lesson ' + step, focus: step === 1 ? 'Loops' : '' })),
+    activity: [rate(1, '2026-09-01', '1'), rate(1, '2026-10-01', '2'), rate(1, '2026-12-01', '4'), Object.assign(rate(1, '2026-12-01', 'I practised'), { event: 'review' }), rate(2, '2026-09-01', '4'), rate(2, '2026-10-01', '1'), rate(3, '2026-09-01', '1'), rate(3, '2026-09-01', '4')],
+    reflections: tests.concat(Object.assign(reflected('Unfinished', '2026-08-01', 'x'), { status: 'started' })), marks: tests,
+    projects: [{ course: 'n5', answers: { originals: [{ id: 'o1', at: '2026-10-01T10:00:00Z', title: 'Bus Buddy' }] } }], code: [{ course: 'n5', item: 'Share your game', messages: { link: 'https://github.com/amy/game', messages: [{ id: 'm1', by: 'student', kind: 'share', at: '2026-11-01T10:00:00Z' }] } }] }, '2027-03-03');
+  assert.deepStrictEqual(seen.feelings.map(f => [f.title, f.then.rating, f.now.rating, f.did]), [['Loops', 1, 4, 'I practised']]);
+  assert.deepStrictEqual(seen.words.map(w => [w.label, w.then.text, w.now.text]), [['What did you enjoy?', 'Arrays', 'Recursion'], ['What helped me most when I revised', 'My notes', 'Past papers']], 'reflections are in the order of the tests');
+  assert.deepStrictEqual([seen.made.map(m => m.title), seen.current.text.enjoyed, seen.before.length], [['game', 'Bus Buddy'], 'Recursion', 1]);
+
+  // Through the script
+  const amy = 'amy@s.org', ben = 'ben@s.org', head = 'head@s.org';
+  const tabs = { Admins: [['email', 'name'], [head, '']], Access: [['email', 'course', 'units', 'groups'], [amy, 'n5', 'all', 'Set A'], [ben, 'n5', 'all', '']], Activity: [['email', 'course', 'unit', 'step', 'item', 'event', 'detail', 'time']], Checks: [['course']],
+    Progress: [['email', 'course', 'unit', 'step', 'completed']], Lessons: [['course', 'unit', 'step', 'title', 'link', 'type']], Settings: [['setting', 'value', 'about'], ['edpuzzle', 'yes', '']] };
+  const { context, send } = pretendScript(tabs);
+  const save = (who, c) => send(who, 'growth-save', { change: c });
+  assert.deepStrictEqual([send(amy, 'growth').words, tabs.Growth], [[], undefined], 'nothing is written by looking');
+  assert.match(send('stranger@s.org', 'growth').error, /on a course/);
+  assert.match(save(head, { text: { enjoyed: 'x' } }).error, /Only students/);
+  assert.strictEqual(save(amy, { text: { enjoyed: 'A secret' }, beyond: { matters: '=fiddle', meets: '' } }).current.text.enjoyed, 'A secret');
+  ['strengths-load', 'strengths-save'].forEach(action => assert.match(send(amy, action, { email: ben, strength: { id: 'str1', text: 'x' } }).error, /not an administrator/));
+  const page = send(head, 'strengths-load');
+  assert.deepStrictEqual([JSON.stringify(page).includes('A secret'), page.students.find(s => s.email === amy).beyond.matters], [false, '=fiddle'], 'the teacher is only sent what they are told is read');
+  assert.deepStrictEqual([[...tabs.Growth[0]].slice(0, 3), [...tabs.Growth[1]].slice(0, 3), tabs.Growth[1].slice(0, 5).join().includes('A secret')], [['email', 'strengths', 'beyond_computing'], [amy, '', '=fiddle'], false]);
+  const give = { email: amy, strength: { id: 'str1', text: 'You explain things well.' } };
+  send(head, 'strengths-save', give);
+  assert.strictEqual(send(head, 'strengths-save', give).students.find(s => s.email === amy).strengths.length, 1, 'sent twice, saved once');
+  assert.strictEqual(send(head, 'strengths-load').students[0].email, ben, 'whoever has waited longest is first');
+  assert.match(send(head, 'strengths-save', { email: 'cat@s.org', strength: { id: 'str2', text: 'x' } }).error, /isn’t on this course/);
+  const told = send(amy, 'notifications');
+  assert.deepStrictEqual([told.notifications, told.list[0].kind, told.list[0].note, send(ben, 'notifications').notifications], [1, 'strength', 'You explain things well.', 0]);
+  const after = save(amy, { seen: ['str1'] });
+  assert.deepStrictEqual([after.notifications, after.strengths[0].seen, after.current.text.enjoyed, after.beyond.matters], [0, true, 'A secret', '=fiddle']);
+  assert.strictEqual(send(head, 'strengths-save', { email: amy, remove: 'str1' }).students.find(s => s.email === amy).strengths.length, 0);
+  assert.deepStrictEqual([send(amy, 'growth').strengths, send(ben, 'growth').current], [[], null]);
+  save(amy, { text: { enjoyed: 'Shown' }, share: true });
+  assert.strictEqual(send(head, 'strengths-load').students.find(s => s.email === amy).shared[0].text.enjoyed, 'Shown');
+  context.askIn([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepStrictEqual([send(ben, 'notifications').list.map(x => x.kind), send(amy, 'notifications').notifications, save(ben, { skip: true }).notifications], [['looking-back'], 0, 0]);
 }
 
 console.log('All access rule tests passed.');

@@ -1,0 +1,32 @@
+/* How far I've come: courses/how-far.html (with project.css) */
+.f-noticed { border-color: rgba(var(--ok-rgb),0.6); }
+.f-strength { padding: 0.8rem 0; border-top: 1px solid var(--purple-border); }
+.f-strength:first-of-type { border-top: 0; padding-top: 0.4rem; }
+.f-strength p:first-child { font-family: 'Fraunces', serif; font-size: 1.1rem; line-height: 1.45; color: var(--heading); overflow-wrap: anywhere; }
+.f-when { font-size: 0.78rem; color: var(--text); margin-top: 0.2rem; }
+.f-new { color: var(--green); }
+.f-pair { padding: 1rem 0; border-top: 1px solid var(--purple-border); }
+.f-pair h3 { font-size: 0.92rem; font-weight: 500; color: var(--heading); margin-bottom: 0.5rem; }
+.f-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+.f-side { padding: 0.8rem 1rem; border-radius: 12px; border: 1px solid var(--purple-border); }
+.f-side.now { background: rgba(var(--ok-rgb),0.08); border-color: rgba(var(--ok-rgb),0.6); }
+.f-side.later { border-style: dashed; }
+.f-side b { font-weight: 500; color: var(--heading); }
+.f-side .f-when { margin: 0 0 0.3rem; }
+.f-lessons, .f-things { list-style: none; }
+.f-lessons li, .f-things li { padding: 0.75rem 0; border-top: 1px solid var(--purple-border); }
+.f-lesson { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; justify-content: space-between; align-items: baseline; }
+.f-lesson b, .f-things b { font-weight: 500; color: var(--heading); overflow-wrap: anywhere; }
+.f-lesson span { font-size: 0.85rem; }
+.f-more { margin-top: 0.4rem; }
+.f-more summary { cursor: pointer; font-size: 0.85rem; color: var(--heading); padding: 0.4rem 0; }
+.f-share { display: flex; gap: 0.6rem; align-items: flex-start; margin-top: 1rem; font-size: 0.88rem; cursor: pointer; }
+.f-share input { width: 1.1rem; height: 1.1rem; margin-top: 0.1rem; flex: none; accent-color: var(--purple-light); }
+.f-set { padding: 0.9rem 0; border-top: 1px solid var(--purple-border); display: grid; gap: 0.4rem; }
+.f-set h3 { font-size: 0.95rem; font-weight: 600; color: var(--heading); }
+.f-set .p-actions { margin-top: 0.3rem; }
+.f-state { font-size: 0.83rem; color: var(--text); }
+.f-state.bad { color: var(--orange); }
+#questions:focus { outline: none; }
+@media (max-width: 600px) { .f-sides { grid-template-columns: minmax(0, 1fr); } }
+#made h2, #before h2 { margin-bottom: 0.6rem; }

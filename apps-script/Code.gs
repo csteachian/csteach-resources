@@ -61,6 +61,9 @@
  *   Code      email | course | unit | step | item | link | status | shared | updated | messages
  *             written by the script: source code students shared for a "code" item in Lessons, one row per student per item.
  *             messages is every link, question, comment and reply, so don't edit it; the other columns are for reading here
+ *   Growth    email | strengths | beyond_computing | last_answered | updated | answers
+ *             written by the script: how far I've come (courses/how-far.html), one row per student. strengths is what teachers have
+ *             noticed. answers is everything, in a hidden column, as students are told their teacher is only shown what they share
  *   PracticeCounts week | resource | level | stage | question | opens | starts | finishes | helped | not_helped | answered | right_first
  *             written by the script: how much each practice resource was used in each week (from Monday), by everyone,
  *             signed in or not. Nothing about who. courses/admin/practice.html shows it
@@ -99,12 +102,16 @@ const SHEETS = {
   Projects: ['email', 'course', 'title', 'using_weeks_for', 'stage', 'last_log', 'going', 'updated', 'answers'],
   Profiles: ['email', 'github', 'updated'],
   Code:     ['email', 'course', 'unit', 'step', 'item', 'link', 'status', 'shared', 'updated', 'messages'],
+  Growth:   ['email', 'strengths', 'beyond_computing', 'last_answered', 'updated', 'answers'],
   PracticeCounts: ['week', 'resource', 'level', 'stage', 'question', 'opens', 'starts', 'finishes', 'helped', 'not_helped', 'answered', 'right_first']
 };
 
 // Tabs the script writes to on its own. If one is missing it is made on the spot, so a
 // new feature works before the teacher has run CSTeach → Set up sheets again.
-const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'UnitPasses', 'Projects', 'Profiles', 'Code', 'PracticeCounts'];
+const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'UnitPasses', 'Projects', 'Profiles', 'Code', 'Growth', 'PracticeCounts'];
+
+// Columns hidden when a tab is made, as students are told they are private.
+const HIDDEN_COLUMNS = { Reflections: 'answers', Growth: 'answers' };
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
 // The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
@@ -158,7 +165,7 @@ function setupSheets() {
     if (!sheet) sheet = book.insertSheet(name);
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(SHEETS[name]);
-      if (name === 'Reflections') sheet.hideColumns(SHEETS.Reflections.indexOf('answers') + 1); // private to the student
+      if (HIDDEN_COLUMNS[name]) sheet.hideColumns(SHEETS[name].indexOf(HIDDEN_COLUMNS[name]) + 1);
     } else {
       // Add any columns that a newer version of this script expects.
       const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim().toLowerCase());
@@ -190,7 +197,7 @@ function onEdit(e) {
   if (!name || ['Access', 'Lessons', 'Checks', 'Quizzes', 'Settings', 'Links', 'Challenges', 'Courses', 'Admins', 'Holidays'].includes(name)) forget('static');
   if (!name || name === 'Streaks') forget('streaks');
   if (!name || ['Progress', 'Activity', 'Scores', 'UnitPasses'].includes(name)) forget('students');
-  if (!name || ['Marks', 'Reflections', 'CheckTests', 'Projects', 'Profiles', 'Code'].includes(name)) forget('marks');
+  if (!name || ['Marks', 'Reflections', 'CheckTests', 'Projects', 'Profiles', 'Code', 'Growth'].includes(name)) forget('marks');
 }
 
 /** CSTeach → Refresh site data now: use after importing a CSV or editing a tab another way. */
@@ -459,6 +466,10 @@ function doGet(e) {
  *                                                            the weeks for; with dates instead, switches My project on or off
  *   { action: 'profile', token }                the signed-in person's profile (courses/profile.html)
  *   { action: 'profile-save', token, github }   saves their GitHub page, or takes it away if it is blank
+ *   { action: 'growth', token }                 the student's own "How far I've come" (courses/how-far.html)
+ *   { action: 'growth-save', token, change }    changes it (applyGrowth in Rules.gs)
+ *   { action: 'strengths-load', token, course } admins: the strengths noticed in each student, and what they chose to share
+ *   { action: 'strengths-save', token, course, email, strength, remove }   admins: adds a strength, or takes one away
  *   { action: 'code-share' | 'code-reply' | 'code-seen', token, course, unit, step, item, upTo, … }   source code for a step (studentCode in Rules.gs)
  *   { action: 'code-load', token }              admins: all the source code students have shared
  *   { action: 'code-answer', token, course, email, unit, step, item, upTo, id, kind, text }   admins: a question or a comment on it, or
@@ -614,6 +625,27 @@ function doPost(e) {
       return json({ ok: true, email: email, admin: admin, github: githubOf(email, readOptional('Profiles')) });
     }
 
+    // How far I've come: the student's own page, and the teacher's page for adding strengths.
+    if (request.action === 'growth' || request.action === 'growth-save') {
+      const shared = sharedData(), admin = isAdmin(email, shared.admins || []);
+      if (!isRegistered(email, shared.access, shared.admins || [])) return json({ ok: false, error: 'Only people on a course have this page. Ask your teacher to add you.' });
+      if (request.action === 'growth-save') {
+        const saved = changeGrowth(email, request, shared);
+        if (!saved.ok) return json({ ok: false, error: saved.error });
+      }
+      const work = studentData(email, shared, false), mine = studentMarkRows(email, shared), today = ukDay(new Date());
+      return json(Object.assign({ ok: true, email: email, admin: admin, notifications: toDoCount(email, shared, withStudent(shared, work), studentMarks(email, shared)) },
+        growthView({ lessons: shared.lessons, holidays: shared.holidays, activity: work.activity, reflections: mine.reflections, marks: mine.marks, projects: mine.projects, code: mine.code, growth: mine.growth }, today)));
+    }
+    if (request.action === 'strengths-load' || request.action === 'strengths-save') {
+      if (!isAdmin(email, readTab('Admins'))) return json({ ok: false, error: `${email} is not an administrator. Ask the sheet owner to add you to the Admins tab.` });
+      if (request.action === 'strengths-save') {
+        const saved = saveStrength(course, request);
+        if (!saved.ok) return json({ ok: false, error: saved.error });
+      }
+      return json(Object.assign({ ok: true, email: email }, strengthsView(course, { access: sharedData().access, growth: readOptional('Growth') })));
+    }
+
     // Source code: a student shares a link in a lesson, and the teacher answers it.
     if (['code-share', 'code-reply', 'code-seen'].includes(request.action)) {
       const saved = changeCode(email, course, request);
@@ -652,7 +684,7 @@ function doPost(e) {
     if (request.action === 'notifications') {
       const shared = sharedData();
       const data = withStudent(shared, studentData(email, shared, false));
-      const list = codeNews(email, shared).concat(projectNotices(email, projectData(email, shared)), reflectionNotices(studentMarks(email, shared)), notificationsFor(email, data));
+      const list = growthNews(email, shared).concat(codeNews(email, shared), projectNotices(email, projectData(email, shared)), reflectionNotices(studentMarks(email, shared)), notificationsFor(email, data));
       return json({ ok: true, email: email, admin: isAdmin(email, shared.admins || []), notifications: list.filter(n => n.open).length, list: list });
     }
 
@@ -782,7 +814,7 @@ function makeTab(name) {
   sheet.appendRow(SHEETS[name]);
   sheet.setFrozenRows(1);
   sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
-  if (name === 'Reflections') sheet.hideColumns(SHEETS.Reflections.indexOf('answers') + 1);
+  if (HIDDEN_COLUMNS[name]) sheet.hideColumns(SHEETS[name].indexOf(HIDDEN_COLUMNS[name]) + 1);
   return sheet;
 }
 
@@ -977,7 +1009,53 @@ function toDoCount(email, shared, data, marks, haveLock) {
   } catch (err) {
     console.error(err); // a problem here never stops anything else loading
   }
-  return openReviewCount(email, data) + reflectionsToDo(marks) + projectMessages(email, shared, haveLock) + code;
+  return openReviewCount(email, data) + reflectionsToDo(marks) + projectMessages(email, shared, haveLock) + growthNews(email, shared, haveLock).filter(n => n.open).length + code;
+}
+
+/** Strengths a student's teacher has noticed, and the reminder to look back. A problem here never stops anything else loading. */
+function growthNews(email, shared, haveLock) {
+  try {
+    if (!shared.access.some(row => norm(row.email) === email)) return [];
+    return growthNotices(studentMarkRows(email, shared, haveLock).growth, ukDay(new Date()), shared.holidays);
+  } catch (err) {
+    console.error(err);
+    return [];
+  }
+}
+
+/** Saves a student's answers to the questions about their year, or that they have seen a strength. */
+function changeGrowth(email, request, shared) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const now = new Date(), gen = generation('marks');
+    const mine = studentMarkRows(email, shared, true);
+    const made = saveGrowth(email, request, { access: shared.access, growth: readOptional('Growth') }, now); // read fresh, for the row's place in the tab
+    if (!made.ok) return made;
+    putRow('Growth', made.index, Object.assign({ updated: now }, made.row));
+    SpreadsheetApp.flush();
+    mine.growth = made.row.answers;
+    return keepMarkRows(email, shared, gen, mine);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Saves a strength a teacher has noticed in a student, or takes one away. */
+function saveStrength(course, request) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const now = new Date();
+    const made = teachGrowth(course, request, { access: sharedData().access, growth: readOptional('Growth') }, now);
+    if (!made.ok) return made;
+    putRow('Growth', made.index, Object.assign({ updated: now }, made.row));
+    SpreadsheetApp.flush();
+    forget('marks'); // the student sees it on their next click
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Notifications about source code: the teacher's messages for a student, and new code for a teacher. */
@@ -1193,10 +1271,10 @@ function saveReply(course, request) {
 
 const marksOf = (email, shared, mine) => myMarks(email, { access: shared.access, marks: mine.marks, reflections: mine.reflections, checkTests: mine.checkTests });
 
-const markCopyKey = (gen, who) => 'marks5:' + gen + ':' + who;
+const markCopyKey = (gen, who) => 'marks6:' + gen + ':' + who;
 
 /**
- * One student's released rows in Marks, their rows in Reflections, Projects and Code, and their GitHub page. On a cache miss those tabs are
+ * One student's released rows in Marks, their rows in Reflections, Projects, Code and Growth, and their GitHub page. On a cache miss those tabs are
  * read once and every student in Access gets a saved copy of their own. That rebuild holds the lock,
  * so a reflection can't be saved between reading the sheet and saving the copies.
  */
@@ -1204,18 +1282,19 @@ function studentMarkRows(email, shared, haveLock) {
   const gen = generation('marks');
   const saved = getBig(markCopyKey(gen, email));
   if (saved) return saved;
-  if (!shared.access.some(row => norm(row.email) === email)) return { marks: [], reflections: [], checkTests: [], projects: [], code: [], github: '' };
+  if (!shared.access.some(row => norm(row.email) === email)) return { marks: [], reflections: [], checkTests: [], projects: [], code: [], growth: '', github: '' };
   const lock = haveLock ? null : LockService.getScriptLock();
   if (lock) lock.waitLock(30000);
   try {
     const again = getBig(markCopyKey(gen, email)); // another request may have just rebuilt the copies
     if (again) return again;
     const packs = {};
-    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { marks: [], reflections: [], checkTests: [], projects: [], code: [], github: '' }; });
+    shared.access.forEach(row => { if (norm(row.email)) packs[norm(row.email)] = { marks: [], reflections: [], checkTests: [], projects: [], code: [], growth: '', github: '' }; });
     readMarks().forEach(row => { if (isReleased(row) && packs[norm(row.email)]) packs[norm(row.email)].marks.push(pick(row, SHEETS.Marks)); });
     readReflections().forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].reflections.push(pick(row, SHEETS.Reflections)); });
     readOptional('Projects').forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].projects.push({ email: row.email, course: row.course, answers: row.answers }); });
     readOptional('Code').forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].code.push(pickCode(row)); });
+    readOptional('Growth').forEach(row => { if (packs[norm(row.email)]) packs[norm(row.email)].growth = row.answers; });
     const profiles = readOptional('Profiles');
     if (profiles.length) Object.keys(packs).forEach(who => { packs[who].github = githubOf(who, profiles); });
     const tests = readOptional('CheckTests').map(row => pick(row, SHEETS.CheckTests));

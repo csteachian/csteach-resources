@@ -440,7 +440,7 @@ function labelled(label, text) {
 function originalCard(o) {
   const box = el('article', 'p-kept');
   box.append(el('h3', null, o.title || 'My project'), el('p', 'p-sub', `Submitted on ${longDay(streakDay(o.at))}`));
-  [['Making', 'what'], ['For', 'who'], ['Why it matters', 'why']].concat(PROJECT_PROTO.filter(p => p.key !== 'link').map(p => [p.label, p.key])).filter(([, key]) => o[key]).forEach(([label, key]) => box.appendChild(labelled(label, o[key])));
+  [['Making', 'what'], ['For', 'who'], ['Why it matters', 'why'], [PROJECT_CONNECT, 'connect']].concat(PROJECT_PROTO.filter(p => p.key !== 'link').map(p => [p.label, p.key])).filter(([, key]) => o[key]).forEach(([label, key]) => box.appendChild(labelled(label, o[key])));
   if (/^https?:\/\//i.test(o.link || '')) {
     const a = el('a', null, 'Open it ↗');
     a.href = o.link;
@@ -521,6 +521,40 @@ function demoProject() {
   return { access: [{ email: DEMO_STUDENT, course: 'n5', units: 'all' }], holidays: [], projectWindows: { n5: { start: demoDay(9), end: demoDay(-33) } },
     projects: answers ? [{ email: DEMO_STUDENT, course: 'n5', answers }] : [] };
 }
+
+/* ── How far I've come in the demo ──
+ * The demo student has been on National 5 and then Higher, so there is something to look back at. What is changed on the page is kept in this browser.
+ */
+const DEMO_GROWTH_KEY = 'csteach-demo-growth';
+const demoAgo = days => new Date(Date.now() - days * 86400000).toISOString();
+function demoGrowth() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DEMO_GROWTH_KEY));
+    if (saved) return saved;
+  } catch (err) { /* start again */ }
+  const year = Number(growthPeriod(ukDay(new Date())).slice(0, 4)) - 1;
+  const wrote = (half, share, enjoyed, surprised, next) => ({ period: `${year}-${half}`, at: `${year}-${half === 1 ? '03-10' : '12-08'}T12:00:00.000Z`, share, text: { enjoyed, surprised, next } });
+  return { skipped: [], beyond: { matters: 'I play the fiddle, and I help at a dog kennels on Saturdays.', meets: '' }, answers: [
+    wrote(1, false, 'The lessons where we got the answer quickly.', 'How long it takes to find one missing bracket.', 'Making a game, if it isn’t too hard.'),
+    wrote(2, true, 'Getting stuck on my kennel website for two days, then working out why the prices wouldn’t line up.', 'People ask me for help with their programs now.', 'Something for the kennels that saves the bookings.')
+  ], strengths: [
+    { id: 'demos1', text: 'You ask “what happens if…?” before anyone else does. That’s how good testers think.', at: demoAgo(70), seen: true },
+    { id: 'demos2', text: 'You explained loops to Ben so clearly that he fixed his own program. You’re good at seeing where someone else is stuck.', at: demoAgo(2), seen: false }] };
+}
+/** Everything growthView reads for the demo student. lessons are the demo courses' rows, with their focus. */
+function demoGrowthData(lessons) {
+  const rated = (course, unit, step, ...ratings) => ratings.map(([days, rating]) => ({ course, unit, step, event: 'confidence', detail: rating, time: demoAgo(days) }));
+  const test = (course, unit, task, days, useful, change) => ({ course, unit, source: 'Check test', task, status: 'done', time: demoAgo(days), answers: JSON.stringify({ useful, change }) });
+  return { lessons, holidays: [], growth: demoGrowth(), marks: [],
+    activity: [].concat(rated('n5', 'sdd', 3, [300, 1], [250, 2], [200, 4]), rated('n5', 'cs', 2, [320, 2], [280, 3]), rated('higher', 'cs', 2, [60, 1], [20, 3]),
+      { course: 'higher', unit: 'cs', step: 2, event: 'review', detail: 'I did five examples on paper and explained the last one to Erin.', time: demoAgo(20) }),
+    reflections: [test('n5', 'cs', 'Computer Systems check test', 280, 'Reading over my notes the night before.', 'Start earlier.'),
+      test('higher', 'dbdd', 'Databases check test', 9, 'Writing SQL by hand, then checking it on the practice page.', 'Explain my answers out loud, because that shows me what I don’t know.')],
+    projects: [{ course: 'n5', answers: { originals: [{ id: 'demoo1', at: demoAgo(215), title: 'Kennel website', what: 'A site for the dog kennels where I help out.', proud: 'The price table, because I worked out how to line it up.', link: '' }] } }],
+    code: [{ course: 'higher', item: 'Share the code for your guessing game', messages: { link: 'https://github.com/example-student/guessing-game', messages: [{ id: 'democ1', by: 'student', kind: 'share', at: demoAgo(40) }] } }] };
+}
+const demoGrowthNotices = () => growthNotices(demoGrowth(), ukDay(new Date()), []);
+const demoGrowthToDo = () => demoGrowthNotices().filter(n => n.open).length;
 
 const NAMES_KEY = 'csteach-course-names';
 const NAMES_FRESH_MS = 10 * 60 * 1000;

@@ -3275,7 +3275,8 @@ const PROJECT_AI = [['asked', 'What I asked AI to help with'], ['used', 'What I 
 const PROJECT_ORIGINALS = 3; // the most projects a student can submit
 const PROJECT_LOG = [['made', 'What I did or made'], ['wrong', 'What went wrong, or was hard'], ['next', 'What I’ll do next']];
 // The boxes a student can write in, and the most characters each one holds.
-const PROJECT_TEXT = Object.assign({ title: 100, what: 1000, who: 500, why: 1000 },
+const PROJECT_CONNECT = 'What do I know or love outside computing that could help here?';
+const PROJECT_TEXT = Object.assign({ connect: 500, title: 100, what: 1000, who: 500, why: 1000 },
   Object.fromEntries(PROJECT_STAGES.map(s => ['notes-' + s.id, 2000])), Object.fromEntries(PROJECT_PROTO.map(p => ['proto-' + p.key, p.max])), { 'after-link': 300, 'after-next': 600 }, Object.fromEntries(PROJECT_FOCUS.slice(1).map(f => ['goal-' + f.id, 500])));
 const PROJECT_LOG_MOST = 800, PROJECT_QUESTION_MOST = 300, PROJECT_FOUND_MOST = 600, PROJECT_REPLY_MOST = 800;
 const PROJECT_EVENT = 'project log'; // the Activity row for a log entry
@@ -3382,7 +3383,7 @@ function applyProject(before, change, now) {
     if (PROJECT_PROTO.some(p => p.need && !a.text['proto-' + p.key])) return fail('Fill in the first three boxes first.');
     if (a.text['proto-link'] && !/^https?:\/\/\S+$/i.test(a.text['proto-link'])) return fail('The link should start with https://. You can leave it empty.');
     const kept = { id: c.original.id, at: new Date(now).toISOString(), notes: {} };
-    ['title', 'what', 'who', 'why'].forEach(key => { kept[key] = a.text[key] || ''; });
+    ['connect', 'title', 'what', 'who', 'why'].forEach(key => { kept[key] = a.text[key] || ''; });
     PROJECT_PROTO.forEach(p => { kept[p.key] = a.text['proto-' + p.key] || ''; delete a.text['proto-' + p.key]; });
     PROJECT_STAGES.forEach(s => { if (a.text['notes-' + s.id]) kept.notes[s.id] = a.text['notes-' + s.id]; });
     a.originals.push(kept);
@@ -3470,14 +3471,14 @@ function projectWeek(window, today, holidays) {
   return { week: today > window.end ? of + 1 : week, of: of };
 }
 
-/** What the student's page is sent: { course, courses, window, week, answers }. */
+/** What the student's page is sent: { course, courses, window, week, answers }. connect says this script saves the box for PROJECT_CONNECT. */
 function projectView(email, course, data, today) {
   const courses = projectCourses(email, data);
   const id = courses.includes(norm(course)) ? norm(course) : courses[0] || '';
   if (!id) return { course: '', courses: [], window: null, answers: null };
   const index = projectIndex(email, id, data.projects);
   const window = data.projectWindows[id];
-  return { course: id, courses: courses, window: window, week: projectWeek(window, today, data.holidays), answers: readProject(index < 0 ? null : data.projects[index].answers) };
+  return { course: id, courses: courses, window: window, connect: true, week: projectWeek(window, today, data.holidays), answers: readProject(index < 0 ? null : data.projects[index].answers) };
 }
 
 /** For My courses and the menu: one entry for each course with My project switched on. */
@@ -3739,6 +3740,212 @@ function codeView(data) {
   return { threads: threads, asked: Array.from(asked.values()) };
 }
 
+/* ── How far I've come (Growth tab, courses/how-far.html and courses/admin/strengths.html) ──
+ * A page about the student and not the course. It puts what they wrote early on beside what they wrote lately, shows the lessons
+ * that feel easier than they did, what they have made, and any strength their teacher has noticed in them. There are no marks
+ * on it, and nothing that has gone down is shown.
+ * Twice a year it asks GROWTH_QUESTIONS. The answers are the student's own: their teacher is only sent the ones they chose to share.
+ * There is one row in Growth per student, for every course. Its answers cell holds:
+ *   { answers: [{ period, at, text: { enjoyed, surprised, next }, share }], skipped: [period], strengths: [{ id, text, at, seen }],
+ *     beyond: { matters, meets } }
+ * beyond is what matters to them outside computing, if they want to say. The page tells them that their teacher can read it.
+ * A period is half a school year: "2026-2" is August to December 2026, and "2027-1" is January to July 2027.
+ */
+const GROWTH_QUESTIONS = [
+  { key: 'enjoyed', label: 'What did you enjoy?', hint: 'A lesson, a problem you solved, something you made, or helping someone.' },
+  { key: 'surprised', label: 'What surprised you?', hint: 'About computing science, or about yourself.' },
+  { key: 'next', label: 'What do you want to try next?', hint: 'It doesn’t have to be in your course.' }
+];
+const GROWTH_BEYOND = [
+  { key: 'matters', label: 'What else matters to you?', hint: 'Music, sport, a job, caring for someone, another subject, or anything else.' },
+  { key: 'meets', label: 'Where could it meet computing science?', hint: 'A fiddle player might make a practice tracker. A footballer might look at match data. It’s fine if you can’t think of anything.' }
+];
+const GROWTH_ASK = [12, 3]; // the months their notifications ask, except in a holiday week: December and March, before exam leave
+const GROWTH_MOST = 1000, BEYOND_MOST = 600, STRENGTH_MOST = 500, GROWTH_SIZE = 45000; // characters: a cell in Google Sheets holds 50,000
+// What is compared from the reflections after check tests.
+const GROWTH_REFLECTED = [{ key: 'useful', label: 'What helped me most when I revised' }, { key: 'change', label: 'What I wanted to do differently next time' }];
+
+const growthPeriod = day => `${day.slice(0, 4)}-${Number(day.slice(5, 7)) >= 8 ? 2 : 1}`;
+
+/** Everything in a Growth row, tidied. value is the answers cell, or an object like it. */
+function readGrowth(value) {
+  let a = value;
+  if (typeof a === 'string') { try { a = JSON.parse(a); } catch (err) { a = null; } }
+  a = a && typeof a === 'object' ? a : {};
+  const list = v => (Array.isArray(v) ? v : []);
+  return {
+    answers: list(a.answers).filter(x => x && /^\d{4}-[12]$/.test(x.period)).map(x => ({ period: x.period, at: isoTime(x.at), share: x.share === true,
+      text: Object.fromEntries(GROWTH_QUESTIONS.map(q => [q.key, cellText((x.text || {})[q.key])])) })).sort((x, y) => x.period.localeCompare(y.period)),
+    skipped: list(a.skipped).filter(p => /^\d{4}-[12]$/.test(p)),
+    strengths: list(a.strengths).filter(s => s && s.id && cellText(s.text)).map(s => ({ id: String(s.id), text: cellText(s.text), at: isoTime(s.at), seen: s.seen === true })),
+    beyond: Object.fromEntries(GROWTH_BEYOND.map(q => [q.key, cellText((a.beyond || {})[q.key])]))
+  };
+}
+
+/**
+ * Makes one change for the student, and returns { ok, error?, answers }. change can have:
+ *   text: { enjoyed, surprised, next }, share   their answers for this half of the year. All blank takes them away
+ *   shared: { period, on }   shares one set of answers with their teacher, or stops
+ *   beyond: { matters, meets }   what matters to them outside computing. Blank takes it away
+ *   skip: true   not this time, so they aren't asked again until the next one
+ *   seen: [strength ids]
+ */
+function applyGrowth(before, change, now) {
+  const fail = error => ({ ok: false, error: error });
+  const a = readGrowth(before), c = change || {}, period = growthPeriod(streakDay(now));
+  if (c.text) {
+    const text = Object.fromEntries(GROWTH_QUESTIONS.map(q => [q.key, cellText(c.text[q.key])]));
+    if (GROWTH_QUESTIONS.some(q => text[q.key].length > GROWTH_MOST)) return fail(`Keep each answer to ${GROWTH_MOST} characters or fewer.`);
+    const had = a.answers.length;
+    a.answers = a.answers.filter(x => x.period !== period);
+    if (GROWTH_QUESTIONS.some(q => text[q.key])) a.answers.push({ period: period, at: new Date(now).toISOString(), share: c.share === true, text: text });
+    else if (had === a.answers.length) return fail('Answer at least one of the questions first.');
+  }
+  if (c.shared) {
+    const one = a.answers.find(x => x.period === c.shared.period);
+    if (!one) return fail('Those answers have changed. Reload the page.');
+    one.share = c.shared.on === true;
+  }
+  if (c.beyond) {
+    a.beyond = Object.fromEntries(GROWTH_BEYOND.map(q => [q.key, cellText(c.beyond[q.key])]));
+    if (GROWTH_BEYOND.some(q => a.beyond[q.key].length > BEYOND_MOST)) return fail(`Keep each box to ${BEYOND_MOST} characters or fewer.`);
+  }
+  if (c.skip === true && !a.skipped.includes(period)) a.skipped = [period]; // only this one matters
+  if (Array.isArray(c.seen)) a.strengths.forEach(s => { if (c.seen.includes(s.id)) s.seen = true; });
+  if ((c.text || c.beyond) && JSON.stringify(a).length > GROWTH_SIZE) return fail('There is no room for more here. Try shorter answers.');
+  return { ok: true, answers: a };
+}
+
+const growthIndex = (email, rows) => (rows || []).reduce((found, r, i) => (norm(r.email) === norm(email) ? i : found), -1);
+
+/** The row to write in Growth. The columns before answers are for reading in the sheet, and leave out what is private. */
+function growthCells(email, a) {
+  const last = a.answers[a.answers.length - 1];
+  return { email: norm(email), strengths: a.strengths.map(s => s.text).join('\n'), beyond_computing: GROWTH_BEYOND.map(q => a.beyond[q.key]).filter(Boolean).join('\n'), last_answered: last ? streakDay(last.at) : '', answers: JSON.stringify(a) };
+}
+
+/** How Growth changes when a student saves. Returns { ok, error?, index (-1 for a new row), row }. */
+function saveGrowth(email, request, data, now) {
+  if (!data.access.some(r => norm(r.email) === norm(email))) return { ok: false, error: 'Only students on a course can save this. Ask your teacher to add you.' };
+  const index = growthIndex(email, data.growth);
+  const made = applyGrowth(index < 0 ? null : data.growth[index].answers, request.change, now);
+  return made.ok ? { ok: true, index: index, row: growthCells(email, made.answers) } : made;
+}
+
+/** The same for a teacher: request is { email, strength: { id, text } } or { email, remove: strength id }. */
+function teachGrowth(course, request, data, now) {
+  const fail = error => ({ ok: false, error: error });
+  if (!norm(request.email) || !allowedUnits(request.email, course, data.access).length) return fail(`${request.email || 'That student'} isn’t on this course. Add them in the Access tab first.`);
+  const index = growthIndex(request.email, data.growth), a = readGrowth(index < 0 ? null : data.growth[index].answers);
+  if (request.remove) a.strengths = a.strengths.filter(s => s.id !== request.remove);
+  else {
+    const text = cellText(request.strength && request.strength.text), id = String((request.strength && request.strength.id) || '');
+    if (!text) return fail('Write what you have noticed first.');
+    if (text.length > STRENGTH_MOST) return fail(`Keep it to ${STRENGTH_MOST} characters or fewer.`);
+    if (!/^[a-z0-9]{4,20}$/.test(id)) return fail('Something went wrong. Reload the page and try again.');
+    if (!a.strengths.some(s => s.id === id)) a.strengths.push({ id: id, text: text, at: new Date(now).toISOString(), seen: false });
+    if (JSON.stringify(a).length > GROWTH_SIZE + 3000) return fail('This student’s page is full. Remove an older strength first.');
+  }
+  return { ok: true, index: index, row: growthCells(request.email, a) };
+}
+
+/** Whether to ask the questions now: in the months in GROWTH_ASK, outside the holidays, until they have answered or said not this time. */
+function growthAsking(a, today, holidays) {
+  const period = growthPeriod(today);
+  return GROWTH_ASK.includes(Number(today.slice(5, 7))) && !frozenWeek(weekOf(today), holidays || []) && !a.skipped.includes(period) && !a.answers.some(x => x.period === period);
+}
+
+/** The same question answered at different times: [{ label, then: { at, text, from }, now }], where now is null when there is only one answer. */
+function growthWords(a, data) {
+  const pair = (label, said) => {
+    const list = said.filter(s => s.text).sort((x, y) => x.at.localeCompare(y.at));
+    return list.length ? { label: label, then: list[0], now: list.length > 1 ? list[list.length - 1] : null } : null;
+  };
+  // A reflection is dated by its test, as ticking an action later changes the time of its row.
+  const tests = (data.reflections || []).filter(r => norm(r.status) === 'done').map(r => {
+    let wrote = null;
+    try { wrote = JSON.parse(cellText(r.answers)); } catch (err) { /* edited by hand */ }
+    const mark = (data.marks || []).find(m => norm(m.course) === norm(r.course) && taskKey(m) === taskKey(r));
+    const day = mark && sheetDay(mark.date);
+    return { at: day ? day + 'T12:00:00.000Z' : isoTime(r.time), from: cellText(r.task), wrote: cleanReflection(wrote) };
+  });
+  const all = GROWTH_QUESTIONS.map(q => pair(q.label, a.answers.map(x => ({ at: x.at, text: x.text[q.key], from: '' }))))
+    .concat(GROWTH_REFLECTED.map(q => pair(q.label, tests.map(t => ({ at: t.at, text: t.wrote[q.key], from: t.from }))))).filter(Boolean);
+  const both = all.filter(p => p.now);
+  return both.length ? both : all;
+}
+
+/**
+ * Lessons the student feels surer about than when they first rated them, on every course they have done, the biggest change first:
+ * [{ course, title, then: { rating, at }, now, did }]. did is what they last wrote in a review of it. A rating changed on the same
+ * day is taken as putting it right.
+ */
+function growthFeelings(data) {
+  const steps = new Map();
+  (data.activity || []).forEach(r => {
+    const event = norm(r.event);
+    if (event !== 'confidence' && event !== 'review') return;
+    const key = [norm(r.course), norm(r.unit), Number(r.step)].join('|');
+    if (!steps.has(key)) steps.set(key, { days: new Map(), did: '' });
+    const step = steps.get(key), rating = Number(r.detail), at = isoTime(r.time);
+    if (event === 'review') step.did = cellText(r.detail) || step.did;
+    else if (CONFIDENCE_LEVELS.some(l => l.rating === rating) && at) step.days.set(streakDay(at), { rating: rating, at: at });
+  });
+  const out = [];
+  steps.forEach((step, key) => {
+    const rated = Array.from(step.days.values()).sort((x, y) => x.at.localeCompare(y.at)), first = rated[0], last = rated[rated.length - 1];
+    if (!first || last.rating <= first.rating) return;
+    const rows = (data.lessons || []).filter(l => [norm(l.course), norm(l.unit), Number(l.step) || 1].join('|') === key);
+    const title = cellText((rows.find(l => cellText(l.focus)) || rows.find(l => cellText(l.title)) || {}).focus) || cellText((rows.find(l => cellText(l.title)) || {}).title);
+    if (title) out.push({ course: key.split('|')[0], title: title, then: first, now: last, did: step.did });
+  });
+  return out.sort((x, y) => (y.now.rating - y.then.rating) - (x.now.rating - x.then.rating) || y.now.at.localeCompare(x.now.at));
+}
+
+/** What the student has made, newest first: the projects they submitted, and the code they shared in lessons. */
+function growthMade(data) {
+  const projects = (data.projects || []).flatMap(r => readProject(r.answers).originals.map(o => ({ kind: 'project', at: isoTime(o.at), course: norm(r.course), title: cellText(o.title) || 'My project', about: cellText(o.what), proud: cellText(o.proud), link: cellText(o.link) })));
+  const code = (data.code || []).map(r => {
+    const a = readCode(r.messages), first = codeFrom(a, 'student')[0], repo = githubCode(a.link);
+    return first && repo.ok ? { kind: 'code', at: isoTime(first.at), course: norm(r.course), title: repo.name === 'gist' ? cellText(r.item) : repo.name, about: cellText(r.item), proud: '', link: repo.link } : null;
+  }).filter(Boolean);
+  return projects.concat(code).sort((x, y) => y.at.localeCompare(x.at));
+}
+
+/**
+ * What the student's page is sent. data has { lessons, holidays } and only their rows: { activity, reflections, marks, projects, code },
+ * with growth their answers cell.
+ */
+function growthView(data, today) {
+  const a = readGrowth(data.growth), period = growthPeriod(today);
+  return { period: period, beyond: a.beyond, asking: growthAsking(a, today, data.holidays), strengths: a.strengths.slice().reverse(), current: a.answers.find(x => x.period === period) || null,
+    before: a.answers.filter(x => x.period !== period).reverse(), words: growthWords(a, data), feelings: growthFeelings(data), made: growthMade(data) };
+}
+
+/** For notifications: each strength their teacher has noticed, open until they have seen it, and a reminder of the questions. */
+function growthNotices(growth, today, holidays) {
+  const keep = Date.now() - 30 * 86400000, a = readGrowth(growth);
+  const list = a.strengths.map(s => ({ kind: 'strength', course: '', note: s.text, date: s.at, open: !s.seen })).filter(n => n.open || new Date(n.date).getTime() > keep)
+    .sort((x, y) => Number(y.open) - Number(x.open) || y.date.localeCompare(x.date));
+  return growthAsking(a, today, holidays) ? list.concat({ kind: 'looking-back', course: '', date: '', open: true }) : list;
+}
+
+/**
+ * The teacher's page for one course: { course, courses, students: [{ email, groups, strengths, beyond, shared }] }, where shared has
+ * only the answers a student chose to share. Students nobody has written to come first, then the longest ago. Only call this after isAdmin() has said yes.
+ */
+function strengthsView(course, data) {
+  const ids = Array.from(new Set(data.access.map(r => norm(r.course)).filter(Boolean)));
+  const id = ids.includes(norm(course)) ? norm(course) : ids[0] || '';
+  const emails = Array.from(new Set(data.access.filter(r => norm(r.course) === id).map(r => norm(r.email)).filter(Boolean)));
+  const students = emails.filter(email => allowedUnits(email, id, data.access).length).map(email => {
+    const index = growthIndex(email, data.growth), a = readGrowth(index < 0 ? null : data.growth[index].answers);
+    return { email: email, groups: studentGroupNames(email, id, data.access), strengths: a.strengths.slice().reverse(), beyond: a.beyond, shared: a.answers.filter(x => x.share).map(x => ({ period: x.period, at: x.at, text: x.text })).reverse() };
+  });
+  const last = s => (s.strengths[0] ? s.strengths[0].at : '');
+  return { course: id, courses: ids, students: students.sort((x, y) => last(x).localeCompare(last(y)) || x.email.localeCompare(y.email)) };
+}
+
 if (typeof module !== 'undefined') module.exports = { keepHints, badgeMark, passMarks, coursePassMarks, cleanPassMarks, letThroughRows, stuckGroups, parseQuizFile, studentReport, reportHighlights, usesEdpuzzle, schoolLessons, quizzesFor, markQuiz, parseQuiz, quizText, cleanQuizzes, MARK_SOURCES, REVISION_WAYS, LOST_CODES, RAG_LEVELS, checkTestSetup, cleanCheckTest, cleanReflection, lostTotals, reflectionEmail, dueActions, reflectionQuestions, reflectionRow, reflectionReply, questionState, questionsFor, reflectionsToDo, reflectionNotices, myMarks, markFinished, hideMark, marksView, saveMarks, taskRows, practiceSummary, allowedUnits, courseView, canComplete, handleRequest, normAnswer, youtubeId, lessonRows, isAdmin, isRegistered, adminView, reviewsFor, reviewRequestRows, REVIEW_MIN, notificationsFor, openReviewCount, supportDigest, myCourses, normCode, redeemCode, makeCodes, cleanCourse, linkedItems, linkableSteps, builderLinks, cleanLinks, ITEM_TYPES, CONFIDENCE_LEVELS, confidenceFor, courseNameMap, cleanCourseName, daysBetween, streakDay, challengePool, streakCheckin, streakAnswer, streakView, addDays, cleanHolidays, frozenWeek, weekOf, workDays };
 if (typeof module !== 'undefined') Object.assign(module.exports, { recallView, recallAnswer, weekNumber });
 if (typeof module !== 'undefined') Object.assign(module.exports, { studyBreak, studyDays, withStudy });
@@ -3747,3 +3954,4 @@ if (typeof module !== 'undefined') Object.assign(module.exports, { UNIT_COURSES,
 if (typeof module !== 'undefined') Object.assign(module.exports, { BUILDS_ON, FINAL_SOURCE, FINAL_PARTS, finalMarks, supportBefore, beforeGroups, beforeReasons, movedOn });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PROJECT_STAGES, projectWindows, projectDates, projectWeek, readProject, applyProject, saveProject, teachProject, projectView, myProjects, projectNotices, projectFlags, projectsView });
 if (typeof module !== 'undefined') Object.assign(module.exports, { githubProfile, githubCode, githubOf, readCode, studentCode, teacherCode, myCode, codeNotices, codeToLookAt, codeView });
+if (typeof module !== 'undefined') Object.assign(module.exports, { readGrowth, applyGrowth, saveGrowth, teachGrowth, growthAsking, growthView, growthNotices, strengthsView });
