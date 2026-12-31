@@ -289,21 +289,36 @@
 
   document.getElementById('edpuzzle').addEventListener('change', e => { state.edpuzzle = e.target.checked; setDirty(true); render(); });
 
+  /** The course chosen at the top, which may not be the one open in the editor yet. '' for a new course with no id typed. */
+  const chosenCourse = () => (coursePick.value === NEW ? norm(document.getElementById('newId').value).replace(/\s+/g, '-') : coursePick.value);
+
   document.getElementById('openCourse').addEventListener('click', () => {
     if (dirty && !window.confirm('You have unsaved changes. Open another course anyway?')) return;
-    const id = coursePick.value === NEW ? norm(document.getElementById('newId').value).replace(/\s+/g, '-') : coursePick.value;
+    const id = chosenCourse();
     if (!id) { document.getElementById('newId').focus(); return; }
     openCourse(id);
   });
 
   // Fills the editor from a course file in courses/data (for example to put Higher in the sheet).
+  // It goes into the course chosen at the top, which is opened first if need be, so it never lands on another course.
   document.getElementById('fromFile').addEventListener('change', async e => {
-    if (!e.target.value || !state) return;
-    const file = await loadJSON('../' + e.target.value);
+    const from = e.target.value;
+    if (!from || !state) return;
+    const title = e.target.selectedOptions[0].textContent;
+    e.target.value = '';
+    const id = chosenCourse();
+    if (!id) { document.getElementById('newId').focus(); saveState.textContent = 'Type an id for the new course first.'; saveState.className = 'bad'; return; }
+    if (id !== state.course) {
+      if (dirty && !window.confirm('You have unsaved changes. Open another course anyway?')) return;
+      await openCourse(id);
+      if (!state || state.course !== id) return; // it couldn't be opened, and the page says why
+    }
+    const there = toRows().lessons.filter(r => String(r.title || '').trim()).length;
+    if (there && !window.confirm(`${shownName(id)} already has ${there} lesson item${there === 1 ? '' : 's'}. Replace them all, and their check questions, quizzes and links, with ${title}?`)) return;
+    const file = await loadJSON('../' + from);
     const rows = lessonRows(file, new URL('../../', location.href).href);
     const marks = Object.fromEntries(state.units.map(u => [u.unit, u.passMark || '']));
     state.units = fromRows(rows, []).map(u => Object.assign(u, { passMark: marks[u.unit] || '' }));
-    e.target.value = '';
     setDirty(true);
     render();
   });
@@ -354,6 +369,11 @@
 
   document.getElementById('save').addEventListener('click', async () => {
     const button = document.getElementById('save');
+    if (chosenCourse() !== state.course) {
+      saveState.textContent = `Not saved. You are editing ${shownName(state.course)}, but another course is chosen at the top. Choose ${shownName(state.course)} there to save it, or press Open to leave it.`;
+      saveState.className = 'bad';
+      return;
+    }
     const rows = toRows();
     const clean = cleanCourse(state.course, rows.lessons, rows.checks, rows.quizzes);
     const name = cleanCourseName(state.title, state.emoji);

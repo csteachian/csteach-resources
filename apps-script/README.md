@@ -346,7 +346,7 @@ Design and Development, which are not the same as this site's N5 units. Under ea
 lessons that help with it. Nothing is locked, and there are no badges.
 
 To set it up, open the *Course builder*, choose *➕ New course…*, type `n5units`, press *Open*, choose *N5 Units* in
-*Start from*, then *Save to sheet*. (Or import `n5units-lessons.csv` into **Lessons**.) Give it to a student with a row in
+*Start from*, then *Save to sheet*. (*Start from* fills the course chosen at the top, and asks first if it has lessons. Or import `n5units-lessons.csv` into **Lessons**.) Give it to a student with a row in
 **Access**: their email, `n5units` and `all`. You can delete their `n5` row or keep it.
 
 **Lessons they finished in National 5 count.** The script matches them by title, so use the same titles in both courses. It reads
