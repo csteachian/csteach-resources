@@ -114,8 +114,8 @@ const SELF_MADE = ['Scores', 'Marks', 'Reflections', 'CheckTests', 'UnitPasses',
 const HIDDEN_COLUMNS = { Reflections: 'answers', Growth: 'answers' };
 
 // Columns kept as text, so an answer like 00000101 keeps its zeros and =A1 isn't worked out as a formula.
-// The same goes for what students type (detail), and for a quiz score like 2/3, which would become a date.
-const TEXT_COLUMNS = { Activity: ['item', 'detail'], Scores: ['detail'], Checks: ['question', 'answer', 'hint', 'explanation'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'], PracticeCounts: ['week'] };
+// The same goes for anything a browser sends (item, resource, detail), and for a quiz score like 2/3, which would become a date.
+const TEXT_COLUMNS = { Activity: ['item', 'detail'], Scores: ['item', 'resource', 'detail'], Checks: ['question', 'answer', 'hint', 'explanation'], Quizzes: ['quiz', 'question', 'options', 'answer', 'feedback'], PracticeCounts: ['week'] };
 
 // Put in the Holidays tab by Set up sheets when it is empty: the days pupils are off in 2026-27, in-service
 // days included. Add the next year's to the tab when they are out.
