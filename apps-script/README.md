@@ -371,13 +371,18 @@ wrote. The dates are a `my_project n5` row in **Settings**. The page stays open 
   project ask for a goal, and link to lessons and practice.
 - **My idea:** what they want to make, who it is for and why it matters to them.
 - **My stages:** the seven LAUNCH stages, from *Launch* by John Spencer and A.J. Juliani, each with notes and a date they choose. They can go back a stage.
+- **My original:** the prototype is the student's own work, made without AI. To finish that stage they say how it works, what they are proud of and
+  who or what helped them, then press *Keep my original*. It is saved with their idea and notes, and the page can't change it afterwards. If their idea changes they
+  can go back and keep another, up to three.
+- **Making it better with AI:** opens once an original is kept. For each use they say what they asked for, what they used or changed, and what they turned down.
 - **My questions:** what they need to find out, and the answers.
 - **My log:** what they did, what was hard, what is next, and whether it is going well, slowly or they are stuck. A new entry counts as work for the week's streak.
 
 What they type is saved when they leave a box or stop for a few seconds. Only you can read it, not their classmates.
 
 **What you see.** Students who say they are stuck come first, then those who are quiet, with nothing in the log this week or in the school week before
-(holiday weeks don't count). Click a student to read everything and write to them. Messages go to their **Notifications** until they open their project.
+(holiday weeks don't count). Click a student to read everything and write to them. The site can't tell whether someone used AI in their
+original: it asks them, and their notes and log give you something to talk to them about. Messages go to their **Notifications** until they open their project.
 You can also change what they are using the weeks for, and they are told that you suggested it.
 
 The choices, stages and prompts are `PROJECT_FOCUS` and `PROJECT_STAGES` in `Rules.gs` and `courses/vle-rules.js`. The links are `HELP` in `courses/project.js`.

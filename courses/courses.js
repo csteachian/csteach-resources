@@ -428,6 +428,36 @@ function demoStudentMarks() {
     mine({ unit: 'dbdd', source: 'Check test', task: 'Databases check test', mark: 13, max: 20, date: demoDay(9) })].map(m => Object.assign(m, { hidden: hidden.includes(taskKey(m)) ? 'yes' : '' }));
 }
 
+/* ── My project: used by the student's page and the teacher's ── */
+/** "Label: text", or "A question? text". */
+function labelled(label, text) {
+  const p = el('p', 'p-words');
+  p.append(el('b', null, label + (/[?!.)]$/.test(label) ? ' ' : ': ')), text);
+  return p;
+}
+/** A prototype the student kept as their original, with the thinking that led to it. */
+function originalCard(o) {
+  const box = el('article', 'p-kept');
+  box.append(el('h3', null, o.title || 'My prototype'), el('p', 'p-sub', `Kept on ${longDay(streakDay(o.at))}`));
+  [['Making', 'what'], ['For', 'who'], ['Why it matters', 'why']].concat(PROJECT_PROTO.filter(p => p.key !== 'link').map(p => [p.label, p.key])).filter(([, key]) => o[key]).forEach(([label, key]) => box.appendChild(labelled(label, o[key])));
+  if (/^https?:\/\//i.test(o.link || '')) {
+    const a = el('a', null, 'Open it ↗');
+    a.href = o.link;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    const links = el('p', 'p-links');
+    links.appendChild(a);
+    box.appendChild(links);
+  }
+  const notes = PROJECT_STAGES.filter(s => (o.notes || {})[s.id]);
+  if (notes.length) {
+    const more = el('details');
+    more.append(el('summary', null, 'The thinking behind it'), ...notes.map(s => labelled(s.title, o.notes[s.id])));
+    box.appendChild(more);
+  }
+  return box;
+}
+
 /* ── My project in the demo ── */
 const DEMO_PROJECT_KEY = 'csteach-demo-project';
 /** The demo student's project, as projectView reads it. The course runs from last week, for six weeks. */

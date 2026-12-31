@@ -66,7 +66,9 @@
           questions: [{ id: 'demoq1', q: 'How does Python know what time it is?', found: 'You import datetime.' }, { id: 'demoq2', q: 'How do I read the timetable from a file?', found: '' }],
           log: [entry('demoa1', 9, 'good', 'Drew what the screen will look like and showed my gran.', '', 'Start the code.'), entry('demoa2', 2, 'stuck', 'It can print the next bus if I type the time in.', 'It breaks after the last bus of the day. The list runs out.', 'Ask for help with the loop.')] }),
         student(1, { focus: ['python'], stage: 'look', done: {}, dates: {}, text: { 'goal-python': 'Write loops and arrays without looking at my notes.' }, questions: [], log: [entry('demob1', 3, 'good', 'Finished the fill in the blanks stage.', 'Running totals.', 'Try writing it myself.')] }),
-        student(2, { focus: ['project', 'higher'], stage: 'navigate', done: { look: demoDay(13), ask: demoDay(10), understand: demoDay(6) }, dates: { navigate: demoDay(2) }, text: { title: 'Kennel website', what: 'A site for the dog kennels where I help out.', 'goal-higher': 'Use CSS I haven’t been taught yet.' }, questions: [],
+        student(2, { focus: ['project', 'higher'], stage: 'highlight', done: { look: demoDay(16), ask: demoDay(14), understand: demoDay(11), navigate: demoDay(9), create: demoDay(6) }, dates: { highlight: demoDay(2) },
+          originals: [{ id: 'demoo1', at: ago(6), title: 'Kennel website', what: 'A site for the dog kennels where I help out.', who: 'People choosing a kennel.', why: 'Their Facebook page doesn’t say the prices.', how: 'Three pages with a shared style sheet. The nav bar is a list with the bullets taken off.', proud: 'The price table, because I worked out how to line it up.', help: 'My notes, and Erin tested the links.', link: '', notes: { navigate: 'One long page or three short ones. Three, because people only want the prices.' } }],
+          ai: [{ id: 'demox1', at: ago(5), asked: 'How to make the nav bar work on a phone.', used: 'The media query. I changed the sizes to fit my logo.', refused: 'It wanted to replace all my colours. They match the kennel’s sign.' }], text: { title: 'Kennel website', what: 'A site for the dog kennels where I help out.', 'goal-higher': 'Use CSS I haven’t been taught yet.' }, questions: [],
           log: [entry('democ1', 5, 'slow', 'Looked at three other kennel sites.', 'Choosing between two layouts.', 'Ask the owner which one they like.')], replies: [{ id: 'demor1', log: 'democ1', text: 'Good idea to ask them. Take both drawings with you.', at: ago(4), seen: true }] }),
         student(3, { focus: ['databases'], stage: 'look', done: {}, dates: {}, text: { 'goal-databases': 'Finish the unit.' }, questions: [], log: [entry('demod1', 15, 'good', 'Did the first two lessons.', '', 'Lesson 3.')] }),
         student(4, { focus: ['project'], stage: 'ask', done: { look: demoDay(4) }, dates: {}, text: {}, questions: [{ id: 'demoq3', q: 'Can I make a game with sound?', found: '' }], log: [entry('demoe1', 1, 'good', 'Played five little games and wrote down what I liked.', '', 'Pick one idea.')] })
@@ -201,7 +203,7 @@
   }
 
   const dayName = time => new Date(time).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  const words = (label, text) => { const p = el('p', 'p-words'); if (label) p.append(el('b', null, label + (/[?!.]$/.test(label) ? ' ' : ': '))); p.append(text); return p; };
+  const words = labelled; // courses.js
 
   function studentCard(s, i) {
     const a = s.answers, project = a.focus.includes('project');
@@ -226,6 +228,7 @@
     const flag = (text, cls) => flags.appendChild(el('span', 'p-flag ' + (cls || ''), text));
     if (s.flags.stuck) flag('🆘 Stuck', 'bad');
     if (s.flags.quiet) flag(last ? `Last log ${dayName(last.at)}` : 'No log yet', 'warn');
+    if (project && a.originals.length) flag('🌱 Original kept', 'good');
     if (s.flags.late.length) flag(s.flags.late.length === 1 ? 'Past their date' : `Past ${s.flags.late.length} dates`);
     if (s.flags.waiting && !s.flags.stuck && !s.flags.quiet) flag('New log entry');
     top.append(who, where, flags);
@@ -257,7 +260,11 @@
     PROJECT_FOCUS.slice(1).filter(f => a.focus.includes(f.id) && a.text['goal-' + f.id]).forEach(f => plan.appendChild(words(`${f.short} goal`, a.text['goal-' + f.id])));
 
     if (project) {
-      plan.appendChild(el('h3', null, 'Their idea'));
+      if (a.originals.length) plan.appendChild(el('h3', null, 'Their original'));
+      a.originals.slice().reverse().forEach(o => plan.appendChild(originalCard(o)));
+      if (a.ai.length) plan.appendChild(el('h3', null, 'Making it better with AI'));
+      a.ai.slice().reverse().forEach(e => { plan.appendChild(el('p', 'p-sub', dayName(e.at))); PROJECT_AI.filter(([key]) => e[key]).forEach(([key, label]) => plan.appendChild(words(label, e[key]))); });
+      plan.appendChild(el('h3', null, a.originals.length ? 'Their idea now' : 'Their idea'));
       const idea = [['Making', 'what'], ['For', 'who'], ['Why', 'why']].filter(([, key]) => a.text[key]);
       idea.forEach(([label, key]) => plan.appendChild(words(label, a.text[key])));
       if (!idea.length) plan.appendChild(el('p', 'p-none', 'Nothing written yet.'));

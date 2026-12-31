@@ -39,6 +39,18 @@
 .p-ask { font-size: 0.9rem; line-height: 1.5; margin-top: 0.2rem; }
 .p-date .check-input { width: auto; color-scheme: dark; }
 html[data-theme="contrast-light"] .p-date .check-input, html[data-theme="cream"] .p-date .check-input, html[data-theme="blue"] .p-date .check-input { color-scheme: light; }
+.p-keep { margin-top: 1.2rem; padding: 1rem 1.1rem; border: 1px dashed rgba(var(--ok-rgb),0.6); border-radius: 12px; }
+.p-keep h4 { font-size: 0.95rem; color: var(--heading); }
+.p-keep > .btn { margin-top: 1rem; padding: 0.5rem 1.2rem; font-size: 0.82rem; }
+.p-original { border-color: rgba(var(--ok-rgb),0.6); }
+.p-original h2:focus { outline: none; }
+.p-kept { display: grid; gap: 0.4rem; padding: 0.9rem 1rem; border-radius: 12px; background: rgba(var(--ok-rgb),0.08); }
+.p-kept + .p-kept { margin-top: 0.8rem; }
+.p-kept h3 { font-family: 'Fraunces', serif; font-size: 1.15rem; color: var(--heading); margin: 0; }
+.p-kept .p-links { margin-top: 0; }
+.p-kept summary { cursor: pointer; font-size: 0.83rem; color: var(--heading); }
+.p-kept details .p-words { margin-top: 0.4rem; }
+.p-sub { font-size: 0.82rem; }
 .p-done { font-size: 0.85rem; color: var(--green); }
 
 .p-questions, .p-log { list-style: none; }

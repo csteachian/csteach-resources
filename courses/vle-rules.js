@@ -3234,6 +3234,8 @@ function practiceStats(rows, from) {
  * A few weeks in which each student follows their own plan (courses/project.html). They say how they are using the weeks:
  * a project of their own, more practice, an optional unit, or getting ready for the next course. A project goes through the
  * LAUNCH stages (from Launch, by John Spencer and A.J. Juliani), in the student's own time, and they can go back a stage.
+ * The prototype is the student's own work, made without AI. When it is ready they keep
+ * it as their original, which nobody can change, and after that they can use AI to make it better and note what they did with it.
  * Everyone keeps a short log, which the teacher can reply to (courses/admin/projects.html). There are no marks.
  *
  * It is switched on for a course by a row in Settings, "my_project n5", with the first and last days in it. Each student has
@@ -3249,16 +3251,25 @@ const PROJECT_STAGES = [
   { id: 'look', letter: 'L', title: 'Look, listen and learn', short: 'Look', ask: 'What do you enjoy, notice or find annoying? What have other people made, and what do you like about it?' },
   { id: 'ask', letter: 'A', title: 'Ask lots of questions', short: 'Ask', ask: 'What could you make? What would you need to know? Talk to your classmates about what is possible, then add your questions to My questions below.' },
   { id: 'understand', letter: 'U', title: 'Understand the problem or process', short: 'Understand', ask: 'What have you found out? What can you already do, and what do you need to learn? Your lessons and the practice resources are there when you need them.' },
-  { id: 'navigate', letter: 'N', title: 'Navigate ideas', short: 'Navigate', ask: 'Write down a few different ideas. What is good and difficult about each one? Which one are you choosing, and why?' },
-  { id: 'create', letter: 'C', title: 'Create a prototype', short: 'Create', ask: 'Make a first version that works, even if it is small or rough. What does it do so far? What is still missing?' },
-  { id: 'highlight', letter: 'H', title: 'Highlight what works and fix what doesn’t', short: 'Highlight', ask: 'Ask someone to try it while you watch. What worked? What confused them? What are you going to change?' },
-  { id: 'launch', letter: '🚀', title: 'Launch it to an audience', short: 'Launch', ask: 'Who will see or use it, and how will you show it to them? What are you proud of, and what would you do differently next time?' }
+  { id: 'navigate', letter: 'N', title: 'Navigate ideas', short: 'Navigate', ask: 'Write down a few different ideas of your own. What is good and difficult about each one? Which one are you choosing, and why? Pick something small enough to make yourself, with what you know or can learn in the time.' },
+  { id: 'create', letter: 'C', title: 'Create a prototype', short: 'Create', ask: 'Make the smallest version that solves your problem, even if it is rough. Make this one yourself, without AI, so that you always know it’s yours. What does it do so far? What is still missing?' },
+  { id: 'highlight', letter: 'H', title: 'Highlight what works and fix what doesn’t', short: 'Highlight', ask: 'Ask someone to try it while you watch. What worked? What confused them? What are you going to change? Now that your original is kept, AI can help you make it better.' },
+  { id: 'launch', letter: '🚀', title: 'Launch it to an audience', short: 'Launch', ask: 'Who will see or use it, and how will you show it to them? Can you explain how it works without any help? What are you proud of, and what would you do differently next time?' }
 ];
 const PROJECT_MOODS = [{ id: 'good', emoji: '🙂', label: 'Going well' }, { id: 'slow', emoji: '😕', label: 'Slower than I’d like' }, { id: 'stuck', emoji: '🆘', label: 'I’m stuck' }];
+// What a student says about their prototype when they keep it as their original.
+const PROJECT_PROTO = [
+  { key: 'how', label: 'How does it work? Explain it in your own words', max: 1000, need: true },
+  { key: 'proud', label: 'What am I proud of?', max: 600, need: true },
+  { key: 'help', label: 'Who or what helped me?', max: 500, need: true, hint: 'A classmate, a website, your notes, or AI. It’s fine to say. If nobody helped, say that.' },
+  { key: 'link', label: 'Where is it? (a link, if it has one)', max: 300 }
+];
+const PROJECT_AI = [['asked', 'What I asked AI to help with'], ['used', 'What I used, and what I changed'], ['refused', 'What I turned down, and why']];
+const PROJECT_ORIGINALS = 3; // the most a student can keep, if their idea changes
 const PROJECT_LOG = [['made', 'What I did or made'], ['wrong', 'What went wrong, or was hard'], ['next', 'What I’ll do next']];
 // The boxes a student can write in, and the most characters each one holds.
 const PROJECT_TEXT = Object.assign({ title: 100, what: 1000, who: 500, why: 1000 },
-  Object.fromEntries(PROJECT_STAGES.map(s => ['notes-' + s.id, 2000])), Object.fromEntries(PROJECT_FOCUS.slice(1).map(f => ['goal-' + f.id, 500])));
+  Object.fromEntries(PROJECT_STAGES.map(s => ['notes-' + s.id, 2000])), Object.fromEntries(PROJECT_PROTO.map(p => ['proto-' + p.key, p.max])), Object.fromEntries(PROJECT_FOCUS.slice(1).map(f => ['goal-' + f.id, 500])));
 const PROJECT_LOG_MOST = 800, PROJECT_QUESTION_MOST = 300, PROJECT_FOUND_MOST = 600, PROJECT_REPLY_MOST = 800;
 const PROJECT_EVENT = 'project log'; // the Activity row for a log entry
 const PROJECT_SIZE = 45000; // characters: a cell in Google Sheets holds 50,000
@@ -3285,7 +3296,7 @@ function readProject(value) {
   const list = v => (Array.isArray(v) ? v : []);
   return { focus: PROJECT_FOCUS.map(f => f.id).filter(id => list(a.focus).includes(id)), focusBy: a.focusBy === 'teacher' ? 'teacher' : '',
     text: Object.assign({}, a.text), dates: Object.assign({}, a.dates), done: Object.assign({}, a.done), stage: projectStage(a.stage) ? a.stage : PROJECT_STAGES[0].id,
-    questions: list(a.questions).slice(), log: list(a.log).slice(), replies: list(a.replies).slice() };
+    questions: list(a.questions).slice(), log: list(a.log).slice(), originals: list(a.originals).slice(), ai: list(a.ai).slice(), replies: list(a.replies).slice() };
 }
 
 /**
@@ -3295,6 +3306,8 @@ function readProject(value) {
  *   stage: { id, done: true | false }   finishes a stage, or goes back to it. Without done, it is the one they are on now
  *   question: { id, q, found }  or  { id, remove: true }
  *   log: { id, made, wrong, next, mood }   a new entry, or a change to one that has no reply yet
+ *   original: { id }   keeps the prototype as it is described now, for good, and finishes that stage
+ *   ai: { id, asked, used, refused }   what they did with AI after that. A new one, or a change to one
  *   seen: [reply ids]
  * Ids are made up by the page, so that a change sent twice is only made once.
  */
@@ -3325,6 +3338,7 @@ function applyProject(before, change, now) {
     if (at < 0) return fail('That stage has changed. Reload the page.');
     a.stage = PROJECT_STAGES[at].id;
     if (c.stage.done === true) {
+      if (a.stage === 'create' && !a.originals.length) return fail('Keep your prototype as your original to finish this stage.');
       a.done[a.stage] = a.done[a.stage] || streakDay(now);
       const next = PROJECT_STAGES.slice(at + 1).concat(PROJECT_STAGES).find(s => !a.done[s.id]);
       if (next) a.stage = next.id;
@@ -3353,6 +3367,31 @@ function applyProject(before, change, now) {
     if (!PROJECT_MOODS.some(m => m.id === entry.mood)) return fail('Choose how it’s going.');
     if (at >= 0 && a.replies.some(r => r.log === entry.id)) return fail('Your teacher has replied to this entry, so it can’t be changed. Add a new one.');
     if (at < 0) { a.log.push(entry); logged = true; } else a.log[at] = entry;
+  }
+  if (c.original && !a.originals.some(o => o.id === c.original.id)) {
+    if (!okId(c.original.id)) return fail('Your original could not be saved. Reload the page.');
+    if (a.originals.length >= PROJECT_ORIGINALS) return fail(`You can keep ${PROJECT_ORIGINALS} originals.`);
+    if (!a.text.what) return fail('Say what you are making in My idea first.');
+    if (PROJECT_PROTO.some(p => p.need && !a.text['proto-' + p.key])) return fail('Fill in the first three boxes first.');
+    if (a.text['proto-link'] && !/^https?:\/\/\S+$/i.test(a.text['proto-link'])) return fail('The link should start with https://. You can leave it empty.');
+    const kept = { id: c.original.id, at: new Date(now).toISOString(), notes: {} };
+    ['title', 'what', 'who', 'why'].forEach(key => { kept[key] = a.text[key] || ''; });
+    PROJECT_PROTO.forEach(p => { kept[p.key] = a.text['proto-' + p.key] || ''; delete a.text['proto-' + p.key]; });
+    PROJECT_STAGES.slice(0, PROJECT_STAGES.findIndex(s => s.id === 'create') + 1).forEach(s => { if (a.text['notes-' + s.id]) kept.notes[s.id] = a.text['notes-' + s.id]; });
+    a.originals.push(kept);
+    a.done.create = streakDay(now);
+    a.stage = 'highlight';
+    delete a.done.highlight;
+  }
+  if (c.ai) {
+    if (!okId(c.ai.id)) return fail('That could not be saved. Reload the page.');
+    if (!a.originals.length) return fail('Keep your original first.');
+    const at = a.ai.findIndex(e => e.id === c.ai.id);
+    const entry = { id: c.ai.id, at: at < 0 ? new Date(now).toISOString() : a.ai[at].at };
+    PROJECT_AI.forEach(([key]) => { entry[key] = cellText(c.ai[key]); });
+    if (!entry.asked || !entry.used) return fail('Say what you asked for, and what you used or changed.');
+    if (PROJECT_AI.some(([key]) => entry[key].length > PROJECT_LOG_MOST)) return fail(`Keep each box to ${PROJECT_LOG_MOST} characters or fewer.`);
+    if (at < 0) a.ai.push(entry); else a.ai[at] = entry;
   }
   if (Array.isArray(c.seen)) a.replies = a.replies.map(r => (c.seen.includes(r.id) && !r.seen ? Object.assign({}, r, { seen: true }) : r));
   const size = JSON.stringify(a).length;

@@ -19,6 +19,7 @@ html[data-theme="contrast-light"] .p-dates input, html[data-theme="cream"] .p-da
 .p-flags { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: flex-end; }
 .p-flag { font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--purple-border); color: var(--heading); white-space: nowrap; }
 .p-flag.bad { border-color: var(--red); background: rgba(var(--bad-rgb),0.18); }
+.p-flag.good { border-color: var(--green); background: rgba(var(--ok-rgb),0.14); }
 .p-flag.warn { border-color: var(--amber); background: rgba(var(--warn-rgb),0.14); }
 .p-body { padding: 0 1.2rem 1.2rem; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
 .p-body h3 { font-size: 0.95rem; font-weight: 600; color: var(--heading); margin: 0.9rem 0 0.4rem; }

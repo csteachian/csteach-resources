@@ -28,6 +28,7 @@
   let queue = [];      // changes on their way to the sheet, oldest first
   let typing = null;   // text and dates changed since the last save
   let open = '';       // the stage being looked at
+  let editingAi = '';  // and the note about AI being changed
   let editing = null;  // the log entry being changed
 
   /* ── Sign in ── */
@@ -100,6 +101,7 @@
       saved = result.answers;
       open = saved ? saved.stage : '';
       editing = null;
+      editingAi = '';
       $('demoBanner').hidden = !demo;
       show(main);
       drawAll();
@@ -182,7 +184,7 @@
   $('retry').addEventListener('click', () => { settle(); send(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && typing) { settle(); send(); } });
   /** Whether they are part of the way through a log entry, or an answer to a question. */
-  const halfWritten = () => [...document.querySelectorAll('#log textarea, #questions textarea, #newQuestion')].some(b => b.value.trim() !== b.defaultValue.trim());
+  const halfWritten = () => [...document.querySelectorAll('#log textarea, #better textarea, #questions textarea, #newQuestion')].some(b => b.value.trim() !== b.defaultValue.trim());
   let signingOut = false; // they have already said yes to leaving
   window.addEventListener('csteach-sign-out', e => {
     if ((unsaved() || halfWritten()) && !window.confirm('You have changes that are not saved. Sign out anyway?')) e.preventDefault(); else signingOut = true;
@@ -249,7 +251,7 @@
       $('weeks').textContent = 'Signed-in students';
       $('focus').innerHTML = '';
       $('focus').append(Object.assign(el('h2', null, 'Not open yet'), { id: 'focusTitle' }), el('p', null, 'My project isn’t switched on for any of your courses at the moment. Your teacher will tell you when it starts.'));
-      ['idea', 'stages', 'questions', 'log', 'private'].forEach(id => { $(id).hidden = true; });
+      ['idea', 'original', 'stages', 'questions', 'better', 'log', 'private'].forEach(id => { $(id).hidden = true; });
       return;
     }
     const w = view.week;
@@ -269,6 +271,8 @@
     ['idea', 'stages', 'questions'].forEach(id => { $(id).hidden = !project; });
     $('log').hidden = $('private').hidden = !a.focus.length;
     if (project) { drawIdea(); drawStages(); drawQuestions(); }
+    drawOriginal();
+    drawBetter();
     if (a.focus.length) drawLog();
   }
 
@@ -330,7 +334,7 @@
     const box = $('stages'), a = now();
     if (!projectStage(open)) open = a.stage;
     box.innerHTML = '';
-    box.append(...heading('stagesTitle', 'My stages', 'Choose your own date for each stage. If your idea changes, go back.'));
+    box.append(...heading('stagesTitle', 'My stages', 'Choose your own date for each stage. If your idea changes, go back. The thinking and the prototype are yours, made without AI. After that, AI can help you make it better.'));
     const row = el('div', 'p-steps');
     PROJECT_STAGES.forEach(s => {
       const state = a.done[s.id] ? 'done' : s.id === a.stage ? 'now' : '';
@@ -360,13 +364,88 @@
     panel.appendChild(date);
     const act = el('div', 'p-actions');
     const go = c => () => { change({ stage: c }); open = now().stage; drawStages(); $('stages').querySelector('h3').focus({ preventScroll: true }); };
-    if (done) act.append(el('span', 'p-done', `✓ Finished ${dayName(done + 'T12:00:00')}`), button('Go back to this stage', 'btn-secondary', go({ id: s.id, done: false })));
+    if (s.id === 'create' && (!done || !a.originals.length)) {
+      const keep = el('div', 'p-keep');
+      keep.append(el('h4', null, '🌱 Keep it as my original'), el('p', 'p-hint', 'When your prototype works, keep it here. It’s saved here with your idea and notes, and stays the same whatever you do to your project afterwards.'));
+      PROJECT_PROTO.forEach(p => keep.appendChild(textField(p.label, 'proto-' + p.key, p.key === 'link' ? 0 : 2, p.hint)));
+      const problem = el('span', 'p-problem');
+      problem.setAttribute('role', 'alert');
+      keep.append(button('Keep my original', 'btn-primary', () => {
+        const wrong = change({ original: { id: newId() } });
+        if (wrong) { problem.textContent = wrong; return; }
+        open = now().stage;
+        drawStages();
+        drawOriginal();
+        drawBetter();
+        $('originalTitle').focus({ preventScroll: true });
+        $('original').scrollIntoView({ block: 'center' });
+      }), problem);
+      panel.appendChild(keep);
+      if (a.originals.length) act.appendChild(button('Finish without keeping another', 'btn-secondary', go({ id: s.id, done: true })));
+      if (s.id !== a.stage) act.appendChild(button('I’m on this stage now', 'btn-secondary', go({ id: s.id })));
+    } else if (done) act.append(el('span', 'p-done', `✓ Finished ${dayName(done + 'T12:00:00')}`), button('Go back to this stage', 'btn-secondary', go({ id: s.id, done: false })));
     else {
       act.appendChild(button('I’ve finished this stage', 'btn-primary', go({ id: s.id, done: true })));
       if (s.id !== a.stage) act.appendChild(button('I’m on this stage now', 'btn-secondary', go({ id: s.id })));
     }
     panel.appendChild(act);
     box.appendChild(panel);
+  }
+
+  // The prototype they made themselves, as it was. It can't be changed.
+  function drawOriginal() {
+    const box = $('original'), a = now();
+    box.hidden = !a.originals.length;
+    box.innerHTML = '';
+    if (box.hidden) return;
+    box.append(...heading('originalTitle', '🌱 My original', 'You thought of this and made it yourself. It stays as it was, whatever you do next.'));
+    box.querySelector('h2').tabIndex = -1;
+    a.originals.slice().reverse().forEach(o => box.appendChild(originalCard(o)));
+  }
+
+  // What they did with AI once their original was kept.
+  function drawBetter() {
+    const box = $('better'), a = now();
+    const old = box.querySelector('form');
+    const draft = old && old.dataset.id === editingAi ? Object.fromEntries(new FormData(old)) : a.ai.find(e => e.id === editingAi) || {};
+    box.hidden = !a.originals.length || !a.focus.includes('project');
+    box.innerHTML = '';
+    if (box.hidden) return;
+    box.append(...heading('betterTitle', 'Making it better with AI', 'You don’t have to use AI. If you do, you’re still the one deciding, so say what you asked for and what you did with it.'));
+    const form = el('form');
+    form.dataset.id = editingAi;
+    PROJECT_AI.forEach(([key, label]) => {
+      const f = field(label, '', PROJECT_LOG_MOST, 2);
+      f.querySelector('textarea').name = key;
+      f.querySelector('textarea').value = draft[key] || '';
+      form.appendChild(f);
+    });
+    const foot = el('div', 'p-actions');
+    const add = el('button', 'btn btn-primary', editingAi ? 'Save changes' : 'Add');
+    add.type = 'submit';
+    const problem = el('span', 'p-problem');
+    problem.setAttribute('role', 'alert');
+    foot.appendChild(add);
+    if (editingAi) foot.appendChild(button('Cancel', 'btn-secondary', () => { form.remove(); editingAi = ''; drawBetter(); }));
+    foot.appendChild(problem);
+    form.appendChild(foot);
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const wrong = change({ ai: Object.assign(Object.fromEntries(new FormData(form)), { id: editingAi || newId() }) });
+      if (wrong) { problem.textContent = wrong; return; }
+      form.remove();
+      editingAi = '';
+      drawBetter();
+    });
+    box.appendChild(form);
+    a.ai.slice().reverse().forEach(e => {
+      const item = el('div', 'p-entry');
+      const top = el('div', 'p-entry-top');
+      top.append(el('b', null, dayName(e.at)), button('Change', 'btn-secondary p-small', () => { const f = box.querySelector('form'); if (f) f.remove(); editingAi = e.id; drawBetter(); box.querySelector('textarea').focus(); }, `Change the note from ${dayName(e.at)}`));
+      item.appendChild(top);
+      PROJECT_AI.filter(([key]) => e[key]).forEach(([key, label]) => item.appendChild(labelled(label, e[key])));
+      box.appendChild(item);
+    });
   }
 
   function drawQuestions() {
