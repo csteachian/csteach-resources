@@ -362,8 +362,9 @@ entry and result your school sends to Qualifications Scotland. Their assessment 
 
 **NPA Esports** (course `npa-esports`) works the same way, for one unit so far: [Esports: Game Performance](https://sqa.org.uk/files/nq/J74045.pdf)
 at SCQF level 5 (J740 45). All 20 of its standards have to be ticked before you can confirm the pass. Set it up as above with the id
-`npa-esports`, choosing *NPA Esports* in *Start from*. Its four steps are for Outcome 3: plan, practise, play the observed match and
-evaluate it. The site doesn't keep the evidence, so keep your observation checklist and the students' evaluations somewhere else.
+`npa-esports`, choosing *NPA Esports* in *Start from*. Steps 1 to 4 are for Outcome 3: plan, practise, play the observed match and
+evaluate it. Steps 5 to 10 are lessons for Outcome 1, and 11 to 14 for Outcome 2. Each has a notes page (`courses/notes/npa-esports/`) and
+tasks that ask for the student's own evidence. To add quizzes, use *Add quizzes from a file*. The site doesn't keep the evidence, so keep your observation checklist and the students' evaluations somewhere else.
 It has no lessons from another course, so nothing carries over.
 
 The standards are in `UNIT_COURSES` in `courses/vle-rules.js`, and the lessons in `courses/data/n5units.json` and `npa-esports.json`.

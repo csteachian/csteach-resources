@@ -783,11 +783,12 @@ async function initNotes() {
   const courseId = params.get('c') || 'higher';
   const slug = (params.get('n') || '').replace(/[^a-z0-9-]/gi, '');
   const body = document.getElementById('notesBody');
-  let course;
+  let course, hidden = false; // a hidden course has no overview page, only its lessons
   try {
     const hub = await loadHub('');
-    const entry = hub.groups.flatMap(g => g.courses).find(c => c.id === courseId && c.data);
+    const entry = hub.groups.flatMap(g => g.courses).concat(hub.hidden || []).find(c => c.id === courseId && c.data);
     if (!entry) throw new Error(`there is no course called "${courseId}"`);
+    hidden = (hub.hidden || []).includes(entry);
     course = useSheetTitle(await loadJSON(entry.data), entry);
   } catch (err) { showLoadError(page, 'courses/data', err); return; }
 
@@ -798,7 +799,7 @@ async function initNotes() {
   })));
 
   const back = document.getElementById('backLink');
-  back.href = `course.html?c=${encodeURIComponent(course.id)}` + (found ? '#' + found.unit.id : '');
+  back.href = `${hidden ? 'learn' : 'course'}.html?c=${encodeURIComponent(course.id)}` + (found ? '#' + found.unit.id : '');
   back.textContent = `← ${found ? found.unit.title : course.title}`;
   document.getElementById('navTitle').textContent = course.title;
   const title = found ? found.item.title : 'Notes';
@@ -817,7 +818,7 @@ async function initNotes() {
   }
 
   if (found) {
-    const others = found.section.items.filter(i => i !== found.item);
+    const others = found.section.items.filter(i => i !== found.item && i.type !== 'task');
     if (others.length) {
       const related = document.getElementById('related');
       related.appendChild(el('div', 'section-label', `More on ${found.section.title}`));

@@ -206,10 +206,13 @@
 .notes-card p, .notes-card ul, .notes-card ol, .notes-card table { margin-bottom: 0.9rem; }
 .notes-card ul, .notes-card ol { padding-left: 1.4rem; }
 .notes-card li + li { margin-top: 0.25rem; }
+.notes-card a { color: var(--accent-soft); }
 .notes-card code, .notes-card .bits { font-family: 'DM Mono', monospace; color: var(--accent-soft); }
 .notes-card table { border-collapse: collapse; font-family: 'DM Mono', monospace; font-size: 0.85rem; }
 .notes-card th, .notes-card td { border: 1px solid var(--purple-border); padding: 4px 10px; text-align: center; }
 .notes-card th { color: var(--muted); font-weight: 400; }
+.notes-card table.words { width: 100%; font-family: inherit; font-size: 0.88rem; line-height: 1.5; } /* sentences, not bits */
+.notes-card .words th, .notes-card .words td { text-align: left; vertical-align: top; padding: 6px 10px; }
 .notes-card .key {
   background: var(--purple-pale);
   border-left: 3px solid var(--purple-light);
@@ -228,6 +231,8 @@
   .course .logo { width: 64px; height: 64px; }
   .search { width: 100%; }
   .notes-card { padding: 1.4rem; }
+  .notes-card table.words { font-size: 0.8rem; }
+  .notes-card .words th, .notes-card .words td { padding: 5px 6px; }
   .viewer { padding: 0.5rem; }
 }
 
