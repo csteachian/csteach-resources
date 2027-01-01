@@ -324,10 +324,14 @@ function courseView(email, course, data) {
  * of their own, given to a student in Access like any other. The teacher ticks off each standard once they have seen
  * evidence of it, and then confirms the pass. A pass here is a record for the student, not the official award.
  *
- * from is the course whose lessons these are: what a student has done there counts here too (see carriedOver).
+ * npa-esports is the National Progression Award, which is passed unit by unit and has no exam. It has one unit so far.
+ *
+ * from is the course whose lessons these are, if any: what a student has done there counts here too (see carriedOver).
+ * grouped lists the standards under their part, for a unit with too many to read in one list.
  * need is how many standards a pass takes. The wording is this site's; the unit specifications have the official text:
  *   https://www.sqa.org.uk/files/nu/SoftwareDesignandDevelopmentSCQF5.pdf (version 2.0, July 2019)
  *   https://www.sqa.org.uk/files/nu/InformationSystemDesignandDevelopmentSCQF5.pdf (version 2.0, July 2019)
+ *   https://sqa.org.uk/files/nq/J74045.pdf (Esports: Game Performance)
  */
 const UNIT_COURSES = {
   n5units: { from: 'n5', level: 'SCQF level 5', units: {
@@ -352,6 +356,30 @@ const UNIT_COURSES = {
         ['2.4', 'Theory', 'Describe the laws that apply'],
         ['2.5', 'Theory', 'Describe its effect on the environment']
     ] }
+  } },
+  'npa-esports': { level: 'SCQF level 5', units: {
+    'game-performance': { title: 'Esports: Game Performance', code: 'J740 45', need: 20, grouped: true, standards: [
+        ['1a', 'Outcome 1: Gaming PCs and settings', 'Describe gaming terms used in esports'],
+        ['1b', 'Outcome 1: Gaming PCs and settings', 'Describe measures of speed, time and performance'],
+        ['1c', 'Outcome 1: Gaming PCs and settings', 'Describe the hardware components of a gaming PC'],
+        ['1d', 'Outcome 1: Gaming PCs and settings', 'Describe hardware builds used in esports'],
+        ['1e', 'Outcome 1: Gaming PCs and settings', 'Describe streaming platforms used in esports'],
+        ['1f', 'Outcome 1: Gaming PCs and settings', 'Identify streaming software used in esports'],
+        ['1g', 'Outcome 1: Gaming PCs and settings', 'Describe game settings for competitive gaming'],
+        ['2a', 'Outcome 2: Gameplay tactics', 'Describe game genres in esports'],
+        ['2b', 'Outcome 2: Gameplay tactics', 'Describe the scoring systems esports games use'],
+        ['2c', 'Outcome 2: Gameplay tactics', 'Describe the in-game roles in esports teams'],
+        ['2d', 'Outcome 2: Gameplay tactics', 'Describe the qualities and skills of an effective team player'],
+        ['2e', 'Outcome 2: Gameplay tactics', 'Describe the tactics professional players and teams use in a game'],
+        ['2f', 'Outcome 2: Gameplay tactics', 'Describe sportspersonship and gaming etiquette'],
+        ['3a', 'Outcome 3: Playing in a team', 'Agree in-game roles for each player'],
+        ['3b', 'Outcome 3: Playing in a team', 'Choose team tactics for the game'],
+        ['3c', 'Outcome 3: Playing in a team', 'Take part in competitive gameplay in a team'],
+        ['3d', 'Outcome 3: Playing in a team', 'Carry out the team strategy'],
+        ['3e', 'Outcome 3: Playing in a team', 'Show safe gameplay, sportspersonship and gaming etiquette'],
+        ['3f', 'Outcome 3: Playing in a team', 'Analyse your own performance in a team game'],
+        ['3g', 'Outcome 3: Playing in a team', "Analyse your team's performance in a game"]
+    ] }
   } }
 };
 
@@ -365,7 +393,7 @@ const unitCourse = course => UNIT_COURSES[norm(course)];
 function carriedOver(email, course, data) {
   const out = { progress: [], activity: [], steps: new Set() };
   const about = unitCourse(course);
-  if (!about) return out;
+  if (!about || !about.from) return out;
   const theirs = rows => (rows || []).filter(r => norm(r.email) === norm(email) && norm(r.course) === about.from);
   const place = r => norm(r.unit) + '|' + (Number(r.step) || 1);
   const finished = new Map(); // "unit|step" there → when
@@ -416,7 +444,7 @@ function officialUnit(email, course, unit, rows) {
   const about = unitCourse(course) && unitCourse(course).units[unit];
   if (!about) return null;
   const mine = passRow(email, course, unit, rows);
-  return { title: about.title, code: about.code, level: unitCourse(course).level, need: about.need, passed: mine.passed,
+  return { title: about.title, code: about.code, level: unitCourse(course).level, need: about.need, grouped: Boolean(about.grouped), passed: mine.passed,
     standards: about.standards.map(([id, part, text]) => ({ id: id, part: part, text: text, met: mine.met.includes(id) })) };
 }
 

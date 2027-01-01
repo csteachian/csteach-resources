@@ -360,7 +360,13 @@ To untick below what a pass needs, take back the pass first.
 The **UnitPasses** tab has one row per student per unit. This is a record for you and the student: the official award depends on the
 entry and result your school sends to Qualifications Scotland. Their assessment packs are secure, so never put them on this site.
 
-The standards are in `UNIT_COURSES` in `courses/vle-rules.js`, and the lessons in `courses/data/n5units.json`.
+**NPA Esports** (course `npa-esports`) works the same way, for one unit so far: [Esports: Game Performance](https://sqa.org.uk/files/nq/J74045.pdf)
+at SCQF level 5 (J740 45). All 20 of its standards have to be ticked before you can confirm the pass. Set it up as above with the id
+`npa-esports`, choosing *NPA Esports* in *Start from*. Its four steps are for Outcome 3: plan, practise, play the observed match and
+evaluate it. The site doesn't keep the evidence, so keep your observation checklist and the students' evaluations somewhere else.
+It has no lessons from another course, so nothing carries over.
+
+The standards are in `UNIT_COURSES` in `courses/vle-rules.js`, and the lessons in `courses/data/n5units.json` and `npa-esports.json`.
 
 ### My project
 
@@ -572,7 +578,7 @@ an id such as `games-club`) and press *Open*. Each unit has its steps in order; 
 section title, a **focus** (what the step is about, such as *Two's complement*; students see it
 in the step's heading and the dashboard uses it for confidence ratings), its items (type, title, link, main/support/extension, and who it is for), any
 check questions, and any links to other levels. Use ↑ ↓ ✕ to reorder or remove, then *Save to sheet*. *Start from a course file*
-fills the builder from `courses/data/higher.json`, `ah.json`, `n5.json` or `n5units.json`.
+fills the builder from `courses/data/higher.json`, `ah.json`, `n5.json`, `n5units.json` or `npa-esports.json`.
 
 Saving replaces only that course's rows (other courses are untouched), and students see the change
 on their next click. Only accounts in **Admins** can load or save. If someone edits the same course in

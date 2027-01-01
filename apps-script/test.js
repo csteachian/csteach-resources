@@ -1279,6 +1279,32 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   assert.strictEqual(send({ action: 'mycourses', token: who }).passes[0].passed, '2027-01-05');
 }
 
+// Official unit passes: NPA Esports, which has no lessons from another course and needs every standard.
+{
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  const { UNIT_COURSES, unitPassesOf, passesView, savePass } = require(path.join(root, 'courses', 'vle-rules.js'));
+  const course = 'npa-esports', unit = 'game-performance', who = 'amy@s.org', about = UNIT_COURSES[course].units[unit];
+  const lessons = lessonRows(JSON.parse(fs.readFileSync(path.join(root, 'courses', 'data', course + '.json'), 'utf8')), 'https://site/');
+  const ids = about.standards.map(s => s[0]);
+  assert.deepStrictEqual([ids.length, new Set(ids).size, about.need], [20, 20, 20]);
+  assert.strictEqual(cleanCourse(course, lessons, [], []).ok, true, 'the course builder can save it');
+  const data = { access: [{ email: who, course: course, units: 'all' }], lessons: lessons, unitPasses: [], activity: [],
+    progress: [{ email: who, course: '', unit: unit, step: 2, completed: '2026-11-02T10:00:00.000Z' }] };
+  const seen = () => courseView(who, course, data)[0];
+  assert.deepStrictEqual(seen().steps.map(s => s.state), ['open', 'open', 'open', 'open'], 'nothing is locked or carried over');
+  const save = request => {
+    const made = savePass(course, Object.assign({ email: who, unit: unit }, request), data, 'head@s.org', '2027-01-29');
+    if (made.ok) data.unitPasses[made.index < 0 ? data.unitPasses.length : made.index] = made.row;
+    return made;
+  };
+  save({ ticks: Object.fromEntries(ids.slice(1).map(id => [id, true])) });
+  assert.match(save({ pass: true }).error, /needs 20 standards, and 19 are ticked/);
+  assert.deepStrictEqual(seen().official.standards.filter(s => !s.met).map(s => s.id), ['1a']);
+  assert.strictEqual(save({ ticks: { '1a': true }, pass: true }).row.passed, '2027-01-29');
+  assert.deepStrictEqual(unitPassesOf(who, data.unitPasses).map(p => p.title), ['Esports: Game Performance']);
+  assert.strictEqual(passesView(course, data).units[0].grouped, true);
+}
+
 // Runs Code.gs and Rules.gs on a pretend sheet, which turns text into numbers, dates and formulas as Sheets does. tabs is { name: rows }.
 function pretendScript(tabs) {
   const fs = require('fs'), vm = require('vm'), root = path.join(__dirname, '..');

@@ -861,6 +861,8 @@
 .official.passed { border-color: rgba(var(--ok-rgb),0.5); }
 .official-sum { font-size: 0.85rem; margin-top: 0.2rem; }
 .official ul { list-style: none; margin: 0.8rem 0 0; }
+.official h4 { font-size: 0.85rem; font-weight: 500; color: var(--heading); margin-top: 1rem; }
+.official h4 + ul { margin-top: 0.3rem; }
 .official li { display: flex; gap: 0.6rem; padding: 0.25rem 0; font-size: 0.85rem; }
 .official-mark { flex: none; width: 1rem; text-align: center; }
 .official li.met .official-mark { color: var(--green); }

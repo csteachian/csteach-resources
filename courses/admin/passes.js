@@ -1,5 +1,5 @@
 // Unit passes: courses/admin/passes.html (administrators only).
-// For students who are not sitting the exam. The teacher ticks each standard of an official unit once they have seen
+// For units that are passed without an exam. The teacher ticks each standard of an official unit once they have seen
 // evidence of it, then confirms the pass. savePass (vle-rules.js) checks each change, and the UnitPasses tab keeps it.
 // Add ?demo to the address (or press "Try the demo") to try it with made-up students.
 
@@ -57,16 +57,19 @@
   async function demoApi(body) {
     if (!made) {
       const course = 'n5units', from = UNIT_COURSES[course].from;
-      const files = await Promise.all([course, from].map(id => loadJSON(`../data/${id}.json`)));
+      const esports = 'npa-esports', team = DEMO_CLASS.slice(4, 7).map(name => name + '@demo-school.org');
+      const files = await Promise.all([course, from, esports].map(id => loadJSON(`../data/${id}.json`)));
       const lessons = files.flatMap(f => lessonRows(f, new URL('../../', location.href).href));
       const who = DEMO_CLASS.slice(0, 4).map(name => name + '@demo-school.org');
       made = {
-        access: who.map(email => ({ email, course, units: 'all', groups: '' })), lessons, activity: [],
+        access: who.map(email => ({ email, course, units: 'all', groups: '' })).concat(team.map(email => ({ email, course: esports, units: 'all', groups: 'Esports club' }))), lessons, activity: [],
         progress: who.flatMap((email, i) => lessons.filter(l => l.course === from && l.step <= 9 - i * 3).map(l => ({ email, course: from, unit: l.unit, step: l.step, completed: '2026-11-20T10:00:00.000Z' }))),
         unitPasses: [
           { email: who[0], course, unit: 'sdd', standards: '1.1, 1.2, 1.3, 2.1, 2.2, 2.3', passed: '2026-12-11' },
           { email: who[1], course, unit: 'sdd', standards: '1.1, 1.2, 1.3, 2.1, 2.2, 2.4', passed: '' },
-          { email: who[2], course, unit: 'sdd', standards: '1.1, 2.1', passed: '' }
+          { email: who[2], course, unit: 'sdd', standards: '1.1, 2.1', passed: '' },
+          { email: team[0], course: esports, unit: 'game-performance', standards: '1a, 1c, 2b, 3a, 3b, 3c, 3d, 3e', passed: '' },
+          { email: team[1], course: esports, unit: 'game-performance', standards: '3a, 3b', passed: '' }
         ]
       };
     }
@@ -154,7 +157,7 @@
   function draw() {
     const focus = document.activeElement && document.activeElement.id; // kept when the page is redrawn
     const unit = view.units.find(u => u.unit === $('unitPick').value) || view.units[0];
-    $('unitNote').textContent = `${unit.title} (${unit.code}, ${view.level}). A pass needs ${unit.need} of the ${unit.standards.length} standards, but every student should have the chance to try them all.`;
+    $('unitNote').textContent = `${unit.title} (${unit.code}, ${view.level}). ${unit.need === unit.standards.length ? `A pass needs all ${unit.need} standards.` : `A pass needs ${unit.need} of the ${unit.standards.length} standards, but every student should have the chance to try them all.`}`;
     const box = $('students');
     box.innerHTML = '';
     const list = view.students.filter(s => s.units[unit.unit]);
@@ -172,7 +175,7 @@
     card.appendChild(head);
 
     const parts = el('div', 'u-parts');
-    ['Theory', 'Practical'].forEach(part => {
+    (unit.grouped ? [...new Set(unit.standards.map(s => s.part))] : ['Theory', 'Practical']).forEach(part => {
       const group = el('fieldset');
       group.appendChild(el('legend', null, part));
       unit.standards.filter(s => s.part === part).forEach(s => {
