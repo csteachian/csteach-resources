@@ -374,15 +374,19 @@
     const box = el('section', 'card official' + (o.passed ? ' passed' : ''));
     box.appendChild(el('h3', null, o.passed ? '🎓 Unit passed' : 'Your unit pass'));
     box.appendChild(el('p', 'official-sum', o.passed ? `${o.title}, ${o.level}. Passed on ${longDay(o.passed)}.`
-      : `${met} of ${o.standards.length} standards met. You need ${o.need} to pass this unit.`));
-    const list = el('ul');
+      : `${met} of ${o.standards.length} standards met. You need ${o.need === o.standards.length ? 'them all' : o.need} to pass this unit.`));
+    let list = null, part = '';
     o.standards.forEach(s => {
+      if (!list || (o.grouped && s.part !== part)) {
+        if (o.grouped) box.appendChild(el('h4', null, s.part));
+        list = box.appendChild(el('ul'));
+        part = s.part;
+      }
       const item = el('li', s.met ? 'met' : '');
-      item.append(el('span', 'official-mark', s.met ? '✓' : '○'), el('span', null, `${s.part} ${s.id}: ${s.text}`));
+      item.append(el('span', 'official-mark', s.met ? '✓' : '○'), el('span', null, `${o.grouped ? '' : s.part + ' '}${s.id}: ${s.text}`));
       item.appendChild(el('span', 'sr-only', s.met ? ' (met)' : ' (not met yet)'));
       list.appendChild(item);
     });
-    box.appendChild(list);
     if (!o.passed) box.appendChild(el('p', 'official-note', 'Your teacher ticks a standard once they have seen you do it. The lessons below help you get ready, and you can do them in any order.'));
     return box;
   }

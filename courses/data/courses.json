@@ -31,6 +31,7 @@
   ],
   "hidden": [
     { "id": "n5units", "title": "N5 Units", "emoji": "🧩", "level": "n5", "data": "data/n5units.json" },
+    { "id": "npa-esports", "title": "NPA Esports", "emoji": "🎮", "data": "data/npa-esports.json" },
     { "id": "passion", "title": "Passion project", "emoji": "✨" }
   ]
 }

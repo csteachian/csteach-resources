@@ -1,0 +1,95 @@
+{
+  "_note": "NPA Esports, for the esports club. It has one unit so far, and its steps are for Outcome 3. The standards are in UNIT_COURSES in vle-rules.js.",
+  "id": "npa-esports",
+  "title": "NPA Esports",
+  "units": [
+    {
+      "id": "game-performance",
+      "title": "Game Performance",
+      "emoji": "🎮",
+      "intro": "Plan, play and analyse a match with your team.",
+      "sections": [
+        {
+          "title": "Outcome 3a and 3b: Plan as a team",
+          "items": [
+            {
+              "type": "task",
+              "title": "Agree who plays which role when you attack and when you defend. Each say why your role suits you.",
+              "focus": "Roles and tactics"
+            },
+            {
+              "type": "task",
+              "title": "Choose up to three tactics for your match, such as your kick-off, your rotation and how you share boost."
+            },
+            {
+              "type": "task",
+              "title": "Write your roles and tactics in the first part of the observation checklist with your teacher."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 3c and 3d: Practise your plan",
+          "items": [
+            {
+              "type": "task",
+              "title": "Play a practice match using your roles and tactics.",
+              "focus": "Practising our tactics"
+            },
+            {
+              "type": "task",
+              "title": "Talk about one thing that worked and one thing to change. Update your plan if you need to."
+            },
+            {
+              "type": "task",
+              "title": "Agree how you will help each other reset if something goes wrong in the match."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 3c, 3d and 3e: Play your match",
+          "items": [
+            {
+              "type": "task",
+              "title": "Check your set-up: sit well, take a break first, and keep personal details private online.",
+              "focus": "The observed match"
+            },
+            {
+              "type": "task",
+              "title": "Play your match while your teacher watches. Stick to your role and tactics, and keep talking to your team."
+            },
+            {
+              "type": "task",
+              "title": "Show good sportspersonship from start to finish, whatever the score."
+            },
+            {
+              "type": "task",
+              "title": "Save the recording where your teacher asks, and note the times of two or three key moments."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 3f and 3g: Analyse how you played",
+          "items": [
+            {
+              "type": "task",
+              "title": "Watch the recording again. Choose one moment that went well and one that didn't.",
+              "focus": "Evaluating the match"
+            },
+            {
+              "type": "task",
+              "title": "Fill in your self-evaluation in your own words. Say what happened, why, and what difference it made."
+            },
+            {
+              "type": "task",
+              "title": "Fill in your team evaluation. Talk about the match together, but write your own."
+            },
+            {
+              "type": "task",
+              "title": "Tell your teacher when both are finished."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
