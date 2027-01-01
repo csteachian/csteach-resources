@@ -1,5 +1,5 @@
 {
-  "_note": "NPA Esports, for the esports club. It has one unit so far, and its steps are for Outcome 3. The standards are in UNIT_COURSES in vle-rules.js.",
+  "_note": "NPA Esports, for the esports club. It has one unit so far: steps 1 to 4 are for Outcome 3, 5 to 10 for Outcome 1 and 11 to 14 for Outcome 2. Progress is saved by step number, so add new lessons at the end. The standards are in UNIT_COURSES in vle-rules.js.",
   "id": "npa-esports",
   "title": "NPA Esports",
   "units": [
@@ -7,7 +7,7 @@
       "id": "game-performance",
       "title": "Game Performance",
       "emoji": "🎮",
-      "intro": "Plan, play and analyse a match with your team.",
+      "intro": "Plan, play and analyse a match with your team, and learn what is behind it.",
       "sections": [
         {
           "title": "Outcome 3a and 3b: Plan as a team",
@@ -86,6 +86,184 @@
             {
               "type": "task",
               "title": "Tell your teacher when both are finished."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 1a: Gaming words",
+          "items": [
+            {
+              "type": "notes",
+              "title": "Gaming words",
+              "focus": "Gaming words",
+              "notes": "gaming-words"
+            },
+            {
+              "type": "task",
+              "title": "Describe at least eight gaming words in your own words. Include four from your own game, each with an example from a match you played or watched."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 1b: Speed, time and performance",
+          "items": [
+            {
+              "type": "notes",
+              "title": "Measuring performance",
+              "focus": "Measuring performance",
+              "notes": "measuring-performance"
+            },
+            {
+              "type": "task",
+              "title": "Find the frame rate and ping on a PC or console you use. Write them down with their units, and describe what each one means for your game."
+            },
+            {
+              "type": "task",
+              "title": "Describe two more measures, with their units. Say what a player would notice if each one was poor."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 1c: The parts of a gaming PC",
+          "items": [
+            {
+              "type": "notes",
+              "title": "The parts of a gaming PC",
+              "focus": "The parts of a gaming PC",
+              "notes": "gaming-pc-hardware"
+            },
+            {
+              "type": "task",
+              "title": "Describe at least six parts of a gaming PC. For each one, say what it does and what difference it makes in a game."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 1d: PC builds for esports",
+          "items": [
+            {
+              "type": "notes",
+              "title": "PC builds for esports",
+              "focus": "PC builds for esports",
+              "notes": "pc-builds"
+            },
+            {
+              "type": "task",
+              "title": "Find two real gaming PC builds. Describe the parts of each, with the right units, and keep the web addresses."
+            },
+            {
+              "type": "task",
+              "title": "Say which of your two builds you would choose for your team, and why."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 1e and 1f: Streaming",
+          "items": [
+            {
+              "type": "notes",
+              "title": "Streaming platforms and software",
+              "focus": "Streaming platforms and software",
+              "notes": "streaming"
+            },
+            {
+              "type": "task",
+              "title": "Describe two streaming platforms: who uses them, how viewers join in, and how they keep people safe."
+            },
+            {
+              "type": "task",
+              "title": "Name two pieces of streaming software, and say what each is for."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 1g: Game settings",
+          "items": [
+            {
+              "type": "notes",
+              "title": "Game settings for competing",
+              "focus": "Game settings for competing",
+              "notes": "game-settings"
+            },
+            {
+              "type": "task",
+              "title": "Change one setting in your game and play a few games. Write down what you changed, why, and what difference it made."
+            },
+            {
+              "type": "task",
+              "title": "Describe at least four settings that matter in competitive play. Say what you would choose for each, and why."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 2a and 2b: Genres and scoring",
+          "items": [
+            {
+              "type": "notes",
+              "title": "Genres and scoring",
+              "focus": "Genres and scoring",
+              "notes": "genres-and-scoring"
+            },
+            {
+              "type": "task",
+              "title": "Describe at least three genres, with a game for each one."
+            },
+            {
+              "type": "task",
+              "title": "Describe the scoring in two different games. Say how it changes the way people play."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 2c and 2d: Roles and team skills",
+          "items": [
+            {
+              "type": "notes",
+              "title": "Roles and team skills",
+              "focus": "Roles and team skills",
+              "notes": "roles-and-skills"
+            },
+            {
+              "type": "task",
+              "title": "Describe the in-game roles in your own game, and in one other game."
+            },
+            {
+              "type": "task",
+              "title": "Describe at least four qualities or skills of a good team player. Give an example of each from a match you played or watched."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 2e: How professionals play",
+          "items": [
+            {
+              "type": "notes",
+              "title": "How professionals play",
+              "focus": "How professionals play",
+              "notes": "pro-tactics"
+            },
+            {
+              "type": "task",
+              "title": "Watch part of a professional match. Describe three tactics you saw: who used them, why, and what happened next. Note the times."
+            }
+          ]
+        },
+        {
+          "title": "Outcome 2f: Sportspersonship and etiquette",
+          "items": [
+            {
+              "type": "notes",
+              "title": "Being a good sport",
+              "focus": "Being a good sport",
+              "notes": "good-sport"
+            },
+            {
+              "type": "task",
+              "title": "Describe good and poor sportspersonship, with examples. Say what difference each makes to a team."
+            },
+            {
+              "type": "task",
+              "title": "Write three rules of etiquette for your club, and say why each one matters."
             }
           ]
         }

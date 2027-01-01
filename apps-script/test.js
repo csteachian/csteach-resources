@@ -1291,7 +1291,11 @@ assert.ok(rows.every(r => r.link && r.title && r.step >= 1), 'every row has a li
   const data = { access: [{ email: who, course: course, units: 'all' }], lessons: lessons, unitPasses: [], activity: [],
     progress: [{ email: who, course: '', unit: unit, step: 2, completed: '2026-11-02T10:00:00.000Z' }] };
   const seen = () => courseView(who, course, data)[0];
-  assert.deepStrictEqual(seen().steps.map(s => s.state), ['open', 'open', 'open', 'open'], 'nothing is locked or carried over');
+  assert.deepStrictEqual(seen().steps.map(s => s.state), Array(14).fill('open'), 'nothing is locked or carried over');
+  const covered = lessons.map(l => l.section.split(':')[0]).join(' ');
+  ids.forEach(id => assert(covered.includes(id), `no lesson for ${id}`));
+  const pages = fs.readdirSync(path.join(root, 'courses', 'notes', course)).map(f => f.replace('.html', '')).sort();
+  assert.deepStrictEqual(lessons.filter(l => l.type === 'notes').map(l => l.link.split('n=')[1]).sort(), pages, 'every notes page has a lesson');
   const save = request => {
     const made = savePass(course, Object.assign({ email: who, unit: unit }, request), data, 'head@s.org', '2027-01-29');
     if (made.ok) data.unitPasses[made.index < 0 ? data.unitPasses.length : made.index] = made.row;

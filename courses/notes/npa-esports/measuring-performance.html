@@ -1,0 +1,33 @@
+<!-- Notes for NPA Esports, Game Performance: speed, time and performance (1b). A fragment loaded into notes.html. -->
+<h2>What gets measured</h2>
+<p>Players say a game feels "smooth" or "laggy". Measurements tell you why.</p>
+<table class="words">
+  <tr><th>Measure</th><th>Unit</th><th>What it tells you</th><th>Better is</th></tr>
+  <tr><td>Frame rate</td><td>FPS (frames per second)</td><td>How many pictures the computer makes each second</td><td>Higher</td></tr>
+  <tr><td>Refresh rate</td><td>Hz (hertz)</td><td>How many times a second the monitor can show a new picture</td><td>Higher</td></tr>
+  <tr><td>Frame time</td><td>ms (milliseconds)</td><td>How long one picture takes to make</td><td>Lower</td></tr>
+  <tr><td>Ping</td><td>ms</td><td>How long a message takes to go to the game's server and back</td><td>Lower</td></tr>
+  <tr><td>System latency</td><td>ms</td><td>The time from pressing a button to seeing it happen on your screen</td><td>Lower</td></tr>
+  <tr><td>Packet loss</td><td>%</td><td>How much of the data sent over the network never arrives</td><td>Lower</td></tr>
+  <tr><td>Clock speed</td><td>GHz (gigahertz)</td><td>How many billions of cycles a processor goes through each second</td><td>Usually higher</td></tr>
+</table>
+<p>One second is 1000 milliseconds.</p>
+
+<h2>Frame rate and frame time</h2>
+<p>To find the frame time, divide 1000 by the frame rate.</p>
+<table>
+  <tr><th>Frame rate</th><th>Working</th><th>Frame time</th></tr>
+  <tr><td>60 FPS</td><td>1000 ÷ 60</td><td>16.7 ms</td></tr>
+  <tr><td>144 FPS</td><td>1000 ÷ 144</td><td>6.9 ms</td></tr>
+  <tr><td>240 FPS</td><td>1000 ÷ 240</td><td>4.2 ms</td></tr>
+</table>
+<p class="key">The computer and the monitor work together. If the game runs at 200 FPS on a 60 Hz monitor, the monitor still only shows a new picture 60 times a second.</p>
+
+<h2>Ping is not the same as frame rate</h2>
+<p>A powerful PC can have a high frame rate and still have a high ping, because ping depends on the network and how far away the server is. A new graphics card won't fix a slow connection.</p>
+<p>If your opponent seems to jump from place to place, suspect the network. If the whole picture stutters, suspect the computer.</p>
+
+<h2>Find out more</h2>
+<ul>
+  <li><a href="https://www.nvidia.com/en-gb/geforce/news/reflex-low-latency-platform" target="_blank" rel="noopener">NVIDIA: the different kinds of latency</a> (they sell graphics cards, so think about why they might say faster is better)</li>
+</ul>
